@@ -1,139 +1,288 @@
 ---
-title: LLM_Backend
 type: Module
-generated:
-  by: codewiki/5.2.0
-  at: 2026-08-02 23:41:39+00:00
-stale_after: '2027-02-22'
+title: LLM_Backend
+description: 文档生成后端，编排依赖图消费、LLM 模块聚类、逐模块 Agent、父子页面汇总、模型回退、文件编辑和 Mermaid 校验。
 metadata:
-  depth: 1
-  module_type: leaf
-  component_count: 64
-  generated_by: codewiki
-  generator_version: '1.0'
-  updated_at: 2026-07-28
-description: '`LLM_Backend` 是 CodeWiki 的文档生成后端引擎（位于 `codewiki/src/be/`），是整个工具的核心能力提供方。它把「依赖分析
-  → 模块聚类 → 逐模块 LLM 文档生成 → 缓存/落盘」串成可复用的能力，被 [[CLI_Adapter]]、[[MCP_Server]]、[[WebApp'
-aliases:
-- LLM_Backend
+  resource: codewiki/src/be/
+tags: [llm, pydantic-ai, agent, clustering, documentation-generation, mermaid]
+generated: {by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z}
 status: stable
-verified:
-- by: human:wangbao
-  at: '2026-08-25T16:48:17Z'
+stale_after: 2027-02-28
 sources:
-- id: repo://codewiki/src/be/agent_tools/str_replace_editor.py#L407-L513
-  resource: repo://codewiki/src/be/agent_tools/str_replace_editor.py#L407-L513
-  content_hash: sha256:a83e185422a018103e4156d0b21571241d9a0ae4d2a967d7dadb69b5225ab8dd
-- id: repo://codewiki/src/be/agent_tools/str_replace_editor.py#L700-L805
-  resource: repo://codewiki/src/be/agent_tools/str_replace_editor.py#L700-L805
-  content_hash: sha256:911592cff327c7ba43ebcb9de62dc57f764f518d8b3520f430495ec3b5d15059
+  - id: repo://codewiki/src/be/documentation_generator.py
+    resource: repo://codewiki/src/be/documentation_generator.py
+    title: 文档生成编排与降级状态
+    last_modified: '2026-10-26'
+    content_hash: sha256:249b8503c4dbf1833703ca11e0edd55708f9df0bae3464f6ebbef3f3918fd36b
+  - id: repo://codewiki/src/be/backend.py
+    resource: repo://codewiki/src/be/backend.py
+    title: LLMBackend 抽象与页面级跳过
+    last_modified: '2026-10-26'
+    content_hash: sha256:ed3343cb7ad39583713c2c83aa328f012022216d1ce50dd1e53c88cdf0c39c97
+  - id: repo://codewiki/src/be/pydantic_ai_backend.py
+    resource: repo://codewiki/src/be/pydantic_ai_backend.py
+    title: Pydantic AI Agent 后端
+    last_modified: '2026-10-26'
+    content_hash: sha256:003e349025dcea224d6b1975efc53f81526d1a477a60f4d08f7e004fc1d4ce76
+  - id: repo://codewiki/src/be/llm_services.py
+    resource: repo://codewiki/src/be/llm_services.py
+    title: 模型工厂与 provider 调用适配
+    last_modified: '2026-08-18'
+    content_hash: sha256:59950e9abd90304338221aabcb551e3330ce1806f6e0207c6d6591e3a96f2b99
+  - id: repo://codewiki/src/be/cluster_modules.py
+    resource: repo://codewiki/src/be/cluster_modules.py
+    title: 递归模块聚类与树覆盖检查
+    last_modified: '2026-10-26'
+    content_hash: sha256:d1526d87e07ae213760ac6cb9fb6bda7c8442e7dec598dd47112daa9376972e6
+  - id: repo://codewiki/src/be/prompt_template.py
+    resource: repo://codewiki/src/be/prompt_template.py
+    title: 系统提示词、代码路由和用户提示词
+    last_modified: '2026-11-28'
+    content_hash: sha256:2fd1643ee91a66a0be85a08cbccc6acd80a96ce3735199421bcaa133784cdf0b
+  - id: repo://codewiki/src/be/agent_tools/str_replace_editor.py
+    resource: repo://codewiki/src/be/agent_tools/str_replace_editor.py
+    title: Agent 文件查看和文档编辑工具
+    last_modified: '2026-08-18'
+    content_hash: sha256:f71361bcebd8cb246312b30c6bb8181e7bb0e9ef7dba3e6c1ba3f4bdba6775d3
+  - id: repo://codewiki/src/be/agent_tools/generate_sub_module_documentations.py
+    resource: repo://codewiki/src/be/agent_tools/generate_sub_module_documentations.py
+    title: 子模块文档生成工具
+    last_modified: '2026-08-27'
+    content_hash: sha256:b930086c7beb8b67cb7e3ef9f7ab8ba2f09db0416f1a527002fdb28347a61ba5
+  - id: repo://codewiki/src/be/utils.py
+    resource: repo://codewiki/src/be/utils.py
+    title: Token 计数、复杂度和 Mermaid 校验
+    last_modified: '2026-11-26'
+    content_hash: sha256:e9c225fd72d1494a97542b14e622bbea12f24e0757930201dfdebbe48e9616be
 ---
 
-# LLM_Backend 模块文档
+# LLM_Backend
 
-## 概述
+`LLM_Backend` 把依赖分析输出变成模块树和 Markdown 页面。主流程先判断组件代码是否超过模块 token 阈值，超过时调用 LLM 递归聚类；随后按叶子到父节点的顺序运行模块 Agent 或单次补全，生成模块页、父模块页和仓库总览，并在结束时写元数据。
 
-`LLM_Backend` 是 CodeWiki 的文档生成后端引擎（位于 `codewiki/src/be/`），是整个工具的核心能力提供方。它把「依赖分析 → 模块聚类 → 逐模块 LLM 文档生成 → 缓存/落盘」串成可复用的能力，被 [[CLI_Adapter]]、[[MCP_Server]]、[[WebApp]] 共同调用。模块涵盖：配置抽象（BackendConfig / config_adapter）、LLM 客户端（OpenAI/Anthropic/Bedrock 多 provider）、提示词体系（prompts）、聚类（clustering）、缓存（cache / caching）、文件管理（file_manager）、以及文档生成器（DocumentationGenerator）。[[DependencyAnalyzer]] 的分析结果（依赖图、叶优先顺序）正是本模块进行聚类与文档生成的上游输入。
+模块树包含 100 个已登记组件，覆盖 `DocumentationGenerator`、`LLMBackend`/`PydanticAIBackend`、模型服务、提示词、聚类、三个 Agent 工具及 Mermaid 校验。它不实现源码解析；上游组件、叶节点和路由由 `DependencyGraphBuilder` 提供。
 
-## 组件清单
+## Architecture Overview
 
-| 组件 | 类型 | 文件 | 职责 |
-| --- | --- | --- | --- |
-| BackendConfig | class | backend.py | 后端全局配置（模型、token 预算、并行度、缓存开关、CLI 上下文） |
-| is_caw_provider | func | backend.py | 判断 provider 是否为订阅模式（claude-code/codex） |
-| set_cli_context | func | backend.py | 设置 CLI 运行上下文开关 |
-| generate_cache_key / get_cache / is_cache_valid / save_cache | func | cache.py | 轻量模块级缓存实现 |
-| clear_cache / generate_cache_key / get_cache / get_cache_path / invalidate_cache / is_cache_valid / save_cache | func | caching/__init__.py | 统一缓存命名空间入口 |
-| cluster_modules / extract_module_names_from_tree / first_module_tree / get_component_id / group_components_by_module / load_first_module_tree / save_first_module_tree | func | clustering/__init__.py | 模块聚类：首轮树生成、按模块分组组件、缓存首轮树 |
-| create_llm_client / generate_response | func | llm/__init__.py | LLM 客户端工厂与统一生成入口 |
-| AnthropicClient / call_llm | class/func | llm/anthropic_client.py | Anthropic provider 封装 |
-| BaseLLMClient / LLMResponse | class | llm/base.py | LLM 客户端抽象基类与响应模型 |
-| BedrockClient / call_llm | class/func | llm/bedrock_client.py | AWS Bedrock provider 封装 |
-| LLMClient / call_llm | class/func | llm/client.py | 通用 LLM 客户端实现 |
-| OpenAIClient / call_llm | class/func | llm/openai_client.py | OpenAI 兼容 provider 封装 |
-| LLMClient / call_llm | class/func | llm/llm.py | 兼容别名客户端 |
-| get_prompt / list_module_prompts / render_prompt | func | prompts/__init__.py | 提示词加载/列举/渲染 |
-| MODULE_PROMPTS / get_module_prompt / render_module_prompt | class/func | prompts/module_prompt.py | 模块文档提示词模板与渲染 |
-| PromptConfig / load_prompt_config / render_with_prompt_config | class/func | prompts/prompt_config.py | 提示词配置（变量注入、fallback） |
-| DocumentationGenerator / ModuleMetadata / create_documentation_metadata / generate_overview / generate_module_documentation / check_module_exists | class/func | documentation_generator.py | **核心**：驱动整条文档生成流水线 |
-| create_documentation_metadata / extract_repo_name / file_manager / load_json / load_text / meta_join / meta_resolve / safe_join / save_json / save_text | func | file_manager.py | 文件系统与 `.meta` 路径解析 |
-| BackendConfig / from_cli / from_cli_args / from_dict | class/func | config_adapter.py | 配置适配：CLI 参数/字典 → BackendConfig |
-| EditTool（insert / _get_display_path 等） | class | agent_tools/str_replace_editor.py | 供 LLM 直接编辑工作区文件的确定性工具集（查看/字符串替换/插入/建文件），写前校验与展示路径规范化 |
-
-## 关键设计
-
-### 核心编排（documentation_generator.py）
-`DocumentationGenerator` 是流水线的总指挥：
-- 构造时接收 `Config`、`commit_id`、`output_dir`、`no_cache` 等；`run()` 在 `asyncio` 事件循环中依次执行：`build_dependency_graph`（依赖 [[DependencyAnalyzer]] 的 `DependencyParser`/`DependencyGraphBuilder`）→ `load_or_cluster_modules`（调用 `cluster_modules`，命中 `first_module_tree` 缓存则跳过）→ `generate_module_documentation`（对每个模块并行 LLM 生成 Markdown）→ `generate_overview`（汇总 overview.md）→ `create_documentation_metadata`（写 `metadata.json`）。
-- `generate_module_documentation` 用 `module_prompt` 渲染提示词，经 `LLMClient` 生成单模块文档，再经 `file_manager.save_text` 落盘；支持缓存跳过（`is_cache_valid`）。
-- `ModuleMetadata` / `create_documentation_metadata` 封装模块的 token 统计、文件清单与生成信息；`generate_overview` 聚合各模块产出生成仓库级概览。
-
-### 配置体系（backend.py / config_adapter.py）
-`BackendConfig` 聚合模型三元组、token 预算（`max_token_per_module`/`max_token_per_leaf_module`）、并行度（`max_concurrency`）、缓存与 CLI 上下文。`config_adapter.BackendConfig` 提供 `from_cli`/`from_cli_args`/`from_dict` 把 [[CLI_Config]] 的 `Configuration` 与运行参数桥接为后端配置；`from_cli` 经 [[SharedConfig]] 的 `Config.from_cli` 构造。`is_caw_provider` 区分订阅模式（无需 API key，走本地 CLI）。
-
-### LLM 客户端（llm/）
-统一抽象 `BaseLLMClient` + `LLMResponse`；`create_llm_client` 按 provider 路由到 `OpenAIClient`/`AnthropicClient`/`BedrockClient`，均实现 `call_llm`（含重试、超时、错误归一）。`llm/__init__.py` 的 `generate_response` 为上层便捷入口。`llm/llm.py` 的 `LLMClient` 作为兼容别名。
-
-### 聚类（clustering/）
-`cluster_modules` 把扁平组件按 `first_module_tree` 聚成模块；`first_module_tree` 产出首轮模块树（供 [[GraphAndSort]] 的叶优先顺序与文档生成顺序对齐），`save_first_module_tree`/`load_first_module_tree` 缓存该树避免重复 LLM 聚类；`group_components_by_module`/`get_component_id`/`extract_module_names_from_tree` 为辅助。
-
-### 缓存（cache.py / caching/）
-两套实现：`cache.py` 模块级轻量函数，`caching/__init__.py` 暴露统一命名空间（`get_cache_path`/`invalidate_cache`/`clear_cache`），基于 `generate_cache_key`（repo+commit+模块名）判断是否 `is_cache_valid`，避免对未变更模块重复调用 LLM。
-
-### 提示词（prompts/）
-`module_prompt.MODULE_PROMPTS` 是各文档类型的提示词模板；`render_module_prompt` 注入模块名/组件/依赖等变量；`PromptConfig`（load_prompt_config/render_with_prompt_config）支持从 `.codewiki/prompts/` 加载用户自定义提示词并 fallback 到内置；`get_prompt`/`list_module_prompts`/`render_prompt` 为顶层入口。
-
-### 文件与 meta（file_manager.py）
-`file_manager` 是单例，提供 `save_text`/`load_text`/`save_json`/`load_json`；`meta_resolve`/`meta_join`/`safe_join` 统一解析 `<output>/.meta/` 下的元数据路径，`extract_repo_name` 从 git URL 推导仓库名，`create_documentation_metadata` 创建文档级元数据。
-
-### Agent 文件编辑工具（agent_tools/str_replace_editor.py）
-`EditTool` 是注册给 LLM 后端的确定性文件编辑能力（被 pydantic_ai_backend / caw_toolkit 装配），提供查看、字符串替换、行插入与建文件等原子操作；`_get_display_path` 把目标路径规整为工作区相对的展示形式，写操作前对路径与偏移做校验，使模型对源码的改动可控、可预期。与 `documentation_generator` 的生成式输出不同，它面向「Agent 直接在仓库内迭代文件」。
-
-## 数据流（mermaid）
 ```mermaid
 flowchart TD
-    CFG[[CLI_Adapter / MCP_Server]] -->|BackendConfig| DG[DocumentationGenerator.run]
-    DG -->|build_dependency_graph| DA[[DependencyAnalyzer]]
-    DA -->|components + leaf order| DG
-    DG -->|cluster_modules| CL[clustering]
-    CL -->|first_module_tree 缓存| DG
-    DG -->|render_module_prompt| PR[prompts]
-    DG -->|call_llm| LL[llm clients]
-    LL -->|OpenAI/Anthropic/Bedrock| API[LLM API]
-    DG -->|is_cache_valid / save_cache| CA[caching]
-    DG -->|save_text / metadata| FM[file_manager]
-    FM -->|*.md / module_tree.json / metadata.json| DISK[(output)]
-    DG -->|generate_overview| OV[overview.md]
+    CLI[CLI 或 WebApp] --> Run[DocumentationGenerator.run]
+    Run --> Graph[DependencyGraphBuilder]
+    Graph --> Leaves[components 与 leaf_nodes]
+    Leaves --> Gap[first_module_tree 覆盖检查]
+    Gap --> Cluster[cluster_modules]
+    Cluster --> Tree[.meta/module_tree.json]
+    Tree --> Order[叶子优先处理顺序]
+    Order --> Leaf[PydanticAIBackend.run_module_agent]
+    Order --> Parent[generate_parent_module_docs]
+    Leaf --> Agent[Pydantic AI Agent]
+    Agent --> Read[read_code_components]
+    Agent --> Edit[str_replace_editor]
+    Agent --> Sub[generate_sub_module_documentation]
+    Edit --> Mermaid[validate_mermaid_diagrams]
+    Parent --> Complete[backend.complete]
+    Complete --> LLM[call_llm]
+    Leaf --> Pages[模块 Markdown]
+    Parent --> Pages
+    Pages --> Overview[overview.md]
+    Run --> Meta[metadata.json]
 ```
 
-## 依赖关系
-- 上游调用方：[[CLI_Adapter]]、[[MCP_Server]]、[[WebApp]]。
-- 依赖 [[DependencyAnalyzer]]（依赖图与叶优先顺序）、[[AnalyzerModels]]（Node/AnalysisResult）、[[GraphAndSort]]（构图与排序）、[[AnalyzerUtils]]（路由键规范化）。
-- 依赖 [[SharedConfig]]（`Config`/`file_manager` 共享路径约定）。
-- 产出被 [[DocVisualizer]] / [[Frontend]] 渲染。
+- **编排层**：`DocumentationGenerator` 掌握目录、模块树、处理顺序、失败聚合和 ledger 镜像（`documentation_generator.py:48-513`）。
+- **后端适配层**：`LLMBackend` 定义同步 `complete()` 与异步 `run_module_agent()`；`get_backend()` 当前始终返回 `PydanticAIBackend`（`backend.py:37-66`）。
+- **模型层**：`call_llm()` 按 provider 分流；`create_fallback_models()` 为主 Agent 构建 `FallbackModel(main, fallback)`（`llm_services.py:104-126,134-271`）。
+- **工具层**：Agent 通过 `CodeWikiDeps` 共享组件表、模块树、仓库路径、文档路径和深度；工具集按模块复杂度变化（`pydantic_ai_backend.py:79-112`）。
 
-## 使用示例（简化）
-```python
-from codewiki.src.config import Config
-from codewiki.src.be.documentation_generator import DocumentationGenerator
+## Component Constraint Index
 
-cfg = Config(repo_path="/path/to/repo", output_dir="/path/to/repo/wiki")
-gen = DocumentationGenerator(config=cfg, commit_id="abc123", no_cache=False)
-await gen.run()  # 生成各模块 .md + overview.md + metadata.json
+| Component | Constraints | Risks | Summary |
+|-----------|-------------|-------|---------|
+| cluster_modules | 6 | 4 | 超阈值才聚类，eval 解析模型输出 |
+| [DocumentationGenerator](../../../codewiki/src/be/documentation_generator.py).generate_module_documentation | 6 | 4 | 叶子优先，失败聚合，静默缺页不报错 |
+| [PydanticAIBackend](../../../codewiki/src/be/pydantic_ai_backend.py).run_module_agent | 5 | 3 | 页面级跳过，工具按文件数选择 |
+| str_replace_editor | 5 | 4 | 仓库只读，docs 路径无根目录约束 |
+| [DocumentationGenerator](../../../codewiki/src/be/documentation_generator.py).run | 5 | 3 | 覆盖检查复用树，失败仍写元数据 |
+| [DocumentationGenerator](../../../codewiki/src/be/documentation_generator.py).generate_parent_module_docs | 4 | 2 | 单次补全，兼容裸 Markdown |
+| call_llm | 5 | 3 | provider 分流，token 参数重试一次 |
+| generate_sub_module_documentation | 4 | 3 | 递归受深度和 token 阈值约束 |
+| format_user_prompt | 4 | 2 | 代码路由与一跳签名上下文 |
+| validate_mermaid_diagrams | 4 | 3 | 区分有效、无效和校验不可用 |
+
+## Component Responsibilities
+
+| 组件 | 关键职责 |
+|------|----------|
+| `DocumentationGenerator` | 构建依赖图、复用或聚类模块树、生成页面和元数据、聚合失败 |
+| `ModuleGenerationError` | 保存 `(module_path, error)` 列表，在所有模块尝试后终止成功路径 |
+| `LLMBackend` | 抽象单次文本补全和模块 Agent 两种调用形状 |
+| `PydanticAIBackend` | 创建 Agent、注入依赖和工具、保存 Agent 修改后的模块树 |
+| `CompatibleOpenAIModel` | 在 Pydantic 校验前修复代理返回的 `choices[].index=None` |
+| `call_llm` | 为 OpenAI-compatible、Azure、Anthropic、Bedrock 执行单次补全 |
+| `cluster_modules` | 按 token 阈值递归分组叶组件，并过滤无效组件 ID |
+| `prompt_template` | 构造系统/用户/聚类/总览提示词，按代码路由缩减样板代码 |
+| `read_code_components` | 从预加载组件表返回指定 ID 的源码，未知 ID 返回文本提示 |
+| `str_replace_editor` | 查看仓库文件；在 docs 工作区创建、替换、插入和撤销 Markdown |
+| `generate_sub_module_documentation` | 把复杂模块拆成子模块并顺序运行子 Agent |
+| `validate_mermaid_diagrams` | 校验 Mermaid 语法，区分解析错误和渲染服务不可用 |
+
+## Key Data Flow
+
+```mermaid
+sequenceDiagram
+    participant C as 调用方
+    participant G as DocumentationGenerator
+    participant B as LLMBackend
+    participant A as Pydantic AI Agent
+    participant T as 文档编辑工具
+    participant L as LLM Provider
+    C->>G: run()
+    G->>G: build_dependency_graph()
+    G->>G: 检查 first_module_tree 覆盖 gap
+    opt 树缺失或存在覆盖缺口
+        G->>B: complete(cluster_prompt, cluster_model)
+        B->>L: 聚类请求
+        L-->>B: GROUPED_COMPONENTS
+        B-->>G: 递归模块树
+    end
+    loop 叶子后父节点
+        alt 叶子模块
+        G->>B: run_module_agent(...)
+        B->>A: system_prompt + user_prompt + deps
+        A->>T: create/str_replace/insert
+        T->>T: Mermaid 校验
+        A-->>B: 工具调用结果
+        B->>B: 保存 deps.module_tree
+    else 父模块或仓库
+        G->>B: complete(overview_prompt)
+        B->>L: 单次补全
+        L-->>G: OVERVIEW 或裸 Markdown
+    end
+    end
+    G->>G: 写 metadata.json
+    opt 存在模块失败
+        G-->>C: 抛 ModuleGenerationError
+    end
 ```
 
-## 扩展点
-- **新增 LLM provider**：实现 `BaseLLMClient` 子类并接入 `create_llm_client` 路由（OpenAI/Anthropic/Bedrock 已支持）。
-- **自定义提示词**：在 `.codewiki/prompts/` 放置模板，`PromptConfig` 会自动加载并 fallback 内置。
-- **聚类策略**：扩展 `clustering.cluster_modules` 支持更细粒度或语义聚类。
-- **缓存后端**：`caching` 当前为本地文件，可替换为 Redis/对象存储。
-- **文档类型**：扩展 `module_prompt.MODULE_PROMPTS` 新增架构/教程/API 等文档风格。
+### 聚类契约
 
-## 相关模块
-- [[CLI_Adapter]]（包裹本模块并提供进度上报）
-- [[MCP_Server]]（另一调用入口，复用聚类/缓存/文档生成）
-- [[WebApp]]（经 BackgroundWorker 调用本模块）
-- [[DependencyAnalyzer]]、[[AnalyzerModels]]、[[GraphAndSort]]、[[AnalyzerUtils]]（上游分析能力）
-- [[SharedConfig]]（Config/file_manager 路径约定）
-- [[DocVisualizer]]、[[Frontend]]（消费生成的文档）
-- [[CLI]]、[[CLI_Config]]（配置与密钥环来源）
+`cluster_modules()` 输入为叶组件 ID、组件表、`Config` 和可选 `completer`。代码按文件排序后拼接组件 ID；带源码版本用于 token 计数，不带源码版本用于聚类提示词（`cluster_modules.py:17-54,76-103`）。
+
+- 输入 token 数 `<= max_token_per_module` 时返回 `{}`，表示整个仓库或当前模块不需要拆分（`cluster_modules.py:91-99`）。
+- 响应必须包含 `<GROUPED_COMPONENTS>...</GROUPED_COMPONENTS>`，内容用 `eval()` 解析；结果必须是 dict 且顶层模块数大于 1，否则返回 `{}`（`cluster_modules.py:115-154`）。
+- 每个模块的 `components` 会过滤不在组件表中的 ID；随后递归聚类，并把返回值写入 `children`（`cluster_modules.py:172-198`）。
+- `module_tree_coverage_gap()` 只报告“叶节点未出现在任何模块”的差集，不检测重复分配、错误父子关系或已删除节点（`cluster_modules.py:201-223`）。
+
+### 页面生成契约
+
+`get_processing_order()` 深度优先遍历 `first_module_tree.json`：先递归 children，再追加父节点，因此顺序为叶子、父节点、仓库（`documentation_generator.py:145-169`）。生成阶段每处理一个模块都会重新加载 `.meta/module_tree.json`，以接收子 Agent 对树的修改（`documentation_generator.py:261-269`）。
+
+叶子模块调用 `run_module_agent()`；非叶子调用 `generate_parent_module_docs()`。模块异常被记录后继续后续模块和仓库总览，最后若存在失败则把 ledger 标记为 degraded 并抛 `ModuleGenerationError`（`documentation_generator.py:256-313,343-345`）。`run()` 在 `finally` 中写 `metadata.json`，所以部分页面在失败后仍可检查（`documentation_generator.py:495-502`）。
+
+## Business Constraints
+
+### `cluster_modules`
+
+- 只有输入代码 token 超过 `max_token_per_module` 才调用聚类 LLM (confidence: 1.0)
+  > Evidence: `if input_tokens <= threshold: ... return {}` — 小仓库直接进入整仓文档模式（`cluster_modules.py:91-99`）。
+- 聚类标签缺失、解析失败、非 dict 或仅一个顶层模块都降级为 `{}` (confidence: 1.0)
+  > Evidence: 四个分支分别返回空 dict，不抛出解析异常（`cluster_modules.py:116-154`）。
+- 模型返回的 Python 字面量由 `eval()` 执行 (confidence: 1.0)
+  > Evidence: `module_tree = eval(response_content)` — 没有 AST 白名单或安全字面量解析（`cluster_modules.py:126-133`）。
+- 无效子组件 ID 被过滤并打印警告 (confidence: 0.99)
+  > Evidence: `if node in components: valid_sub_leaf_nodes.append(node)` — 不保留模型幻觉 ID（`cluster_modules.py:175-183`）。
+- [candidate] 聚类响应必须来自受信任模型通道，或应替换为安全解析器 (confidence: 0.45)
+  > Direct evidence confirms eval; trust boundary and exploitability require security review.
+
+### `PydanticAIBackend.run_module_agent`
+
+- 跳过粒度是当前模块页面，`overview.md` 不能替代模块页 (confidence: 1.0)
+  > Evidence: `module_page_present(working_dir, module_name)` 仅检查 `{module_name}.md`（`backend.py:26-34`；`pydantic_ai_backend.py:70-77`）。
+- 核心组件跨超过一个文件时视为复杂模块 (confidence: 1.0)
+  > Evidence: `is_complex_module()` 对不同 `file_path` 去重后返回 `len(files) > 1`（`utils.py:38-46`）。
+- 复杂模块获得子模块生成工具，叶子模块只有读取和编辑工具 (confidence: 1.0)
+  > Evidence: complex 的 tools 列表含三个工具，else 列表仅含两个（`pydantic_ai_backend.py:79-98`）。
+- Agent 正常返回后保存其修改过的模块树 (confidence: 0.99)
+  > Evidence: `await agent.run(...)` 后执行 `file_manager.save_json(deps.module_tree, module_tree_path)`（`pydantic_ai_backend.py:114-125`）。
+- Agent 未写页面但未抛异常时，本方法仍正常返回 (confidence: 0.99)
+  > Evidence: 返回前没有检查 `{module_name}.md` 是否存在；编排层 `_mark_page_written()` 也仅做存在性判断（`pydantic_ai_backend.py:124-129`；`documentation_generator.py:85-106`）。
+
+### `str_replace_editor`
+
+- `working_dir="repo"` 只允许 `view` (confidence: 1.0)
+  > Evidence: `if command != "view" and working_dir == "repo": return "The view command is the only allowed command..."`（`str_replace_editor.py:849-851`）。
+- `create` 不覆盖已存在文件 (confidence: 1.0)
+  > Evidence: `if path.exists() and command == "create": ... return False`（`str_replace_editor.py:500-504`）。
+- `str_replace` 要求旧字符串在文件中恰好出现一次 (confidence: 1.0)
+  > Evidence: `occurrences == 0` 和 `occurrences > 1` 均拒绝替换（`str_replace_editor.py:616-629`）。
+- 编辑历史保存在 Agent registry 的 JSON 字符串中 (confidence: 0.99)
+  > Evidence: `_file_history` 从 `REGISTRY["file_history"]` 反序列化，setter 再序列化（`str_replace_editor.py:432-438`）。
+- docs 工作区通过 `Path(base) / path` 拼接，未校验结果仍位于 base 内 (confidence: 1.0)
+  > Evidence: `absolute_path = str(Path(ctx.deps.absolute_docs_path) / path)`；`validate_path()` 只检查绝对性、存在性和类型（`str_replace_editor.py:483-511,843-847`）。
+- [candidate] 不可信 Agent 输入需要路径 containment 和允许目录白名单 (confidence: 0.45)
+  > No containment check exists in the wrapper; exploitability depends on Agent input trust.
+
+### `DocumentationGenerator.generate_module_documentation`
+
+- 单个模块失败不阻止其他模块和仓库总览 (confidence: 1.0)
+  > Evidence: 每个模块的 except 仅追加 failures，循环继续（`documentation_generator.py:294-313`）。
+- 有失败时全部尝试结束后才抛 `ModuleGenerationError` (confidence: 1.0)
+  > Evidence: `if failures: ... raise ModuleGenerationError(failures)` 位于循环和 overview 之后（`documentation_generator.py:343-345`）。
+- 已存在的父页面只跳过该页面，不跳过其他模块 (confidence: 1.0)
+  > Evidence: `parent_docs_path` 存在时直接返回 module_tree（`documentation_generator.py:365-375`）。
+- 静默缺页不会被计入 failures (confidence: 0.98)
+  > Evidence: `_mark_page_written()` 不存在时直接 return，调用方仍将模块加入 `processed_modules`（`documentation_generator.py:85-106,291-292`）。
+- 总览响应没有 `<OVERVIEW>` 包装时使用原始 Markdown (confidence: 0.99)
+  > Evidence: else 分支记录 warning 并执行 `parent_content = parent_docs.strip()`（`documentation_generator.py:403-415`）。
+
+### `call_llm`
+
+- provider 为 anthropic 或 bedrock 时走 LiteLLM，azure-openai 走 AzureOpenAI，其余走 OpenAI-compatible (confidence: 1.0)
+  > Evidence: 三个顺序分支分别调用 `_call_llm_via_litellm`、`_call_llm_via_azure` 和默认 client（`llm_services.py:155-165`）。
+- OpenAI-compatible 的 token 参数被拒绝为 unsupported 时，仅重试一次另一个参数 (confidence: 1.0)
+  > Evidence: `except BadRequestError` 中判断 `_is_unsupported_token_param_error()` 后用 `fallback_key` 再调用一次（`llm_services.py:166-196`）。
+- Anthropic/Bedrock 模型名分别补 `anthropic/`、`bedrock/` 前缀 (confidence: 0.99)
+  > Evidence: `_get_litellm_model_name()` 对未前缀化名称添加 provider 前缀（`llm_services.py:51-62`）。
+- 模块 Agent 的 FallbackModel 始终由 `OpenAIProvider` 构建，不按 provider 切换为 Azure/Anthropic/Bedrock 模型类 (confidence: 1.0)
+  > Evidence: `create_main_model()` 与 `create_fallback_model()` 都传入 `OpenAIProvider(...)`（`llm_services.py:104-126`）。
+- Azure 单次调用固定使用 `max_tokens`，没有 token 参数兼容重试 (confidence: 0.99)
+  > Evidence: `_call_llm_via_azure()` 直接传入 `max_tokens=config.max_tokens`（`llm_services.py:245-271`）。
+
+## Prompt and Tool Contracts
+
+`CodeWikiDeps` 是唯一 Agent 上下文对象，字段包括仓库/文档绝对路径、registry、组件表、当前模块路径和名称、模块树、深度、`Config` 和自定义指令（`agent_tools/deps.py:6-18`）。
+
+`format_user_prompt()` 按文件分组核心组件，并根据 `classify_component()` 的结果决定提示词内容：
+
+- 文件内组件全部归类为 boilerplate 时，只列组件名和前 15 个参数，不附完整源码（`prompt_template.py:590-619`）。
+- business/infra 文件附完整源码；未知扩展名使用空代码块语言标记（`prompt_template.py:620-630`）。
+- 额外注入最多 15 个一跳依赖组件的签名，完整源码需调用 `read_code_components`（`prompt_template.py:632-673`）。
+- `classify_component()` 按 boilerplate、infra、business 顺序匹配后缀、路径关键词和源码前 2000 字符的注解；未命中默认 business（`prompt_template.py:458-488`）。
+
+子模块工具把 specs 写入当前节点的 `children`，再逐个运行子 Agent。只有“跨文件复杂 + 当前深度小于 max_depth + 代码 token 达到 leaf 阈值”同时成立，子 Agent 才获得继续拆分子模块的工具（`generate_sub_module_documentations.py:33-78`）。路径和深度在成功返回后恢复；源码没有用 `try/finally` 包裹子 Agent 调用。
+
+## Mermaid Validation Boundary
+
+编辑工具对 Markdown 的非 view 操作追加 `validate_mermaid_diagrams()` 结果（`str_replace_editor.py:865-867`）。校验器先提取所有 Mermaid 块，再逐块返回 valid、invalid 或 unavailable：
+
+- `click` 指令直接判为 invalid（`utils.py:389-396`）。
+- Python 3.12+ 主动跳过 PythonMonkey，避免其 SpiderMonkey 退出崩溃（`utils.py:265-287`）。
+- 远程 mermaid-py 校验超时 15 秒后，后续图跳过远程校验（`utils.py:404-414`）。
+- HTTP 400/422 且响应含 parse/lexical/syntax 错误时判 invalid；其他 HTTP 错误判 unavailable（`utils.py:328-333`）。
+- `auto_fix_mermaid_blocks()` 是独立机械修复函数；当前 Agent 编辑工具只校验，不自动调用修复（`utils.py:134-226`；`str_replace_editor.py:865-867`）。
+
+## Failure and Persistence Semantics
+
+- **模块树**：聚类结果先写 `first_module_tree.json`，再复制到 `module_tree.json`；Agent 和子模块工具修改后者（`documentation_generator.py:474-482`）。
+- **元数据**：记录生成时间、主模型、generator_version `5.2.1`、repo_path、commit_id、组件/叶节点统计和页面列表（`documentation_generator.py:108-143`）。该版本字段是硬编码，不等于当前包版本 5.16.8。
+- **Ledger**：只有 MCP 路径已创建 job ledger 时，`_ledger_phase()`、`_record_degraded()`、`_mark_page_written()` 才生效；普通 CLI 不创建 ledger（`documentation_generator.py:57-106`）。
+- **恢复**：模块页存在时跳过 Agent，父页存在时跳过单次补全；没有按 commit 或源码指纹校验页面新鲜度。
+- **部分成功**：失败模块和总览错误都进入 failures；已写页面和 metadata 保留，最终以 degraded 状态暴露失败。
+
+## Cross-References
+
+- [DependencyAnalyzer](DependencyAnalyzer.md)：提供 `components`、`leaf_nodes` 和路由数据，是 `DocumentationGenerator.run()` 的上游。
+- [SharedConfig](SharedConfig.md)：提供 `Config`、`.meta` 路径规则、文件 I/O、token 阈值和用户身份。
+- [WebApp](WebApp.md)：后台 worker 是本编排器调用方之一，负责 Git 克隆、缓存和任务状态。
+- [CLI_Adapter](CLI_Adapter.md)：CLI 的 `CLIDocumentationGenerator` 也构造并运行本编排器。
+- [DocVisualizer](DocVisualizer.md)：读取本模块生成的 Markdown 与模块树，负责独立只读展示。

@@ -380,3 +380,27 @@ C3 artifact facts 已实施并验证（2026-11-27）：新增 codewiki/mcp/tools
 ### 2026-11-27 06:34 #obim
 
 C2 Rust 薄适配已完成并验收：CallGraphAnalyzer 解析前 grammar preflight，独立 tree-sitter-rust wheel 与 analyzers/rust.py；保留 src 模块路径、trait impl 唯一方法身份、调用路径和接收者，禁止未知/外部调用尾名误绑。两轮独立审查反例均有回归，专项 25 passed，正式 stdio MCP 新鲜仓 10 组件，MCP 契约 121/5 与基线一致；最终全量 1602 passed, 2 skipped。当前继续 C2 第二语言 Ruby；Rust 决策草稿仍 draft，未提交推送。
+
+### 2026-11-27 07:09 #sdc2
+
+C2 第二语言 Ruby 薄适配已完成并验收：独立 tree-sitter-ruby 0.23.1 + grammar preflight，保留完整 namespace、#/. 方法身份、词法常量/继承作用域与保守接收者推断；跨文件裸调用延迟解析且不做尾名猜测。两轮审查反例已修复。验证：Ruby 专项 43 passed、Ruby/Rust 68 passed、加入 correctness/latest compat 联合 81 passed；真实 Ruby 标准库 19 样本得到 956 组件/2823 关系；正式 stdio MCP 首次 16 组件。增量复测发现并修复 AnalysisCache._SRC_EXTS 缺 .rb/.rs，导致无改动全量误报；修复后 no_changes=true，单文件新增只报 support.rb 与 #report。OKF 契约 121/5 与基线一致。最终全量回归（已纳入缓存修复和两项指纹回归）为 1645 passed, 2 skipped, 1 warning。backlog 已更新，Ruby 决策草稿保持 draft。任务记忆早期摘要已压缩 1 条并保留 20 条。本轮未提交、未推送、未确认草稿；下一语言候选为 Vue SFC，但本轮停在 Ruby 收尾，不自动扩项。
+
+### 2026-11-27 08:47 #xc95
+
+本轮 9 篇决策草稿已由用户明确确认，全部转为 stable/strong：上游借鉴总稿、B1 反向索引、B2 ownership、B3 tree repair、B4 write guard、B5 clustering validator、C3 artifact facts、C2 Rust、C2 Ruby。confirm_note 返回 consolidation_due，但用户未授权聚合，按闸门不执行。最终全量回归为 1645 passed, 2 skipped, 1 warning。已按用户授权新建分支 feat/codewiki-upstream-b1-b5-c2-c3，准备只提交本轮相关代码、测试、清单、确认笔记与当前用户任务记忆，rebase 到最新 origin/develop 后推送。下一语言为 Vue SFC。
+
+### 2026-11-27 09:36 #7rko
+
+C2 第三语言 Vue SFC 薄适配已完成并验收：新增确定性 SFC 扫描器，脚本外等长掩码后复用 JS/TS analyzer，保留原文件行号；提取组件、Options API 成员、脚本函数、导入与模板组件/表达式边。组件与脚本同名时使用 path::script.Name 并重映射关系；Vue caller 仅对完整 path::symbol 放行精确跨语言命中。审查发现的插值伪标签、ID 冲突、跨语言精确解析、前 64KiB 指纹漏检均已先红后绿修复；指纹改为全文流式 SHA-256，旧缓存升级后首次可能全量重算。验证：Vue 专项 25 passed，Vue/Rust/Ruby/correctness/latest compat 联合 106 passed，最终全量 1670 passed/2 skipped/1 warning；ruff、mypy、diff check 通过；MCP 契约 121/5 与既有基线一致；正式 stdio 首次 9 组件，无变更与单文件新增 ArticleList.reset 增量均正确。backlog 已更新，Vue 决策笔记保持 draft 未确认。本轮未提交、未推送；下一语言候选 Go package-aware 仍按需求触发，不自动展开。
+
+### 2026-11-27 10:44 #n88f
+
+Go package-aware 薄适配已完成：保留本地组件 ID 与 route extractor，新增 directory/package 精确解析、go.mod/local replace、仓库 import 可见性、隐式 interface method-set，以及 MCP/watch 增量缓存 package 合并；外部 qualified type、同名包函数/方法、陈旧 interface 边均有回归覆盖。Go 专项 25 项、相邻联合 131 项通过；最终全量 1694 passed, 2 skipped, 1 warning（第 25 项 Go 反例在全量收集后新增，已由专项覆盖）；正式 stdio MCP 首次/无变更/单文件增量通过。边界：interface 仅按方法名集合近似，不校验完整签名/指针接收者/嵌入接口；dot/blank import 保守。下一步：保留 Go 决策草稿待用户确认；提交与推送仍需用户明确授权。
+
+### 2026-11-27 14:06 #4yy7
+
+C2 Scala package-aware 薄适配已完成并验收：独立 tree-sitter-scala wheel、grammar preflight、声明 package/import 精确解析、companion `$` 身份、Scala 2/3 类型/方法、wildcard 唯一命中、重载弃权、词法 receiver 作用域、缓存嵌套身份与旧边重裁决、继承基类优先及顶层后备、`super` 基类解析、构造参数字段链 package 固化；`.scala/.sc` 与 SBT manifest/service/artifact 接入已同步。三轮审查反例均有回归：Scala 43 passed、语言联合 174 passed、Scala/artifact 82 passed，ruff/mypy/diff check 通过；OKF 为既有 121/5。正式 stdio MCP 首次/无变更/单文件 5→6 增量通过，super 临时仓只连 lib.Base.work。最终全量（清除本机代理环境后）：1738 passed, 2 skipped, 1 warning。决策草稿 notes/2026-11-27-scala-analyzer-应保留组件-id-并按声明-package-精确解析.md 已可检索且保持 draft。边界：完整类型推导、宏、动态派发、重载目标选择、多基类线性化，以及跨文件同包重载/顶层后备仍保守。未提交、未推送、未确认草稿。
+
+### 2026-11-27 15:40 #ya5h
+
+Dart/Flutter C2 语言切片完成：独立 tree-sitter-dart wheel 与 grammar preflight，新增 dart.py/dart_imports.py/dart_flutter.py，实现 visible-scope 解析（相对与 package URI、prefix、show/hide、export 闭包、part、library 私有名、词法遮蔽、继承成员与字段链），接入 CallGraph、SQLite metadata 原始引用复核、旧缓存迁移、pubspec 语义依赖、CLI/prompt/review/服务识别/artifact facts。Flutter 仅做轻量确定性分类，不执行 analyzer 或生成代码，不承诺完整类型推导/泛型/动态派发。验证：Dart 专项 36 passed；语言/artifact/tree repair 联合 257 passed；最终全量 1774 passed, 2 skipped, 1 warning；ruff check/format、git diff --check、新增三模块 mypy 通过；OKF 保持 121 passed/5 failed 既有基线。正式 stdio MCP 验证首次分析、无变更、单文件增量、package/prefix/part 边、pubspec 改名与 artifact-only pubspec，工具总数仍 53。决策草稿：repowiki/notes/2026-11-27-dart-analyzer-应按-library-visible-scope-精确解析并持久化原始引用.md（draft，未确认）。当前代码、文档与草稿均未提交、未推送；未开始 Zig。
