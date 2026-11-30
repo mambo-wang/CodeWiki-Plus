@@ -17,14 +17,75 @@ C3 artifact facts 已实施验证：artifact_facts.py 接入 analyze_repo，arti
 ⚠️ 作废标记：CBM workspace manifest 曾被误读为 Rust Cargo manifest，该结论已作废，不构成批准。2026-09-04 跨 Agent-skills 草稿未决。旧草稿笔记一律等 confirm_note，绝不自动确认。工具错误信号来自 _ide_hook.py/capture_conversation.py 的 tool_digest；会话结束补采绕过它，早前测得的 0% 是通道覆盖面而非漏采率。早期原文归档于 memories-archive/iamwangbao-163-com.md。
 
 > 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-11-28，共 13 条。
+ADR-0013: stable notes need a reason and metadata.verification/strong-confidence; draft/confirm exempt; unknown keys rejected. ADR-0015: slim AGENTS routing/on-demand loading (cb305c7); exclude schema noise/.codebuddy memory; active-settle thin/fail-open, active tasks only; PreCompact/Stop/SubagentStart not adopted; templates 48 to 40 via add_workspace_repo.
 
-### 2026-11-27 07:09 #sdc2
+B4/B5 internal-only. B4 defaults observe; enforce only forbids deletion or needs exact target. Binding = page key + plan schema/hash + repo partition; never settle cross-repo or same-name stems; keyless unique; overview canonical; unplanned audits unhashed; host gate not a security boundary. B5 complete; untestable cases fail open; metadata/signature caches; never modify LLM/tree.
 
-C2 第二语言 Ruby 薄适配已完成并验收：独立 tree-sitter-ruby 0.23.1 + grammar preflight，保留完整 namespace、#/. 方法身份、词法常量/继承作用域与保守接收者推断；跨文件裸调用延迟解析且不做尾名猜测。两轮审查反例已修复。验证：Ruby 专项 43 passed、Ruby/Rust 68 passed、加入 correctness/latest compat 联合 81 passed；真实 Ruby 标准库 19 样本得到 956 组件/2823 关系；正式 stdio MCP 首次 16 组件。增量复测发现并修复 AnalysisCache._SRC_EXTS 缺 .rb/.rs，导致无改动全量误报；修复后 no_changes=true，单文件新增只报 support.rb 与 #report。OKF 契约 121/5 与基线一致。最终全量回归（已纳入缓存修复和两项指纹回归）为 1645 passed, 2 skipped, 1 warning。backlog 已更新，Ruby 决策草稿保持 draft。任务记忆早期摘要已压缩 1 条并保留 20 条。本轮未提交、未推送、未确认草稿；下一语言候选为 Vue SFC，但本轮停在 Ruby 收尾，不自动扩项。
+Skills/research: caveman+humanizer v2.11.2 installed; skill drafts await confirmation (cap 12); fusion unimplemented. Hindsight biased; delta/RRF deferred; absorbed/postponed work needs triggers; ADR-0012 updated. graphiti absorbed (CJK, raw+parse_failed); cognee 8/8 falsified; memos/supermemory/teamai deferred/covered. agentmemory: synthetic compression absorbed; decay after low_adoption; related_notes BM25-only; CODEWIKI_TOOLS=core P2. TDAM OSS: on-demand selection (max 3/circuit-break 2), team memory fail-open. AGENTS routing <=60 lines+tables; error channel tool_digest.
 
-### 2026-11-27 08:47 #xc95
+C2: Scala was superseded by Zig, then completed/accepted. Scala uses standalone tree-sitter-scala/preflight; exact declaration package/import scope, companion `$` identity, Scala 2/3 declarations, wildcard-unique hits, lexical receivers, inherited/super resolution, cache identity/re-adjudication; SBT/service/artifact facts. Conservative for full types/macros/dynamic dispatch/overloads/multi-base linearization and cross-file same-package fallback. Dart completed: standalone tree-sitter-dart/preflight; library-visible scope incl URI/prefix/show/hide/export/part/private names/shadowing/inheritance/field chains; CallGraph, SQLite raw refs, cache migration, pubspec, CLI/review/service/artifact facts. Flutter is lightweight deterministic classification; no analyzer/codegen/full types/generics/dynamic dispatch. Zig uses tree-sitter-zig 1.1.2, path::logical_name, full edges/no tail-name guessing; Zig full reparse, others merge cache; Lean4 not started.
 
-本轮 9 篇决策草稿已由用户明确确认，全部转为 stable/strong：上游借鉴总稿、B1 反向索引、B2 ownership、B3 tree repair、B4 write guard、B5 clustering validator、C3 artifact facts、C2 Rust、C2 Ruby。confirm_note 返回 consolidation_due，但用户未授权聚合，按闸门不执行。最终全量回归为 1645 passed, 2 skipped, 1 warning。已按用户授权新建分支 feat/codewiki-upstream-b1-b5-c2-c3，准备只提交本轮相关代码、测试、清单、确认笔记与当前用户任务记忆，rebase 到最新 origin/develop 后推送。下一语言为 Vue SFC。
+Rust accepted 2026-11-27: standalone tree-sitter-rust/preflight, unique trait-impl identity, no tail-name mis-binding. Ruby accepted: tree-sitter-ruby 0.23.1/preflight, full namespaces, #/. identity, lexical scope/conservative receivers; fixed missing _SRC_EXTS .rb/.rs causing no_changes=true. Vue accepted: deterministic SFC scanner, equal-length masking outside <script>, JS/TS reuse preserving lines; components/APIs/functions/imports/template edges; same-name component/script becomes path::script.Name plus relation remap; cross-language exact full path::symbol only; fingerprint full-content SHA-256 (first upgraded run may fully recompute). Go done: package/dir exact resolution, go.mod/local replace, import visibility, implicit interface method sets, cache merge; interface checks method-name sets only (no signature/pointer/embedded checks); dot/blank imports conservative.
+
+C3 artifact facts: tool modules enter analyze_repo outside source graph; artifact-only incremental, per-repo metadata, explicit failure; no command/env/body.
+
+2026-11-27 user confirmed nine drafts stable/strong: upstream-borrowing master, B1 reverse index, B2 ownership, B3 tree repair, B4 write guard, B5 clustering validator, C3 artifact facts, C2 Rust, C2 Ruby. consolidation_due returned but consolidation NOT authorized. Branch feat/codewiki-upstream-b1-b5-c2-c3 authorized; commits limited to this round's artifacts; rebase onto origin/develop before push. Vue/Go/Scala/Dart notes remain draft/unconfirmed. Last state: Scala/Dart code/docs/notes uncommitted/unpushed. Commits/pushes need explicit authorization; new languages only on demand.
+
+Pitfalls: never run tests/smoke_test_mcp.py (writes real repowiki, triggers session_ff_only git ops); use `uv run python -m <pkg>`, not `uv run pytest`.
+
+> 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-11-30，共 2 条。
+
+### 2026-11-27 16:59 #l5so
+
+C2 Zig 语言薄适配已完成并验收：使用独立 tree-sitter-zig==1.1.2 wheel 与 grammar preflight，保留 <relative_path>::<logical_name> 组件 ID；覆盖容器/泛型、@import/re-export、build.zig 两种 addModule 映射、调用/构造器/实例化/类型引用。Zig caller 只接受完整 ID 精确解析；任一 Zig 变化保守全量重解析，非 Zig 增量合并存活缓存。alias-only 指纹、删除清理、block 局部作用域、显式类型初始化调用边均已修复；build.zig 同时作为 build artifact 并提取源码引用；源码发现、CallGraph、watch、CLI、prompt、review、服务识别与 artifact facts 已接入。验证：Zig 专项 21 passed、联合 273 passed、最终全量 1795 passed/2 skipped；ruff、mypy、diff、lock、wheel 构建通过；MCP 契约 121/5 为既有基线；正式 stdio 首次/无变更/单文件/build.zig/artifact/删除收敛通过。backlog 与决策草稿已更新，草稿未确认。本轮未提交、未推送；下一语言候选 Lean 4 不自动展开。
+
+### 2026-11-27 18:36 #d1qq
+
+C2 Lean 4 薄适配已完成：保留 path::logical_name 组件 ID，新增 header scanner、Tree-sitter 引用提取与 import/open/export/private/protected 精确 resolver；六平台 ABI 15 grammar 随包离线分发，Tree-sitter 下限升至 0.25.0。任一 Lean 变化全语言重解析，非 Lean 增量合并存活缓存；import-only 指纹、watch、Git 删除收敛、Lake 服务识别与 artifact facts 均已接入。Lean 专项 103、Lean/watch 最终 113、联合 179、全量 1898 passed/2 skipped；mypy 0 error，ruff/锁文件/diff 检查通过；最终 wheel 六平台 SHA-256 全通过；正式 stdio MCP 首次/无变更/单文件增量通过；MCP 契约维持 121/5 既有基线。决策草稿 repowiki/notes/2026-11-27-lean-analyzer-应按-import-可见域精确解析并离线分发-grammar.md 保持 draft，待用户逐篇确认；下一步仍需用户明确授权提交/推送。
+
+### 2026-11-27 21:24 #ee8z
+
+真实 MCP 复核完成：通过正式 ClientSession/StdioServerParameters 启动 codewiki 5.16.8，握手成功且列出 53 个工具；临时 Git+Lean/Makefile 仓库验证首次 3 组件、无变更 no_changes=true、Point 单文件新增 Geo.jump、Main 单文件增量、list_components/list_dependencies 精确解析到 Geo.jump、Makefile artifact-only 变更及 get_task_context（pending_raw_count=0）均通过。MCP handler 契约仍为 121 passed/5 failed 既有基线。Qoder 宿主连接器状态另经 manage_app_mcp 只读查询：codewiki 当前 disabled、toolCount=0，所以服务端可用不等于宿主工具目录已挂载；未擅自启用或修改连接器配置。
+
+### 2026-11-27 22:24 #p2d6
+
+完成 code-review 修复：语义 manifest（go.mod/pubspec.yaml）变化通过 analyze/watch 共用 helper 失效对应语言全部缓存 caller；go.mod 纳入 mtime/fingerprint，vendor/testdata 嵌套 manifest 不参与指纹。Vue 缓存节点仅复核语言相关边，并用 _parsed_files 保留指向未重解析且仍存在 JS/TS 缓存目标的有效边。Zig 统一 realpath 边界和 canonical 相对 ID，覆盖 build.zig root、import、re-export、declared_in，拒绝绝对/../符号链接逃逸；修正 build.zig 测试素材。验证：八语言+watch 345 passed；相邻分析/缓存 66 passed；清理 NO_PROXY 后全量 1911 passed/2 skipped；ruff/format/diff check 通过；mypy 16 个 cache.py 既有错误；MCP 契约 121 passed/5 failed 既有基线。未提交、未推送。
+
+### 2026-11-28 05:23 #5w2t
+
+已按用户授权提交并推送代码：commit fae7731e8fd428810ee7c7aaf4318f0a24eef3ca（feat: 扩展多语言分析并加固增量缓存），分支 feat/codewiki-upstream-b1-b5-c2-c3，本地与 origin 同步。提交仅含 codewiki/、pyproject.toml、uv.lock 和六个新增语言测试；未纳入文档、repowiki 笔记/任务记忆、telemetry、.qoder/settings.json、work/ 等并行会话产物。全量回归 1911 passed/2 skipped。
+
+### 2026-11-28 05:25 #5126
+
+非代码交付物已按用户授权提交并推送：commit 9ec88b5da362ab7909d0ddea653234b25aa893dc（docs: 归档多语言适配决策与任务记忆），包含 2 份任务文档、8 篇决策/经验草稿和本任务记忆；分支 feat/codewiki-upstream-b1-b5-c2-c3 已与 origin 同步。仍排除 .qoder/settings.json、telemetry、会话 raw、work/、wiki log 与并行用户记忆等运行时/并行会话产物。
+
+### 2026-11-29 22:52 #jkom
+
+2026-11-29 完成借鉴项目增量复检，报告写入 docs/借鉴项目增量复检-2026-11.md（未提交）。结论：推荐依次考虑 query_wiki 无损分页、MCP 调用元数据遥测、生成内容页内退化/异常膨胀检查；条件保留源码读取内容新鲜度、分享前本机路径脱敏、LLM UsageLedger、技能调用遥测、扫描预算。TeamAI 技能 stub、llm_wiki 续跑、OpenViking 队列、Graphiti/semantica 服务端机制均判定已有等价物或架构不同。本次只调研，不实现、不提交。
+
+### 2026-11-30 07:32 #wpwx
+
+用户批准《借鉴项目增量复检-2026-11》落地裁决：本轮仅实施三项推荐候选——query_wiki 无损分页、MCP 工具调用元数据遥测、页内退化质量检查；源码新鲜度、路径脱敏、成本台账、技能遥测、扫描预算五项继续按触发条件搁置。实施顺序为分页→遥测→退化检查，三个独立可回退切片，均先补测试。分页采用轻量 opaque cursor，cursor_stale 时 fail-open 返回首页；先统一候选过滤链并引入 (score desc, file asc) 稳定排序，再实现 cursor，golden retrieval baseline 变更纳入验收。工具遥测使用独立 tool_calls.jsonl，仅记录 tool、mode、outcome、duration、error_type 等封闭枚举元数据，不落参数、响应、代码或用户正文，已核查不会污染 aggregate_usage replay。退化检查第一版只做 lint warning 与 write-time advisory，不阻止写入；阈值不照搬 WeKnora，需先基于现有语料测误报。当前进入契约细节确认阶段，尚未授权写代码、提交或推送。
+
+### 2026-11-30 07:35 #xbli
+
+用户以“按推荐/继续”接受第二轮实施契约。分页：采用 keyset cursor，base64 JSON 含 v、fp、last_score、last_file；fp=index built_at+规范化查询/过滤参数指纹；cursor_stale 时 fail-open 返回首页；total_matched 在完整候选≤5000 时精确，否则 lower_bound 且 truncated=true；max_results 仍默认10/上限20，仅默认 query/search 路径适用，overview/by_file 不扩契约；golden baseline 可重生成，但必须先证明候选成员不变、只是同分排序确定化。遥测：per-user 独立 tool_calls.jsonl，仅 ts/user/t=tool_call/tool/mode/outcome/duration_ms/error_type 封闭枚举，不落参数、响应、代码、路径正文或用户文本；wiki_stats 默认增加轻量汇总，fail-open。退化检查：新增 page_degeneration，默认 warning、schema 可配置，不阻止写入；剥离 frontmatter/code/table/headings，检测 normalized paragraph/long sentence/short line 自重复，异常膨胀仅在有来源材料长度时启用；先在现有 wiki/notes 跑误报基线。write-time 复用 _depth_warnings/advisory。设计裁决追加到原报告，暂不新建 ADR。下一步需用户明确授权后才能开始编码；本轮仍未实施。
+
+### 2026-11-30 08:29 #0f1a
+
+用户明确回复“开始实施”，授权范围按 Q18 推荐执行：本轮仅实施第 1 个 query_wiki 分页切片，包括稳定排序、过滤链前移、keyset cursor、total_matched/has_more 语义、cursor_stale fail-open、相关测试、本地验证、golden baseline 成员不变证明与重生成、在 docs/借鉴项目增量复检-2026-11.md 追加落地状态。暂不实施 MCP 工具遥测和页内退化 lint，不提交、不推送。4 篇蒸馏草稿笔记仍保持 draft，未获逐篇确认。
+
+### 2026-11-30 09:09 #ka3n
+
+切片1（query_wiki 无损分页）已实施完成、本地验证通过、未提交未推送。契约：base64url 游标 {v,fp,g,s,f}；全序 (group asc, score desc, file asc)；过滤链前移到截断前 → total_matched 精确，超 _MAX_PAGED_CANDIDATES=5000 退化为下界(total_exact=false,truncated=true)；fp 含索引 built_at+归一化查询/过滤参数但**不含 max_results**（翻页可改页大小）；索引重建/查询形状变化 → cursor_stale=true 回第一页；非法游标返回 error；仅默认检索路径分页。改动：note_query.py(游标/候选过滤器/_RelatedLoader/响应字段+legacy 兜底分页)、wiki_search.py(page_mode/hydrate_candidates/search_index_fingerprint/稳定排序)、cache.py(AnalysisCache.search page_mode+hop group=1+批量 title/source)、registry.py(query_wiki schema 加 cursor，外科式插入，文件有并行会话脏改动)、新增 tests/test_query_pagination.py(11 用例)。验证：分页 11/11、相关 36 项通过；大范围回归 1963 通过/3 失败(test_latest_compat httpx Invalid port，与检索无关)；golden no drift；okf 122 通过/4 失败(既有 ingest/lint 断言)；ruff 全过、mypy 仅剩 6 条与 baseline 同类存量；MCP dispatch 端到端实测 5 篇 3 页无损翻完。报告已追加第九节落地裁决与实施状态。下一步：切片2(遥测)、切片3(页内退化检查)已设计但未授权；提交需单独授权。
+
+### 2026-11-30 10:09 #y08q
+
+切片2（MCP 调用遥测）已实施完成、验证通过、未提交未推送；用户已明确确认此前 5 篇草稿笔记全部转 stable（分页那篇带 test_ref 为 strong，其余 4 篇 plain confirm 为 weak）。切片2契约：每用户独立 `<uid>.tool_calls.jsonl`（沿用 telemetry/telemetry-local 目录模式），append-only；字段 ts,user,t=tool_call,tool,mode,outcome,duration_ms，非成功加 error_type；outcome∈success|timeout|error，error_type∈timeout|validation|handler_error|unknown；工具名白名单≤64，mode 仅 overview/directory/detail/check/by_file，其它折叠 other；绝不记录原始参数/响应/查询/代码/错误消息/用户文本。关键决策：不能并入文档事件流文件，因为 record_hit 会整文件 read-modify-write，高频遥测混入会拖垮命中路径；aggregate_usage 因 tool_call 无 doc 天然忽略。registry.dispatch 成功/_ToolTimeout/通用异常各记一次，未知工具/非法模式/参数型异常归 validation，其余 handler_error；写器与调用方双层 fail-open；输出目录只从显式 output_dir 或布局感知 repo_path 推导，归属不明跳过。wiki_stats 在空/正常两条路径都带 tool_calls 汇总（按工具、错误/超时、error_type、duration 总计/p50/p95），零事件不带段。验证：新增 15 用例全过；全量 1978 通过/3 失败/2 跳过（3 个失败仍为既有 test_latest_compat httpx Invalid port，与本次无关）；分页+遥测 26 项复测通过；golden no drift；okf 122 通过/4 失败（既有 ingest/lint 断言）；ruff 全过；mypy 4 条均有 baseline 同因存量。报告第九节已追加切片2实施状态；另产出一篇遥测设计决策草稿，待用户确认。下一步：切片3（页内退化检查）已设计但未授权；提交/推送需单独授权。
+
+### 2026-11-30 10:33 #j52s
+
+切片3（页内退化检查）已实施完成、验证通过、未提交未推送。新增 codewiki/src/page_degeneration.py 与 tests/test_page_degeneration.py(17 用例)；lint_wiki 注册 page_degeneration，扫描 wiki/ 与 schema module 目录，跳过系统文件/非审计目录；doc_writer 在 write/edit/undo 复用 depth_warnings 返回非阻断告警；registry 的 write/edit schema 增加 source_char_count(minimum 1)，中英文模板与 schema_generator 默认配置同步。算法：保留行号屏蔽 frontmatter/围栏/表格/标题，NFKC+casefold+仅字母数字归一化；重复段落≥200字符且≥5%，长句≥200且≥10%，短行忽略前8次后≥200且≥20%，无标点循环按64字符块第三次起计且≥512/占行>50%；异常增长仅已知正源长度时判定(>16000且>4x)。验证：专属17/17、相关78、team_layout 14/14；全量1995通过/3失败/2跳过，失败仍为既有 test_latest_compat httpx Invalid port；golden no drift；OKF 122通过/4既有失败；ruff/format/diff check通过；mypy 17条均有baseline同因存量；当前Wiki扫描0误报；MCP dispatch端到端确认lint检出repeated_paragraph且write返回abnormal_growth仍created。报告第九节已追加切片3实施状态。另产出页内退化设计决策草稿1篇，待用户逐篇确认；补蒸馏积压仍为2(子代理无MCP未执行)。三个切片均已完成；提交/推送需单独授权。
 
 ### 2026-11-27 09:36 #7rko
 
@@ -140,3 +201,6 @@ HL-Mem 调研（docs/HL-Mem-调研与借鉴分析.md，基线 v1.1.7/aa5d0688）
 ### 2026-11-28 12:48 #yoog
 
 2026-11-28 提交推送完成：6 个提交已推到 origin/feat/codewiki-upstream-b1-b5-c2-c3（6e9ada99..145ffa1d）：①69568713 补交 vendored Lean Linux .so（升级阻断修复）；②c28172da 六分析器+ast_parser+analysis/artifact_facts 路径正斜杠归一化；③45d3f2be get_prompt 显式 output_dir 定位符 + safe_write Windows 文件锁重试；④0dcb63cc 测试侧 Windows 兼容修复（编码/symlink/分隔符/OKF 5 断言）；⑤bf88ab04 python.py 补漏；⑥145ffa1d 蒸馏笔记与任务记忆归档。全量 pytest 1902 passed / 0 failed，OKF 127/127。telemetry 与 .codebuddy/memory 按约定未提交。
+### 2026-11-30 11:01 #9dqv
+
+本会话三切片 code-review 已完成（HEAD=6e9ada9，仅审本会话 hunk，未提交）。Standards：2 硬违规（新增英文注释/docstring/schema 描述违反中文闸门；capability-matrix lint 清单仍写27项而registry已30项）+3 判断项（note_query BM25/fallback 分页逻辑重复；page_degeneration 三类重复告警构造重复；_depth_warnings/depth_warnings 命名过窄）。Spec：游标解码未校验 fp/g；指纹仅 canonical JSON 而未做参数值归一化（语义需澄清）；hop 先按未加权分数排序再乘 authority/heat，破坏全序；hop 种子 direct[:max_results] 使改页大小改变候选集但不触发 stale；dispatch 在序列化前记 success 且不识别 handler JSON error，非法cursor被记成功、序列化失败可能双写；loop检测先删标点，带标点重复长行也会命中“无标点循环”。无 scope creep。下一步：等待用户决定是否修复及修复范围；未授权前不改代码、不提交/推送。

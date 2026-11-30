@@ -1,27 +1,10 @@
-"""
-setup command for CodeWiki CLI — 三段式一键装机。
+"""Idempotent setup for single-repo and multi-repo CodeWiki workspaces."""
 
-一个命令完成项目首装/升级接线的全部三件事（设计定案 2026-10-20）：
-
-1. **hook 段**：为检测到的宿主 IDE 接线 hook 与会话采集——直接复用
-   ``ide_config.install_for_ide``（与 ``install-hooks`` 同一实现，capture 默认 on），
-   未检测到 IDE 配置目录时打印 SKIP 不算失败；
-2. **.mcp.json 段**：在项目根创建/幂等合并 ``.mcp.json``——保留其他
-   ``mcpServers`` 与顶层键，``codewiki`` 键存在则覆盖（生成物快照语义）；
-   已存在但非法 JSON 时硬报错（用户文件，不替人修复）；
-3. **skill 段**：复用 ``sync_skills.sync_repo`` 生成 ``codewiki-*`` 技能文件
-   （含静态资产 codewiki-setup）。
-
-分段独立汇报；任一段真失败（异常/写盘错误）exit 1 并指明失败段，另一段
-已成功的成果保留不回滚。``--dry-run`` 只拦 .mcp.json 写盘，hook/skill 段
-打印执行计划。
-
-与 ``install-hooks`` 的边界：install-hooks 保持单一职责不动；setup 是面向
-首装用户的聚合命令（对应 codewiki-setup 技能的第二步）。
-"""
+from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
@@ -30,18 +13,26 @@ import click
 from codewiki.cli.commands.sync_skills import sync_repo
 from codewiki.cli.utils.ide_config import IDE_SPECS, detect_ide_dirs, install_for_ide
 from codewiki.mcp import i18n
+from codewiki.mcp.tools.workspace_bootstrap import (
+    handle_add_workspace_repo,
+    handle_init_workspace,
+    redact_git_url,
+)
+from codewiki.utils.workspace_setup import (
+    WorkspaceSetupError,
+    is_legacy_multi_workspace,
+    load_workspace_config,
+    persist_setup_config,
+    read_setup_config,
+    resolve_setup_mode,
+)
 
 _MCP_FILE = ".mcp.json"
 _MCP_SERVER_KEY = "codewiki"
 
 
 def _build_server_config(lang: Optional[str]) -> dict[str, Any]:
-    """codewiki MCP server 配置块；--lang 显式传入时才写 env.CODEWIKI_LANG。
-
-    timeout 对齐 README 手工配置口径（36000000）；解释器按平台快照（与 TRAE
-    hook 命令同口径）：Windows 只保证 ``python``，mac/Linux 普遍只有
-    ``python3``，而 MCP 配置无法表达 ``||`` 双解释器回退。
-    """
+    """Build the MCP server configuration block."""
     server: dict[str, Any] = {
         "command": "python" if os.name == "nt" else "python3",
         "args": ["-m", "codewiki.mcp.server"],
@@ -54,8 +45,10 @@ def _build_server_config(lang: Optional[str]) -> dict[str, Any]:
     return server
 
 
-def _write_mcp_json(repo_path: Path, lang: Optional[str], dry_run: bool) -> str:
-    """创建/幂等合并 .mcp.json，返回动作描述（created/updated/preview）。"""
+def _write_mcp_json(
+    repo_path: Path, lang: Optional[str], dry_run: bool, force: bool = False
+) -> str:
+    """Create or merge `.mcp.json` without overwriting user-managed content."""
     mcp_path = repo_path / _MCP_FILE
     data: dict[str, Any] = {}
     if mcp_path.is_file():
@@ -72,18 +65,35 @@ def _write_mcp_json(repo_path: Path, lang: Optional[str], dry_run: bool) -> str:
     servers = data.setdefault("mcpServers", {})
     if not isinstance(servers, dict):
         raise click.ClickException(f"{mcp_path} 的 mcpServers 不是 JSON object。请手工修复后重试。")
-    action = "updated" if _MCP_SERVER_KEY in servers else "created"
-    servers[_MCP_SERVER_KEY] = _build_server_config(lang)
+
+    expected = _build_server_config(lang)
+    existing = servers.get(_MCP_SERVER_KEY)
+    if existing == expected:
+        return "unchanged"
+    if existing is not None and not force:
+        raise click.ClickException(
+            f"managed MCP block {_MCP_FILE}:mcpServers.{_MCP_SERVER_KEY} was modified; "
+            "rerun with --force to replace it"
+        )
+    action = "updated" if existing is not None else "created"
+    servers[_MCP_SERVER_KEY] = expected
     if dry_run:
         return f"preview ({action})"
-    mcp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    if mcp_path.is_file() and mcp_path.read_text(encoding="utf-8") == content:
+        return "unchanged"
+    mcp_path.write_text(content, encoding="utf-8")
     return action
 
 
 def _run_hook_segment(
-    repo_path: Path, ide: Optional[str], capture: Optional[str], dry_run: bool
+    repo_path: Path,
+    ide: Optional[str],
+    capture: Optional[str],
+    dry_run: bool,
+    force: bool = False,
 ) -> None:
-    """hook 段：复用 install_for_ide；无 IDE 目录 SKIP 不算失败。失败抛异常。"""
+    """Wire hooks and session capture for the selected or detected IDE."""
     if dry_run:
         click.echo(f"  [plan] install-hooks(ide={ide or 'auto-detect'}, capture={capture or 'on'})")
         return
@@ -91,67 +101,223 @@ def _run_hook_segment(
     if ide:
         target = ide.lower()
         spec = IDE_SPECS[target]
-        if spec.get("dir") and not (repo_path / str(spec["dir"])).is_dir():
-            raise click.ClickException(
-                f"目标目录 {spec['dir']}/ 不存在于 {repo_path}；显式 --ide 不新建配置目录"
-                "（可先手工创建，或去掉 --ide 走自动检测）"
-            )
+        if spec.get("dir"):
+            (repo_path / str(spec["dir"])).mkdir(parents=True, exist_ok=True)
         targets = [target]
     else:
-        targets = detect_ide_dirs(str(repo_path))
+        targets = [
+            name
+            for name in detect_ide_dirs(str(repo_path))
+            if not (
+                name == "trae"
+                and not (repo_path / ".trae" / "hooks.json").exists()
+                and (repo_path / ".trae" / "skills").is_dir()
+                and {p.name for p in (repo_path / ".trae").iterdir()} <= {"skills"}
+            )
+        ]
     if not targets:
         click.echo("  SKIP: no IDE config dir detected")
         return
     for name in targets:
-        install_for_ide(str(repo_path), name, capture=capture_on, inject_file=None)
+        install_for_ide(str(repo_path), name, capture=capture_on, inject_file=None, force=force)
         click.echo(f"  [wired] {name}")
 
 
-def _run_skill_segment(repo_path: Path, ide: Optional[str], lang: str, dry_run: bool) -> None:
-    """skill 段：复用 sync_repo。qwenwork 类无配置目录宿主 SKIP。失败抛异常。"""
+def _run_skill_segment(
+    repo_path: Path,
+    ide: Optional[str],
+    lang: str,
+    dry_run: bool,
+    force: bool = False,
+) -> None:
+    """Sync generated skill snapshots without pruning user directories."""
     if ide and not IDE_SPECS[ide].get("dir"):
         click.echo(f"  SKIP: IDE {ide!r} 无仓库配置目录，不支持技能文件")
         return
-    sync_repo(repo_path, lang, ide, dry_run)
+    sync_repo(repo_path, lang, ide, dry_run, force=force, prune=False)
+
+
+def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=check,
+    )
+
+
+def _ensure_multi_root(repo: Path, *, dry_run: bool) -> None:
+    """Create the workspace root repository without touching an existing project."""
+    saved = read_setup_config(repo, strict=True)
+    configured = bool(saved and saved.get("mode") == "multi")
+    legacy = is_legacy_multi_workspace(repo)
+    if configured or legacy:
+        return
+    entries = [p for p in repo.iterdir() if p.name != ".git"]
+    if (repo / ".git").exists():
+        if entries:
+            raise click.ClickException(
+                "multi-repo setup requires an empty workspace root or an existing multi-repo "
+                f"workspace; {repo} already contains project files"
+            )
+        return
+    if entries:
+        raise click.ClickException(
+            "multi-repo setup requires an empty workspace root; choose the parent directory "
+            f"instead of {repo}"
+        )
+    if dry_run:
+        click.echo(f"  [plan] git init {repo}")
+        return
+    try:
+        _git(repo, "init")
+    except FileNotFoundError as exc:
+        raise click.ClickException("git executable not found in PATH") from exc
+    except subprocess.CalledProcessError as exc:
+        raise click.ClickException(f"git init failed: {exc.stderr or exc.stdout}") from exc
+    click.echo(f"  [initialized] workspace git repository: {repo}")
+
+
+def _workspace_handler(handler: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+    raw = handler(arguments)
+    try:
+        result = json.loads(raw)
+    except (TypeError, ValueError) as exc:
+        raise click.ClickException(f"workspace bootstrap returned invalid JSON: {raw}") from exc
+    if not isinstance(result, dict):
+        raise click.ClickException(f"workspace bootstrap returned invalid result: {raw}")
+    if result.get("error"):
+        raise click.ClickException(str(result["error"]))
+    return result
+
+
+def _report_workspace_result(result: dict[str, Any]) -> bool:
+    status = result.get("status")
+    if status == "ok":
+        click.echo("  [ok] workspace bootstrap")
+        return True
+    for warning in result.get("warnings") or []:
+        click.secho(f"  WARNING: {warning}", fg="yellow")
+    for error in result.get("errors") or []:
+        click.secho(f"  FAILED: {error}", fg="red")
+    if status == "partial":
+        click.secho("  [partial] workspace bootstrap completed with failures", fg="red")
+    return False
+
+
+def _run_workspace_stages(
+    repo: Path,
+    *,
+    layout: str,
+    repos: tuple[str, ...],
+    update: bool,
+    force: bool,
+    dry_run: bool,
+) -> list[str]:
+    failures: list[str] = []
+    if dry_run:
+        click.echo(f"  [plan] init_workspace(layout={layout}, update={update})")
+        for url in repos:
+            click.echo(f"  [plan] add_workspace_repo(url={redact_git_url(url)}, clone=true)")
+        return failures
+
+    try:
+        result = _workspace_handler(
+            handle_init_workspace,
+            {
+                "workspace_path": str(repo),
+                "layout": layout,
+                "update": update,
+                "force": force,
+            },
+        )
+        if not _report_workspace_result(result):
+            failures.append("workspace")
+    except click.ClickException as exc:
+        failures.append("workspace")
+        click.secho(f"  FAILED: {exc}", fg="red")
+
+    for url in repos:
+        safe_url = redact_git_url(url)
+        try:
+            result = _workspace_handler(
+                handle_add_workspace_repo,
+                {
+                    "workspace_path": str(repo),
+                    "url": url,
+                    "clone": True,
+                    "update": update,
+                },
+            )
+            if not _report_workspace_result(result):
+                failures.append(f"repo:{safe_url}")
+        except click.ClickException as exc:
+            failures.append(f"repo:{safe_url}")
+            click.secho(f"  FAILED: {safe_url}: {exc}", fg="red")
+    return failures
 
 
 @click.command(name="setup")
 @click.option(
+    "--mode",
+    type=click.Choice(["single", "multi"], case_sensitive=False),
+    default=None,
+    help="工作区模式；首次选择后持久化，后续运行自动沿用",
+)
+@click.option(
+    "--layout",
+    type=click.Choice(["colocated", "centralized"], case_sensitive=False),
+    default=None,
+    help="多仓知识布局；新工作区默认 centralized，存量布局不可原地切换",
+)
+@click.option(
+    "--repo",
+    "repos",
+    multiple=True,
+    help="多仓模式下登记并克隆业务仓，可重复传入；后续也可用 add_workspace_repo 追加",
+)
+@click.option("--update", is_flag=True, help="显式快进更新已登记业务仓；默认只校验不拉取")
+@click.option("--force", is_flag=True, help="允许覆盖被手工修改的 CodeWiki 托管内容")
+@click.option("--workspace-only", is_flag=True, help="只执行多仓工作区初始化与业务仓克隆")
+@click.option(
     "--ide",
     type=click.Choice(list(IDE_SPECS), case_sensitive=False),
     default=None,
-    help="只接线指定宿主（hook 段与 skill 段同享）；默认自动检测仓库根 IDE 配置目录",
+    help="只接线指定宿主；默认自动检测仓库根 IDE 配置目录",
 )
 @click.option(
     "--capture",
     type=click.Choice(["on", "off"], case_sensitive=False),
     default=None,
-    help="会话采集开关（透传 install-hooks，默认 on）",
+    help="会话采集开关；默认沿用已保存选择，首次默认 on",
 )
 @click.option(
     "--lang",
     type=click.Choice(["zh", "en"]),
     default=None,
-    help="显式指定语言：写入 .mcp.json 的 env.CODEWIKI_LANG，并决定技能文件语言；默认不写 env、按 i18n 解析",
+    help="技能与 MCP 语言；默认沿用已保存选择",
 )
 @click.option(
     "--dry-run",
     is_flag=True,
-    help="预览：.mcp.json 不写盘，hook/skill 段打印执行计划",
+    help="预览全部计划，不写盘、不克隆、不初始化 Git",
 )
 @click.option("--repo-path", type=click.Path(), default=".", help="目标项目路径（默认当前目录）")
 def setup(
-    ide: Optional[str], capture: Optional[str], lang: Optional[str], dry_run: bool, repo_path: str
+    mode: Optional[str],
+    layout: Optional[str],
+    repos: tuple[str, ...],
+    update: bool,
+    force: bool,
+    workspace_only: bool,
+    ide: Optional[str],
+    capture: Optional[str],
+    lang: Optional[str],
+    dry_run: bool,
+    repo_path: str,
 ) -> None:
-    """三段式一键装机：hook 与会话采集 + .mcp.json + 技能文件。
-
-    首装/升级场景一个命令接好全部（对应 codewiki-setup 技能的第二步）：
-
-    \b
-    $ codewiki setup                      # 自动检测宿主，三段全做
-    $ codewiki setup --lang en            # 技能文件英文 + .mcp.json 注入 CODEWIKI_LANG
-    $ codewiki setup --ide trae --dry-run # 只看 trae 的执行计划
-    """
+    """幂等初始化单仓或多仓 CodeWiki 工作区。"""
     i18n.init_lang()
     if lang:
         i18n.set_lang(lang)
@@ -160,37 +326,120 @@ def setup(
     repo = Path(repo_path).resolve()
     if not repo.is_dir():
         raise click.UsageError(f"目标仓库路径不存在或不是目录：{repo}")
-    failures: list[str] = []
+    if repos and mode == "single":
+        raise click.UsageError("--repo 只能用于 multi 模式")
+
+    try:
+        selected_mode = resolve_setup_mode(repo, mode, strict=True)
+        saved_setup = read_setup_config(repo, strict=True) or {}
+        workspace_config = load_workspace_config(repo, strict=True)
+        existing_layout = workspace_config.get("wiki_layout")
+        if selected_mode == "single" and existing_layout is not None:
+            raise WorkspaceSetupError(
+                "cannot run single-repo setup in an existing multi-repo workspace"
+            )
+        default_layout = (
+            "colocated"
+            if existing_layout is None and is_legacy_multi_workspace(repo)
+            else "centralized"
+        )
+        selected_layout = layout or existing_layout or default_layout
+        if (
+            selected_mode == "multi"
+            and existing_layout is not None
+            and selected_layout != existing_layout
+        ):
+            raise WorkspaceSetupError(
+                f"workspace already uses layout {existing_layout!r}; refusing to switch to {selected_layout!r}"
+            )
+        if workspace_only and selected_mode != "multi":
+            raise WorkspaceSetupError("--workspace-only 只能用于 multi 模式")
+        if update and selected_mode != "multi":
+            raise WorkspaceSetupError("--update 只能用于 multi 模式")
+        if repos and selected_mode != "multi":
+            raise WorkspaceSetupError("--repo 只能用于 multi 模式")
+    except WorkspaceSetupError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    selected_ide = ide.lower() if ide else saved_setup.get("ide")
+    selected_lang = lang or saved_setup.get("lang")
+    skill_lang = selected_lang or current
+    selected_capture = capture or saved_setup.get("capture") or "on"
+    if selected_ide is not None and selected_ide not in IDE_SPECS:
+        raise click.ClickException(f"invalid saved setup ide: {selected_ide!r}")
+    if selected_lang is not None and selected_lang not in {"zh", "en"}:
+        raise click.ClickException(f"invalid saved setup lang: {selected_lang!r}")
+    if selected_capture not in {"on", "off"}:
+        raise click.ClickException(f"invalid saved setup capture: {selected_capture!r}")
 
     click.echo()
-    click.secho(f"Target repo: {repo}" + (" | DRY-RUN" if dry_run else ""), fg="blue", bold=True)
+    click.secho(
+        f"Target: {repo} | mode={selected_mode}"
+        + (f" | layout={selected_layout}" if selected_mode == "multi" else "")
+        + (" | DRY-RUN" if dry_run else ""),
+        fg="blue",
+        bold=True,
+    )
 
-    click.secho("\n[1/3] hooks & capture", fg="blue")
-    try:
-        _run_hook_segment(repo, ide, capture, dry_run)
-    except Exception as e:
-        failures.append("hooks")
-        click.secho(f"  FAILED: {e}", fg="red")
+    if selected_mode == "multi":
+        _ensure_multi_root(repo, dry_run=dry_run)
 
-    click.secho("\n[2/3] .mcp.json", fg="blue")
     try:
-        result = _write_mcp_json(repo, lang, dry_run)
-        click.echo(f"  [{result}] {repo / _MCP_FILE} (mcpServers.{_MCP_SERVER_KEY})")
-    except Exception as e:
-        failures.append("mcp")
-        click.secho(f"  FAILED: {e}", fg="red")
+        config_changed = persist_setup_config(
+            repo,
+            mode=selected_mode,
+            ide=selected_ide,
+            lang=selected_lang,
+            capture=selected_capture,
+            layout=selected_layout if selected_mode == "multi" else None,
+            dry_run=dry_run,
+        )
+    except WorkspaceSetupError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(
+        f"  [{'preview' if dry_run else 'updated' if config_changed else 'unchanged'}] setup config"
+    )
 
-    click.secho("\n[3/3] skills", fg="blue")
-    try:
-        _run_skill_segment(repo, ide, current, dry_run)
-    except Exception as e:
-        failures.append("skills")
-        click.secho(f"  FAILED: {e}", fg="red")
+    failures: list[str] = []
+    if selected_mode == "multi":
+        failures.extend(
+            _run_workspace_stages(
+                repo,
+                layout=selected_layout,
+                repos=repos,
+                update=update,
+                force=force,
+                dry_run=dry_run,
+            )
+        )
+
+    if not workspace_only:
+        click.secho("\n[hooks & capture]", fg="blue")
+        try:
+            _run_hook_segment(repo, selected_ide, selected_capture, dry_run, force=force)
+        except Exception as exc:
+            failures.append("hooks")
+            click.secho(f"  FAILED: {exc}", fg="red")
+
+        click.secho("\n[.mcp.json]", fg="blue")
+        try:
+            result = _write_mcp_json(repo, selected_lang, dry_run, force=force)
+            click.echo(f"  [{result}] {repo / _MCP_FILE} (mcpServers.{_MCP_SERVER_KEY})")
+        except Exception as exc:
+            failures.append("mcp")
+            click.secho(f"  FAILED: {exc}", fg="red")
+
+        click.secho("\n[skills]", fg="blue")
+        try:
+            _run_skill_segment(repo, selected_ide, skill_lang, dry_run, force=force)
+        except Exception as exc:
+            failures.append("skills")
+            click.secho(f"  FAILED: {exc}", fg="red")
 
     click.echo()
     if failures:
-        raise click.ClickException(f"setup 部分失败：{', '.join(failures)} 段（已成功的段不回滚）")
+        raise click.ClickException(f"setup 部分失败：{', '.join(failures)}（已成功的步骤不回滚）")
     if dry_run:
         click.secho("Dry run complete - no files written.", fg="yellow")
     else:
-        click.secho("OK: setup complete (hooks + .mcp.json + skills).", fg="green")
+        click.secho(f"OK: {selected_mode}-repo setup complete.", fg="green")

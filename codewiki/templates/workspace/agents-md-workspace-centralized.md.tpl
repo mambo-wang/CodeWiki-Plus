@@ -1,4 +1,4 @@
-# AGENTS.md — {{WORKSPACE_NAME}} 工作区约定（集中式布局）
+# AGENTS.md — 多仓工作区约定（集中式布局）
 
 本仓库是产品线的 harness 主仓库。业务代码仓以独立 clone 方式挂在本仓库子目录下（git 层面完全隔离，非 submodule）。本工作区采用**集中式知识布局**：全部知识（产品级 + 各业务仓）统一存放在本仓 `repowiki/`，业务仓目录内没有 `repowiki/`。
 

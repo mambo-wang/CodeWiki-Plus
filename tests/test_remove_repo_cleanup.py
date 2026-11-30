@@ -102,8 +102,8 @@ class TestRemoveCentralizedCleanup:
         assert "/a/" not in (ws / ".gitignore").read_text(encoding="utf-8")
         repo_map = (ws / "repowiki" / "wiki" / "repo-map.md").read_text(encoding="utf-8")
         assert "## a" not in repo_map
-        # clone dir deleted along with the registration
-        assert not (ws / "a").exists()
+        # Registration is removed, but the local clone is kept for its owner.
+        assert (ws / "a").is_dir()
 
     def test_orphan_surfaced_by_lint(self, tmp_path):
         ws = _setup(tmp_path)

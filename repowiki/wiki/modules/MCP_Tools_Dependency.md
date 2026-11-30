@@ -1,129 +1,239 @@
 ---
-title: MCP_Tools_Dependency
 type: Module
-generated:
-  by: codewiki/5.2.0
-  at: 2026-08-02 23:41:39+00:00
-stale_after: '2027-02-22'
+title: MCP Tools Dependency 组件读取、影响分析与跨服务查询
+description: 提供组件索引、源码切片、仓库文件浏览、依赖爆炸半径和跨服务拓扑查询，并通过会话懒加载与结果侧通道控制 MCP 输出。
 metadata:
-  depth: 2
-  module_type: leaf
-  component_count: 18
-  generated_by: codewiki
-  generator_version: '1.0'
-  updated_at: 2026-07-28
-description: '`MCP_Tools_Dependency` 是 CodeWiki 的 MCP 工具集中负责**依赖关系分析**的叶子模块，包含 18
-  个组件（3 个公开 handler + 15 个私有辅助函数），分布在 4 个源文件中：'
-aliases:
-- MCP_Tools_Dependency
+  resource: codewiki/mcp/tools/
+tags: [dependency-analysis, blast-radius, source-reader, cross-service, mcp-tools, workspace-result]
+generated: { by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z }
 status: stable
-verified:
-- by: human:wangbao
-  at: '2026-08-25T16:48:18Z'
+stale_after: 2027-02-28
+sources:
+  - { id: component-list, resource: "repo://codewiki/mcp/tools/component_list.py", title: "组件索引与按文件摘要" }
+  - { id: code-reader, resource: "repo://codewiki/mcp/tools/code_reader.py", title: "组件源码切片读取" }
+  - { id: file-viewer, resource: "repo://codewiki/mcp/tools/file_viewer.py", title: "仓库文件与目录浏览" }
+  - { id: file-param, resource: "repo://codewiki/mcp/tools/file_param.py", title: "大参数文件读取" }
+  - { id: impact, resource: "repo://codewiki/mcp/tools/impact.py", title: "传递依赖影响分析" }
+  - { id: cross-service, resource: "repo://codewiki/mcp/tools/cross_service.py", title: "跨服务拓扑查询" }
+  - { id: workspace-result, resource: "repo://codewiki/mcp/tools/workspace_result.py", title: "会话解析与结果落盘" }
 ---
 
-# MCP_Tools_Dependency 模块文档
+# MCP Tools Dependency
 
-## 概述
+本模块是组件图和跨服务拓扑的查询门面。`list_components`、`read_code_components`、`view_repo_file` 为文档生成提供精确输入；`analyze_impact` 计算依赖传播；`query_cross_service` 读取工作区拓扑。所有会话型工具经 `resolve_session` 获取活跃或 SQLite 恢复的会话，避免每次查询重新分析仓库。
 
-`MCP_Tools_Dependency` 是 CodeWiki 的 MCP 工具集中负责**依赖关系分析**的叶子模块，包含 18 个组件（3 个公开 handler + 15 个私有辅助函数），分布在 4 个源文件中：
-
-- `component_list.py`：列出组件清单（完整/摘要两种视图）。
-- `cross_service.py`：按服务、方法、路径过滤并追踪跨服务调用路由。
-- `crosslink.py`：构建模块依赖图、组件-模块反向索引，列出依赖关系。
-- `impact.py`：分析变更影响范围，递归遍历被依赖方并富集组件信息。
-
-该模块是 [[DependencyAnalyzer]] 能力在 MCP 工具层的封装，服务于 [[MCP_Server]] 暴露给 LLM 的查询类工具。
-
-## 组件清单
-
-| 组件 | 类型 | 文件 | 职责 |
-|------|------|------|------|
-| handle_list_components | handler | component_list.py | 公开入口：解析参数并按 full/summary 模式返回组件列表 |
-| _build_full / _build_summary | 私有辅助 | component_list.py | 构建完整明细视图 / 构建摘要统计视图 |
-| handle_query_cross_service | handler | cross_service.py | 公开入口：查询跨服务调用并追踪路由 |
-| _filter_by_service / _filter_by_method / _filter_by_path | 私有辅助 | cross_service.py | 按服务名、HTTP 方法、路径片段过滤调用边 |
-| _trace_route / _format_all | 私有辅助 | cross_service.py | 从调用图追踪链路、格式化最终输出 |
-| handle_list_dependencies | handler | crosslink.py | 公开入口：列出模块/组件间依赖关系 |
-| _build_module_dependency_graph / _build_reverse_index / _build_comp_module_index | 私有辅助 | crosslink.py | 构建模块依赖图、组件→模块反向索引、组件↔模块映射 |
-| _walk / _read_high_impact_threshold | 私有辅助 | crosslink.py | 递归遍历依赖树、读取高影响阈值配置 |
-| handle_analyze_impact | handler | impact.py | 公开入口：分析某组件变更的影响范围 |
-| _enrich_component / _walk | 私有辅助 | impact.py | 富集单个组件元数据、递归收集被影响组件 |
-
-## 关键设计
-
-1. **Handler + 私有辅助分层**：每个 handler（`handle_*`）仅做参数解析与编排，具体逻辑下沉到 `_` 前缀辅助函数，便于复用与单测。
-2. **图结构驱动**：`crosslink.py` 与 `cross_service.py` 均基于依赖图/调用图进行遍历（`_walk`、`_trace_route`），支持正向与反向（`_build_reverse_index`）两种方向分析。
-3. **配置阈值外置**：高影响判定阈值通过 `_read_high_impact_threshold` 从 [[SharedConfig]] 读取，避免硬编码。
-4. **双视图输出**：`component_list.py` 提供 full/summary 两种粒度，适配 LLM 上下文长度约束。
-5. **可缓存中间结果**：模块依赖图构建开销较大，依赖 [[MCP_Cache]] 缓存图结构以提升查询性能。
-
-## 数据流（mermaid）
+## Architecture Overview
 
 ```mermaid
 flowchart TD
-    A["MCP_Server 请求"] --> B["handle_list_components"]
-    B --> C["_build_full / _summary"]
-    A --> D["handle_query_cross_service"]
-    D --> E["_filter_by_service/method/path"]
-    E --> F["_trace_route"]
-    F --> G["_format_all"]
-    A --> H["handle_list_dependencies"]
-    H --> I["_build_module_dependency_graph"]
-    H --> J["_build_reverse_index"]
-    H --> K["_build_comp_module_index"]
-    I --> L["_walk"]
-    K --> M["_read_high_impact_threshold"]
-    A --> N["handle_analyze_impact"]
-    N --> O["_enrich_component"]
-    N --> P["_walk (impact)"]
-    C --> Q["LLM 响应"]
-    G --> Q
-    L --> Q
-    M --> Q
-    O --> Q
-    P --> Q
+    Agent[IDE Agent] --> List[list_components]
+    Agent --> Read[read_code_components]
+    Agent --> View[view_repo_file]
+    Agent --> Impact[analyze_impact]
+    Agent --> Cross[query_cross_service]
+    List --> Resolve[resolve_session]
+    Read --> Resolve
+    View --> Resolve
+    Impact --> Resolve
+    Resolve --> Active{内存 session?}
+    Active -->|是| State[SessionState]
+    Active -->|否且 repo_path| Restore[find_or_restore SQLite]
+    Restore --> State
+    State --> Lazy[LazyComponentStore]
+    List --> Index[过滤与排序]
+    Index --> Side[write_result]
+    Read --> Disk[缓存源码缺失时读磁盘]
+    Disk --> Sources[sources 目录]
+    View --> Guard[resolve 与仓库边界校验]
+    Guard --> Inline{超过 50000 字符?}
+    Inline -->|是| ViewFile[工作区文件]
+    Inline -->|否| Content[JSON content]
+    Impact --> Graph[build_graph_from_components]
+    Graph --> BFS[transitive_impact]
+    BFS --> ImpactFile[impact_analysis.json]
+    Cross --> Meta[工作区 repowiki/.meta]
+    Meta --> Links[cross_service_links.json]
+    Meta --> Routes[workspace_routes.json]
+    Links --> Filter[all service method path trace]
+    Routes --> Filter
 ```
 
-## 依赖关系
+查询结果通常写入 session 工作区，MCP 只返回文件路径和计数。该设计降低 stdio 负载，但调用方必须继续读取文件获取完整组件清单或影响明细。
 
-- [[MCP_Server]]：工具注册与请求分发入口。
-- [[MCP_Core]]：提供工具基类、参数 schema 与公共工具函数。
-- [[MCP_Cache]]：缓存模块依赖图等中间结果。
-- [[DependencyAnalyzer]]：底层依赖解析与图构建引擎。
-- [[SharedConfig]]：提供高影响阈值等配置项。
+## Component Responsibilities
 
-## 使用示例
+| 组件 | 职责 |
+|---|---|
+| `handle_list_components` | 按文件前缀、类型、leaf 过滤组件，输出完整索引或文件摘要 |
+| `handle_read_code_components` | 批量读取组件源码，懒加载 [Node](../../../codewiki/src/be/dependency_analyzer/models/core.py)，写 `.src` 文件 |
+| `handle_view_repo_file` | 读取仓库内文件或列目录，限制路径穿越，大内容转工作区 |
+| `read_param` / `read_json_param` | 支持 `<param>_file` 读取超大工具参数 |
+| `handle_analyze_impact` | 组件/文件起点解析、传递影响、模块聚合与高风险组件 |
+| `handle_query_cross_service` | 读取工作区拓扑，支持 all/by_service/by_method/by_path/trace |
+| `resolve_session` | `session_id` 优先；否则用 `repo_path` 查找或恢复 |
+| `write_result` | 将 dict/list/str 写工作区，返回 file 与 summary |
 
-```python
-# 列出组件（摘要视图）
-result = handle_list_components({"mode": "summary"})
+## Component Constraint Index
 
-# 查询跨服务调用并追踪路由
-result = handle_query_cross_service({"service": "auth-service", "method": "POST", "path": "/login"})
+| Component | Constraints | Risks | Summary |
+|---|---:|---:|---|
+| `handle_analyze_impact` | 6 | 3 | 起点校验、深度上限、模块聚合与高风险阈值 |
+| `handle_view_repo_file` | 5 | 3 | 路径边界、截断顺序与大文件侧通道 |
+| `handle_list_components` | 4 | 2 | 过滤语义、排序与结果文件模式 |
+| `handle_read_code_components` | 3 | 2 | 懒加载、磁盘回退与部分失败 |
+| `handle_query_cross_service` | 5 | 3 | 元数据路径回退、过滤校验与 trace 语义 |
+| `read_param` | 2 | 2 | 文件参数优先，异常向调用方传播 |
+| `resolve_session` | 3 | 2 | 会话优先级与跨进程恢复 |
 
-# 列出模块依赖
-result = handle_list_dependencies({"target": "codewiki.core"})
+## Component Index and Source Reading
 
-# 分析某组件变更影响
-result = handle_analyze_impact({"component": "codewiki/mcp/tools/impact.py::handle_analyze_impact"})
-```
+### `list_components`
 
-## 扩展点（新增依赖类工具）
+输入过滤条件：
 
-1. **新增 handler**：在对应文件新增 `handle_*` 函数，遵循参数解析→调用私有辅助→格式化输出的分层结构。
-2. **复用图结构**：新工具应复用 `_build_module_dependency_graph` / `_build_reverse_index` 而非重新解析，并走 [[MCP_Cache]]。
-3. **阈值配置化**：涉及"高影响/重要"判定时调用 `_read_high_impact_threshold`，不要硬编码。
-4. **注册到 MCP_Core**：新 handler 需在 [[MCP_Core]] 的工具注册表中登记，并由 [[MCP_Server]] 暴露。
-5. **可观测性**：建议在 handler 入口增加日志与耗时统计，便于排查图遍历性能问题。
+- `file_prefix`：对 `relative_path` 做前缀匹配，统一反斜杠；
+- `component_type`：精确匹配类型；
+- `leaf_only=true`：只保留 `session.leaf_nodes` 中的 ID。
 
-## 相关模块
+完整模式写 `component_list.json`，条目为 `{id, type, file}`，按 `(file, id)` 排序。摘要模式写 `component_summary.json`，按文件聚合 `count`、`types` 和 class-like 名称；class-like 集合为 class、interface、struct、enum、trait、protocol。摘要模式用于聚类，不包含依赖或源码。
 
-- [[MCP_Server]]
-- [[MCP_Core]]
-- [[MCP_Cache]]
-- [[MCP_Tools_Analysis]]
-- [[MCP_Tools_Quality]]
-- [[DependencyAnalyzer]]
-- [[SharedConfig]]
-- [[LLM_Backend]]
+返回体包含文件路径、total 或 total_files/total_components 和读取提示。启用 watch 时附加 `graph_stale`/`graph_sync`，未启用时不附加新鲜度声明。
+
+### `read_code_components`
+
+对每个 `component_ids`：
+
+1. 从 `LazyComponentStore.get(cid)` 获取 [Node](../../../codewiki/src/be/dependency_analyzer/models/core.py)；
+2. 优先使用 [Node](../../../codewiki/src/be/dependency_analyzer/models/core.py) 的 `source_code`；
+3. 源码为空时按绝对 `file_path` 与行范围读取磁盘；
+4. `strip()` 后写工作区 `sources/`；
+5. 不存在 ID 进入 `not_found`，不阻断其他组件。
+
+磁盘读取失败返回空字符串并记录 warning；行范围无效时可能回退读取整个文件。响应中的 `files` 是落盘文件名到组件 ID 的映射，`written` 为成功文件数。
+
+### `view_repo_file`
+
+`file_path` 相对 `session.repo_path` 解析后必须位于仓库根内，否则返回 outside repository 错误。目录模式返回排序后的名称、类型和文件大小。
+
+文件读取使用 UTF-8 且替换非法字符。先应用正整数 `max_lines`，再检查 50,000 字符阈值；因此超大文件的前 N 行预览仍可保持较小。超过阈值时：
+
+- 有工作区：写 `view_<净化相对路径>`，返回 `workspace_file`；
+- 无工作区：截断内联 content 并附 notice。
+
+响应始终尽可能给出 `total_lines`、`size` 和 `truncated`，便于调用方判断是否读取了完整内容。
+
+## Dependency Impact Contract
+
+`analyze_impact` 的起点可来自：
+
+- `component_ids`：仅图中存在的 ID 生效，未知 ID 被忽略；
+- `file_paths`：通过 `resolve_files_to_components` 展开为组件 ID。
+
+没有任何有效起点时返回错误。`direction` 支持 `depended_by`、`depends_on`、`both`，默认 `depended_by`；`max_depth` 默认 10，上限 50；`include_paths=true` 时返回最短调用路径。
+
+结果写入 `impact_analysis.json`：
+
+- `affected_components`：组件 ID、名称、类型、文件、深度，可选 module 和 call_path；
+- `module_impact`：按受影响数量降序的模块聚合，每模块组件列表最多 20 个；
+- `high_risk_components`：受影响组件中直接依赖者数量至少 5 个，最多 20 个；
+- `summary`：受影响总数、起点数、模块数、高风险数。
+
+模块索引来自 `session.module_tree`，同名模块只保留首次写入的映射；无模块树时不生成 module 字段和模块聚合。高风险阈值是排序提示，不是语义风险证明。
+
+## Cross-Service Query Contract
+
+`query_cross_service` 不依赖 [SessionStore](../../../codewiki/mcp/session.py)，直接读取工作区 `.meta`。`workspace_path` 默认当前目录，元数据定位顺序为：
+
+1. `<workspace>/repowiki/.meta`；
+2. 旧 `<workspace>/workspace-wiki/.meta`；
+3. 首个包含 `cross_service_links.json` 的非隐藏直接子目录的 `.meta`。
+
+`filter_value` 为主参数，兼容 `repo_name` 和 `service` 别名。非 `all` 过滤必须提供非空值，否则返回错误，避免空子串匹配全部数据。
+
+| filter_type | 行为 |
+|---|---|
+| `all` | 返回 links、routes 中未匹配 links 的 route、协议统计 |
+| `by_service` | 服务名大小写不敏感匹配 client_repo/server_repo，并分 as_client/as_server |
+| `by_method` | HTTP 方法大小写不敏感等值匹配；MQ 的 null method 安全处理 |
+| `by_path` | path 前缀匹配，大小写不敏感 |
+| `trace` | route_key 精确匹配，汇总 clients、servers 和 route_details |
+
+links 文件损坏时返回读取错误；routes 损坏被忽略，因此 trace 可能只有 clients/servers 而没有 route_details。文件缺失时不主动运行分析，返回空集合。
+
+## Parameter and Result Side Channels
+
+`read_param(arguments, name)` 在存在 `<name>_file` 时读取该文件，否则返回内联值。文件路径可相对当前目录解析；实现注释虽要求绝对路径，但代码会将相对路径 `resolve()`。读取异常不捕获，由 handler 或 registry 统一处理。
+
+`read_json_param` 接受已解析的 dict/list，也可将字符串按 JSON 解析。该机制用于模块树、文档正文等大参数，避免 MCP stdio 传输超长入参。
+
+`write_result` 在 session 或 workspace 缺失时返回 `{"_inline": true, "data": data}`，不会假装已落盘。有工作区时，str 写文本，其他值写 JSON；`compact=True` 使用最小分隔符。响应只含 `file` 和调用方 summary，完整数据需读文件。
+
+`resolve_session` 优先使用内部兼容的 `session_id`，否则将 `repo_path` 解析为绝对路径并调用 `find_or_restore`。新公共 schema 不暴露 session_id，推荐始终传 repo_path。store 为 None 时返回 None，支持无会话 handler 自行降级。
+
+## Business Constraints
+
+### `handle_analyze_impact`
+
+- 没有有效组件起点时必须返回错误（confidence: 0.97）
+  > Evidence: `if not start_ids:` 分支 — 防止空图遍历被误报为成功分析。
+- BFS 深度必须限制在 50 以内（confidence: 0.95）
+  > Evidence: `max_depth = min(int(...), 50)` — 控制大图查询成本。
+- 高风险组件必须至少有 5 个直接依赖者（confidence: 0.93）
+  > Evidence: 列表过滤条件 `reverse_count.get(cid, 0) >= 5` — 明确排序提示门槛。
+- 模块聚合组件列表最多保留 20 个（confidence: 0.9）
+  > Evidence: `info["components"][:20]` — 控制结果可读性，完整明细仍在组件列表。
+
+### `handle_view_repo_file`
+
+- 解析后的路径必须位于仓库根内（confidence: 0.98）
+  > Evidence: `target.relative_to(repo_root)` 失败即返回错误 — 阻止路径穿越读取。
+- 行数截断必须先于大文件判断（confidence: 0.94）
+  > Evidence: `max_lines` 分支位于 `_MAX_INLINE_CHARS` 检查之前 — 保证预览请求不被全文侧通道覆盖。
+- 大文件返回必须标明 truncated 和 total_lines（confidence: 0.93）
+  > Evidence: 两个大文件响应均包含这两个字段 — 调用方可识别不完整内容。
+
+### `handle_list_components`
+
+- 完整清单必须稳定排序（confidence: 0.92）
+  > Evidence: `entries.sort(key=lambda c: (c["file"], c["id"]))` — 降低跨运行 diff 噪声。
+- 摘要模式不得输出组件源码或依赖（confidence: 0.9）
+  > Evidence: 摘要条目仅含 count/types/classes — 保持聚类输入紧凑。
+
+### `handle_read_code_components`
+
+- 缓存源码缺失时必须回退磁盘切片（confidence: 0.94）
+  > Evidence: `if not source: source = _read_source_from_disk(node)` — 支持 SQLite 恢复后的懒加载 [Node](../../../codewiki/src/be/dependency_analyzer/models/core.py)。
+- 单个组件缺失不得阻断整批读取（confidence: 0.93）
+  > Evidence: 不存在时追加 not_found 后 continue — 保留部分成功结果。
+
+### `handle_query_cross_service`
+
+- 非 all 过滤必须提供非空 filter_value（confidence: 0.96）
+  > Evidence: 空值提前返回 error — 防止空字符串匹配全部服务或路径。
+- 元数据定位必须兼容旧 workspace-wiki 布局（confidence: 0.91）
+  > Evidence: 首个路径不存在时回退旧目录 — 支持历史工作区。
+- trace 必须按 route_key 精确匹配（confidence: 0.93）
+  > Evidence: `_trace_route` 对 links/routes 均使用等值比较 — 避免前缀查询混淆不同路由。
+
+### `read_param`
+
+- 文件参数优先于内联参数（confidence: 0.95）
+  > Evidence: `file_path` 为真时直接返回文件内容 — 大参数路径具有明确优先级。
+- JSON 读取必须保留已解析 dict/list（confidence: 0.92）
+  > Evidence: `isinstance(raw, (dict, list))` 直接返回 — 兼容程序化调用。
+
+## Boundaries and Exceptions
+
+- `list_components` 的 `leaf_only` 使用分析时保存的叶节点集合，不等于临时过滤后的新叶子。
+- `read_code_components` 的磁盘回退信任 [Node](../../../codewiki/src/be/dependency_analyzer/models/core.py) 中持久化路径；调用方不应把跨仓库缓存混用。
+- `view_repo_file` 可读取仓库内任意文件，包括未被分析器索引的文件；它不执行秘密文件过滤。
+- `analyze_impact` 基于静态依赖图，不证明运行时一定调用，也不覆盖反射和动态注册。
+- `query_cross_service` 是拓扑查询，不执行实时网络请求；结果新鲜度取决于最近一次 workspace/repo 分析。
+- CBM 可在 registry 后处理中增强 trace 和 impact，但本模块不依赖 CBM 成功。
+
+## Cross-References
+
+- [MCP_Core](MCP_Core.md)：会话恢复、工作区落盘、工具分发与 CBM 增强。
+- [MCP_Cache](MCP_Cache.md)：`LazyComponentStore`、组件元数据、依赖边与路由持久化。
+- [MCP_Tools_Analysis](MCP_Tools_Analysis.md)：生成组件图、模块树、watch 状态和跨服务元数据。
+- [MCP_Prompts](MCP_Prompts.md)：代码分析、影响评审、跨服务追踪工作流规定这些工具的调用顺序。

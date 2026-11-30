@@ -1,109 +1,106 @@
 ---
-title: Frontend
 type: Module
-generated:
-  by: codewiki/5.2.0
-  at: 2026-08-02 23:41:39+00:00
-stale_after: '2027-02-22'
+title: Frontend
+description: CodeWiki 的文档可视化与 Web 提交入口，包含 Markdown/Mermaid 文档服务器和基于 FastAPI 的 GitHub 仓库生成界面。
 metadata:
-  depth: 1
-  module_type: overview
-  component_count: 0
-  generated_by: codewiki
-  generator_version: '1.0'
-  updated_at: 2026-07-28
-description: Frontend 是 CodeWiki 的前端呈现层，负责把 [[LLM_Backend]]（DocumentationGenerator）与
-  [[MCP_Server]] 生成的 Wiki 产物（Markdown 文档、`module_tree.json`、`metadata.
-aliases:
-- Frontend
+  resource: codewiki/src/fe/
+tags: [frontend, fastapi, markdown, mermaid, documentation-viewer]
+generated: { by: codewiki/5.16.8, at: 2026-11-29T03:11:15Z }
 status: stable
-verified:
-- by: human:wangbao
-  at: '2026-08-25T16:48:16Z'
+stale_after: 2027-02-28
 ---
 
-# Frontend 模块文档（概览）
+# Frontend
 
 ## 模块职责
 
-Frontend 是 CodeWiki 的前端呈现层，负责把 [[LLM_Backend]]（DocumentationGenerator）与 [[MCP_Server]] 生成的 Wiki 产物（Markdown 文档、`module_tree.json`、`metadata.json`）以可浏览的 Web 界面形式交付给用户。它不实现文档生成逻辑，而是聚焦于「提交 → 异步生成 → 缓存 → 渲染展示」的用户闭环。
+`Frontend` 提供两类 Web 能力：一类是把已生成的 Markdown 文档转换为可浏览页面，另一类是接收 GitHub 仓库提交并通过后台任务生成文档。两者都使用 Python FastAPI，不依赖独立的前端构建链。
 
-模块由两个子模块组成：
-- **WebApp**：完整的 Web 服务（FastAPI），提供图形化提交界面、后台异步任务队列、结果缓存、任务状态跟踪与文档 HTML 渲染。
-- **DocVisualizer**：轻量静态文档服务器（FastAPI），只读消费已生成的 Wiki 产物，通过 Jinja2 模板与 Markdown→HTML 转换渲染页面并支持 Mermaid 图表。
-
-二者共享 [[SharedConfig]] 的 `Config`/`file_manager` 能力，并在文档渲染上复用彼此：`WebApp` 内部调用 `DocVisualizer` 的 `markdown_to_html`/`get_file_title` 完成文档页渲染；`DocVisualizer` 则可作为独立的轻量查看器独立运行。
+当前模块树为其分配了 2 个叶子模块，共覆盖 62 个组件、9 个源码文件。`DocVisualizer` 关注文档读取、Markdown 渲染和导航；`WebApp` 关注表单、任务队列、缓存与生成结果访问。
 
 ## 子模块架构
 
+| 子模块 | 组件数 | 文件数 | 职责 |
+| --- | ---: | ---: | --- |
+| [DocVisualizer](DocVisualizer.md) | 13 | 2 | 文档服务器、Markdown 转 HTML、Mermaid 块处理、模块树导航与路径安全 |
+| [WebApp](WebApp.md) | 49 | 7 | GitHub 仓库提交、后台任务、缓存、任务状态 API 与生成文档访问 |
+
 ```mermaid
 graph TD
-    U[用户浏览器] -->|GET/POST /| WA[WebApp]
-    subgraph WebApp
-        W1[web_app.py 装配 + 5 路由]
-        W2[routes.py 页面/API 逻辑]
-        W3[background_worker.py 守护线程任务队列]
-        W4[cache_manager.py 结果缓存]
-        W5[github_processor.py 克隆校验]
-        W6[config.py WebAppConfig 常量]
-        W7[models.py 提交/任务/缓存 数据模型]
-    end
-    WA -->|clone| GH[GitHubRepoProcessor]
-    WA -->|DocumentationGenerator.run| BE[[LLM_Backend]]
-    WA -->|add_to_cache| CM[CacheManager]
-    WA -->|markdown_to_html / get_file_title| DV[DocVisualizer]
-    DV -->|render_template / DOCS_VIEW_TEMPLATE| TPL[templates.py]
-    subgraph DocVisualizer
-        D1[visualise_docs.py 路由 + 渲染]
-        D2[template_utils.py StringTemplateLoader / 导航]
-    end
-    BE -->|Wiki 产物 *.md / module_tree.json| DISK[(output 目录)]
-    DISK --> WA
-    DISK --> DV
+    U[浏览器用户] --> WA[[WebApp: FastAPI 应用]]
+    WA --> ROUTES[[WebApp: WebRoutes]]
+    ROUTES --> GP[GitHubRepoProcessor]
+    ROUTES --> BW[BackgroundWorker]
+    ROUTES --> CM[CacheManager]
+    BW --> LLM[LLM_Backend](LLM_Backend.md)
+    BW --> OUT[(生成文档目录)]
+    CM --> OUT
+
+    U --> DV[[DocVisualizer: FastAPI 应用]]
+    DV --> MD[MarkdownIt]
+    MD --> MERMAID[Mermaid div 转换]
+    DV --> TREE[module_tree.json]
+    DV --> DOCS[(Markdown 文档)]
+    DV --> HTML[HTMLResponse]
 ```
 
-| 子模块 | 核心文件 | 职责 |
-| --- | --- | --- |
-| WebApp | web_app.py / routes.py / background_worker.py / cache_manager.py / github_processor.py / config.py / models.py | Web 服务、异步任务、缓存、文档展示 |
-| DocVisualizer | visualise_docs.py / template_utils.py | 轻量静态文档服务器、模板渲染、Mermaid 处理 |
+## 组件职责
+
+### DocVisualizer
+
+`visualise_docs.py` 创建独立的 FastAPI 应用，通过 `DOCS_FOLDER` 环境变量或启动参数定位文档目录。根路径读取 `overview.md`，通配路径读取单个 Markdown 文件，并把 `module_tree.json` 作为导航上下文注入模板。
+
+Markdown 由 `MarkdownIt` 渲染；渲染后的 Mermaid 代码块会被转换为 `<div class="mermaid">`，交给浏览器端 Mermaid 运行时绘制。文件访问只允许 `.md`，路径会先解析为绝对路径，再用字符串前缀与文档根目录比较；该检查无法严格排除同名前缀的兄弟目录，不应视为完备的安全边界。
+
+### WebApp
+
+`web_app.py` 创建面向仓库生成的 FastAPI 应用，注册首页 GET/POST、任务状态 API、文档查看跳转和静态文档访问路由。`WebRoutes` 校验 GitHub URL、规范化仓库地址、生成任务 ID，并决定复用缓存还是加入后台队列。
+
+`BackgroundWorker` 管理任务状态与执行，`CacheManager` 按仓库 URL 缓存生成结果，`GitHubRepoProcessor` 负责 URL 校验、克隆和仓库信息提取。任务完成后，`/docs/{job_id}` 重定向到 `/static-docs/{job_id}/`。
 
 ## 跨模块数据流
 
 ```mermaid
-flowchart LR
-    U[用户] -->|提交 repo_url| WA[WebApp.index_post]
-    WA -->|入队| BW[BackgroundWorker]
-    BW -->|clone| GH[GitHubRepoProcessor]
-    BW -->|run| BE[[LLM_Backend]]
-    BE -->|*.md / module_tree.json| DISK[(output)]
-    BW -->|add_to_cache| CM[CacheManager]
-    U -->|轮询 /docs| VD[WebApp.serve_generated_docs]
-    VD -->|markdown_to_html| DV[[DocVisualizer]]
-    VD -->|load module_tree| SC[[SharedConfig]]
-    DV -->|独立启动| UV[uvicorn visualise_docs:app]
-    UV -->|GET /*.md| DISK
+sequenceDiagram
+    participant U as 浏览器
+    participant R as WebRoutes
+    participant C as CacheManager
+    participant W as BackgroundWorker
+    participant B as LLM_Backend
+    participant D as 文档目录
+
+    U->>R: POST /（repo_url, commit_id）
+    R->>R: 校验并规范化 GitHub URL
+    R->>C: 查询缓存
+    alt 命中缓存
+        C-->>R: docs_path
+        R-->>U: 已完成状态
+    else 未命中
+        R->>W: add_job
+        W->>B: 生成文档
+        B-->>W: 生成结果
+        W->>D: 写入文档
+        W->>C: 更新缓存
+    end
+    U->>R: GET /docs/{job_id}
+    R-->>U: 302 到 static-docs
+    U->>R: GET /static-docs/{job_id}/overview.md
+    R-->>U: HTML 文档页面
 ```
 
-1. 用户通过 `WebApp` 首页提交 GitHub URL；`index_post` 校验并入队（命中缓存则直接复用）。
-2. `BackgroundWorker` 守护线程取出任务，经 `GitHubRepoProcessor` 克隆后调用 [[LLM_Backend]] 的 `DocumentationGenerator.run()` 生成文档，结果写入 `output/` 并由 `CacheManager` 建索引。
-3. 用户轮询 `GET /api/job/{job_id}` 获取状态；完成后 `WebApp.serve_generated_docs` 加载 `module_tree.json`/`metadata.json`，调用 `DocVisualizer.markdown_to_html` 渲染 HTML 返回。
-4. `DocVisualizer` 亦可脱离 WebApp 单独启动（`python -m codewiki.src.fe.visualise_docs --docs-folder ...`），只读服务 `output/` 下的文档与模块树。
+## 设计约束
 
-## 设计原则
-
-- **关注点分离**：生成逻辑完全下沉到 [[LLM_Backend]]；前端只负责提交、调度、缓存与渲染。
-- **异步解耦**：`BackgroundWorker` 守护线程 + `Queue` 将耗时生成与 HTTP 请求解耦，前端可轮询或稍后查看。
-- **缓存优先**：以 repo URL 的 sha256 前缀为 key 缓存生成结果，避免重复消耗 LLM 配额。
-- **渲染复用**：`WebApp` 直接复用 `DocVisualizer` 的 `markdown_to_html`/`get_file_title`，保证两套界面渲染一致；模板集中在 `templates.py` 便于统一换肤。
-- **安全渲染**：`DocVisualizer.serve_doc` 做路径穿越防护（`resolve` + `startswith`），`render_template` 开启 HTML 自动转义。
-- **配置集中**：`WebAppConfig` 以类常量统一管理目录、队列、超时、过期等参数。
+- **文档根目录是访问边界，但当前校验不完备**：Markdown 访问先解析绝对路径，再执行扩展名与字符串前缀检查；同名前缀兄弟目录仍可能通过，不能宣称可拒绝所有目录穿越。
+- **只渲染 Markdown**：`DocVisualizer` 仅服务 `.md` 文件，静态资源与 Mermaid 运行时由模板单独加载。
+- **任务 ID 由仓库规范化结果派生**：同一仓库必须得到稳定任务 ID，避免重复排队和缓存键分裂。
+- **失败重试需要冷却窗口**：最近失败的任务在配置时间内不能重复提交，防止后台 worker 被反复打满。
+- **缓存命中仍需可见任务状态**：即使文档来自缓存，也要构造完成态任务，使用户界面和 API 行为一致。
+- **Web 生成与文档查看解耦**：`WebApp` 负责生产文档，`DocVisualizer` 只消费文档目录，两者可通过文件系统组合部署。
 
 ## 相关模块
 
-- [[WebApp]] — 完整 Web 服务入口（任务/缓存/展示）
-- [[DocVisualizer]] — 轻量静态文档服务器（被 WebApp 复用渲染能力）
-- [[LLM_Backend]] — 文档生成引擎，被前端间接驱动
-- [[CLI]] / [[CLI_Adapter]] — 同一生成引擎的命令行入口
-- [[MCP_Server]] — 另一文档生成/检索服务入口
-- [[SharedConfig]] — 提供 `Config`/`file_manager`/`meta_resolve` 等底层能力
-- [[DependencyAnalyzer]] — 其拓扑产出可纳入 `module_tree` 供前端导航展示
+- [DocVisualizer](DocVisualizer.md)：Markdown/Mermaid 文档服务器。
+- [WebApp](WebApp.md)：GitHub 仓库提交与任务管理 Web 应用。
+- [LLM_Backend](LLM_Backend.md)：后台文档生成引擎。
+- [CLI_Config](CLI_Config.md)：CLI 的 HTML 生成能力与前端静态产物相关。
+- [SharedConfig](SharedConfig.md)：路径、模型和输出目录配置。

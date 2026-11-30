@@ -1,173 +1,262 @@
 ---
-title: MCP_Tools_DocWriter
-type: Module
-generated:
-  by: codewiki/5.2.0
-  at: 2026-08-02 23:41:39+00:00
-stale_after: '2027-02-22'
 metadata:
-  depth: 2
-  module_type: leaf
-  component_count: 43
-  generated_by: codewiki
-  generator_version: '1.0'
-  updated_at: 2026-07-28
-description: '`MCP_Tools_DocWriter` 是 CodeWiki 的文档写入、路径路由与生成状态层：把分析结果写成 Wiki 页面并维护模块树，用确定性
-  change_plan 与 job 账本驱动可恢复的增量更新。'
-aliases:
-- MCP_Tools_DocWriter
+  code_fingerprint: sha256:dd0ef33d1fdd60695014ad7f9dcd0761d95ede69bc67e417432e803fc802f38b
+  resource: codewiki/mcp/tools/
+type: Module
+title: MCP Tools DocWriter 文档写入、变更计划与会话收尾
+description: 将 Agent 生成的 Markdown 安全落入布局推导的 Wiki 目录，并维护 OKF 元数据、源码引用、页面清单、变更计划、任务账本和关闭时的派生索引。
+tags: [mcp, documentation, okf, change-plan, manifest, job-ledger, mermaid, write-guard]
+generated: { by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z }
 status: stable
-verified:
-- by: human:wangbao
-  at: '2026-08-25T16:48:18Z'
+stale_after: 2027-02-28
 sources:
-- id: repo://codewiki/mcp/tools/doc_writer.py
-  resource: repo://codewiki/mcp/tools/doc_writer.py
-  content_hash: sha256:d6bac6d98c54dcadc9f4231fe05d2faabe6ecea71812cad75b38fae8bcd62d4e
-- id: repo://codewiki/mcp/tools/module_tree.py
-  resource: repo://codewiki/mcp/tools/module_tree.py
-  content_hash: sha256:8182e7fc5c7456fc2df0eb9ba3f5e3fa727508c302b55a3b220064517c50d657
-- id: repo://codewiki/mcp/tools/change_plan.py
-  resource: repo://codewiki/mcp/tools/change_plan.py
-  content_hash: sha256:26aa1f0860a251ca7c14fce780247dd94630f8ce3fa1186811f817484c9c4677
-- id: repo://codewiki/mcp/tools/job_state.py
-  resource: repo://codewiki/mcp/tools/job_state.py
-  content_hash: sha256:f243ae166a13cdcb63fdfd32ebaf3448c197b0ea67ca97142c6237cbe81a33a0
-- id: repo://codewiki/mcp/tools/page_router.py
-  resource: repo://codewiki/mcp/tools/page_router.py
-  content_hash: sha256:317061b7e4b74e661e6902cc67154cf17bd72bce9d5a1bf3c3bdcf2637070acd
-- id: repo://codewiki/mcp/tools/schema_generator.py
-  resource: repo://codewiki/mcp/tools/schema_generator.py
-  content_hash: sha256:7b532503d6114f9b8aebaa491506dc6420d0d6e893dbe0e8a0710ce0c194f6c9
-- id: repo://codewiki/mcp/tools/close_session.py
-  resource: repo://codewiki/mcp/tools/close_session.py
-  content_hash: sha256:caa3ff05a8722772655a435178aa383c2217606a99c086496ac8dace131591b9
+  - { id: doc-writer, resource: "repo://codewiki/mcp/tools/doc_writer.py", title: "页面写入与编辑主流程" }
+  - { id: change-plan, resource: "repo://codewiki/mcp/tools/change_plan.py", title: "确定性文档变更计划" }
+  - { id: job-state, resource: "repo://codewiki/mcp/tools/job_state.py", title: "生成任务账本与恢复分级" }
+  - { id: page-manifest, resource: "repo://codewiki/mcp/tools/page_manifest.py", title: "页面源码与证据指纹" }
+  - { id: module-tree, resource: "repo://codewiki/mcp/tools/module_tree.py", title: "模块树保存与处理顺序" }
+  - { id: page-router, resource: "repo://codewiki/mcp/tools/page_router.py", title: "页面路径解析与布局路由" }
+  - { id: write-guard, resource: "repo://codewiki/mcp/tools/write_guard.py", title: "计划外写入观察与阻断" }
+  - { id: close-session, resource: "repo://codewiki/mcp/tools/close_session.py", title: "会话关闭与缺失页收尾" }
+  - { id: schema-generator, resource: "repo://codewiki/mcp/tools/schema_generator.py", title: "Wiki 文档约定生成" }
+aliases: ["MCP_Tools_DocWriter"]
 ---
 
-# MCP_Tools_DocWriter 模块文档
+# MCP Tools DocWriter
 
-## 概述
+本模块是 CodeWiki 的确定性落盘层：MCP 调用方提供页面内容和定位参数，模块决定真实目标路径、检查写入计划、修补 OKF frontmatter、校验 Mermaid、记录引用与源码指纹，再刷新日志、目录和搜索索引。生成语义由 LLM 决定，路径安全、覆盖策略、 provenance 合并和完成度判定由本模块执行。
 
-`MCP_Tools_DocWriter` 是 CodeWiki 的文档写入、路径路由与生成状态层：把 [MCP_Tools_Analysis](MCP_Tools_Analysis.md) 与 [DependencyAnalyzer](DependencyAnalyzer.md) 产出的分析结果，转化为可落盘的 Wiki Markdown 文件，并记录一次生成任务“接下来该改什么、已经改到哪”。它包含六个子文件：`doc_writer.py`（写入/编辑核心）、`module_tree.py`（模块树、处理顺序与变更计划触发）、`page_router.py`（Wiki 路径/目录路由）、`schema_generator.py`（Wiki 结构 schema 生成）、`change_plan.py`（确定性算子计划）、`job_state.py`（页面级任务账本）。对外暴露 MCP 工具入口（`handle_write_doc_file`、`handle_edit_doc_file`、`handle_save_module_tree`、`handle_get_processing_order`、`generate_schema`）；`save_module_tree` 保存树时生成或重放 change plan，写入/编辑落盘后统一结清 page manifest、job 页面进度与计划算子。
-
-## 组件清单
-
-| 组件 | 类型 | 文件 | 职责 |
-|------|------|------|------|
-| handle_write_doc_file | 公开函数 | doc_writer.py | 写入/覆盖新文档并注入 frontmatter、wikilink；落盘后经 `_record_page_manifest` 同步 manifest、job 页面进度与 change_plan 算子状态 |
-| handle_edit_doc_file | 公开函数 | doc_writer.py | 编辑已存在文档（str_replace/insert/undo）；与写入共用同一结账点，重放时可结算上一轮的 failed/skipped 算子 |
-| _record_page_manifest / _inject_evidence | 私有函数 | doc_writer.py | 写入证据指纹与页面清单；把单页写入作为 manifest、job、change_plan 三套状态的统一提交点 |
-| _inject_frontmatter / _inject_lightweight_frontmatter / _build_okf_frontmatter / _patch_existing_frontmatter | 私有函数 | doc_writer.py | 构造或修补 YAML frontmatter（含 OKF 兼容格式、stale_after、generated 与 sources） |
-| _inject_wiki_links / _inject_crosslinks / _convert_wikilinks_to_md | 私有函数 | doc_writer.py | 注入/改写 wikilink 与跨链接，转换为标准 Markdown |
-| _extract_source_refs / _resync_source_refs / _find_doc_by_basename | 私有函数 | doc_writer.py | 抽取与重同步源码引用、按 basename 定位既有页面 |
-| _resolve_doc_path_safe / _safe_doc_path / _ensure_parent_dirs / _is_within | 私有函数 | doc_writer.py | 安全解析文档路径、创建父目录、越界校验 |
-| _collect_wiki_terms / _save_history / _validate_mermaid / _auto_fix_mermaid / _locked_transform | 私有函数 | doc_writer.py | 收集 wiki 术语、保存历史、校验/自动修复 mermaid、锁内定点改写 |
-| handle_save_module_tree | 公开函数 | module_tree.py | 保存模块树、计算顺序，并生成/复用 change_plan、记录本次尝试的欠账页面 |
-| handle_get_processing_order | 公开函数 | module_tree.py | 返回模块处理顺序 |
-| _collect_component_ids / _validate_module_tree / _get_processing_order / _save_and_compute_order / _change_plan_info | 私有函数 | module_tree.py | 组件覆盖校验、叶先序计算、树落盘与变更计划构建/重放（含确定性删除执行） |
-| build_plan / write_plan / plan_summary | 公开函数 | change_plan.py | 由前后模块树、changed files、stale pages 与 page manifest 构建确定性算子计划；规范化 hash 决定是否复用磁盘计划 |
-| execute_deletions / mark_op_done / finalize_plan | 公开函数 | change_plan.py | 工具侧执行删除；页面写入后结清算子；关闭时把遗留 pending 结算为 failed/skipped |
-| start_job / set_phase / record_planned / mark_page_written / record_degraded / finish_job / job_summary / decide_resume | 公开函数 | job_state.py | 页面级任务账本：阶段、attempt、planned/written/missing、degraded 记录与 resume 档位 |
-| generate_schema | 公开函数 | schema_generator.py | 生成 Wiki 目录结构 schema |
-| _config_path / _detect_naming_convention / _get_defaults / _load_existing_schema / _load_project_config / _merge_schemas / _write_yaml | 私有函数 | schema_generator.py | 按语言选择 schema 模板、探测命名约定、合并已有/项目配置并写 YAML |
-| resolve_doc_path / resolve_wiki_paths / compute_link_path / compute_depth | 公开函数 | page_router.py | 解析文档路径、Wiki 路径、计算链接相对路径与深度 |
-| ensure_wiki_dirs / get_page_type_dir / is_wiki_system_file / load_schema / invalidate_schema_cache | 公开函数 | page_router.py | 确保目录存在、取页面类型目录、判断系统文件、加载/失效 schema 缓存 |
-
-## 关键设计
-
-- **路径安全优先**：所有文档写入均经 `_safe_doc_path` / `_resolve_doc_path_safe` / `_is_within` 校验，防止越出 Wiki 根目录。
-- **Frontmatter 双模式**：支持完整 frontmatter 与轻量级（lightweight）模式，并兼容 OKF（Open Knowledge Format）格式。
-- **Wikilink 双向转换**：写入时注入 `[[ModuleName]]` 式交叉链接，导出/编辑时 `_convert_wikilinks_to_md` 转标准 Markdown。
-- **Schema 驱动路由**：`page_router.py` 依据 `load_schema` 的目录结构决定页面落盘位置与链接深度，缓存可经 `invalidate_schema_cache` 失效。
-- **顺序化生成 + 计划驱动**：`module_tree.py` 通过依赖关系计算 `_get_processing_order`，保证底层模块先写；保存树时还会对比上一棵树、changed files、stale pages 与 page manifest，生成确定性 change_plan。
-- **可重入编辑**：`handle_edit_doc_file` 调用 `_resync_source_refs` 重同步源码引用，避免文档漂移。
-- **配置模板按语言单源**：`schema_generator._config_path` 在英文环境选 `templates/schema.en.yaml`，其余选 `templates/schema.yaml`；`_get_defaults` 用它覆盖硬编码默认值，仓库根同名文件不再回退。
-- **计划驱动欠账**：有计划时，本次 attempt 只欠 `pending_pages ∪ 本 job 已写页面`；否则每个未触碰的旧模块都会被算成缺页，job 永远降级。第一棵树（无 previous tree）不生成计划，才欠全部模块页和 overview。
-- **重放而非重算**：同一 job 且保存前后树完全相同，磁盘计划原样重放（未完成删除仍会重新执行）；不同 job 或树变了才重建，避免把上一轮 `failed/skipped` 的方案差异擦掉。
-- **落盘在写入漏斗结账**：`handle_write_doc_file` / `handle_edit_doc_file` 落盘后统一调用 `_record_page_manifest`，在同一个点更新 manifest、job 页面进度和计划算子状态；辅助记账失败只记录告警、不阻断页面写入。
-- **两级完成判定**：页面写入只说明单页完成；`close_session` 调 `finalize_plan`，把仍 pending 的算子结为 `failed`（页面仍缺）或 `skipped`（关闭时没动），再由 `finish_job` 决定 job 为 `done` 或 `degraded`。
-- **两区制 skill 页面类型**：`_get_defaults` 的 `skill` 条目把 SKILL.md 草稿路由到 repowiki 根下 `skills/`（与 `notes/` 同级，进索引也进 lint），生效区 `.codebuddy/skills/` 在 repowiki 之外从不被扫描；五段骨架（工作场景 / 适用条件 / 核心 SOP / 判断逻辑 / 禁忌与反模式）缺段由 `skill_sections` lint 告警（issue #24 / ADR-0004）。
-
-## 数据流（mermaid）
+## Architecture Overview
 
 ```mermaid
 flowchart TD
-    A[分析结果 / DependencyAnalyzer] --> B[generate_schema]
-    B --> C[schema_generator 写 YAML]
-    C --> D[page_router.load_schema]
-    D --> E[resolve_doc_path / ensure_wiki_dirs]
-    F[module_tree.handle_save_module_tree] --> FP[change_plan build or replay]
-    F --> G[_get_processing_order]
-    F --> FJ[job_state record planned pages]
-    G --> H[doc_writer.handle_write_doc_file]
-    H --> I[_inject_frontmatter / _inject_wiki_links]
-    I --> J[_safe_doc_path / _ensure_parent_dirs]
-    J --> K[(Wiki Markdown 文件)]
-    K --> M[_record_page_manifest]
-    M --> MJ[job_state mark page written]
-    M --> MP[change_plan mark op done]
-    L[handle_edit_doc_file] --> K
-    L --> M
-    N[close_session] --> NP[finalize_plan]
-    NP --> NJ[finish_job done or degraded]
+    Call[write_doc_file or edit_doc_file] --> Resolve[按 session 与 workspace layout 推导输出目录]
+    Resolve --> Guard[write guard 检查变更计划]
+    Guard --> Existing{目标页面状态}
+    Existing -->|新建| Build[生成或补丁 OKF frontmatter]
+    Existing -->|共享池覆盖| Merge[合并 provenance]
+    Existing -->|普通页面已存在| Reject[拒绝并要求 edit_doc_file]
+    Build --> Mermaid[自动修复并校验 Mermaid]
+    Mermaid --> Strict{strict 且仍有错误}
+    Strict -->|是| Abort[删除临时产物并返回错误]
+    Strict -->|否| Persist[加锁或原子写入]
+    Persist --> Post[链接 引用 符号 证据 页面清单]
+    Post --> Index[日志 目录 BM25 搜索索引]
+    Index --> Notify[关联笔记复核提醒]
+    Notify --> Push[best effort auto push]
+    Tree[save_module_tree] --> Owed[计算叶优先处理顺序与 owed pages]
+    Plan[build_plan] --> Ops[delete add replan update]
+    Ops --> Guard
+    Close[close_session] --> Finalize[finalize change plan 与 finish job]
+    Finalize --> Rebuild[重建索引 阅读指南 可选 HTML]
 ```
 
-## 依赖关系
+调用方不能靠传入 `output_dir` 选择任意写目录。`handle_write_doc_file` 通过 `resolve_output_dir(session, arguments)` 推导路径（`codewiki/mcp/tools/doc_writer.py:1446-1449`），页面路由再用 `candidate.relative_to(od)` 拒绝逃逸目标。这一分离让同一套 handler 同时服务 colocated 仓和 centralized 工作区。
 
-- [MCP_Server](MCP_Server.md)：注册并调度本模块暴露的 MCP 工具入口。
-- [MCP_Core](MCP_Core.md)：提供工具基础框架与上下文。
-- [MCP_Cache](MCP_Cache.md)：与 `page_router` 的 schema 缓存协同失效。
-- [MCP_Tools_Analysis](MCP_Tools_Analysis.md) / [DependencyAnalyzer](DependencyAnalyzer.md)：提供组件与依赖数据。
-- [SharedConfig](SharedConfig.md)：项目配置与命名约定来源，被 `schema_generator._load_project_config` 使用。
-- [LLM_Backend](LLM_Backend.md)：文档内容生成的后端支撑。
+## Component Responsibilities
 
-## 使用示例
+| 组件 | 直接职责 |
+|---|---|
+| `doc_writer.handle_write_doc_file` | 新建或允许的共享池覆盖；frontmatter、Mermaid、guard 和写后副作用编排 |
+| `doc_writer.handle_edit_doc_file` | `str_replace`、`insert`、`undo` 三种编辑；历史与引用重同步 |
+| `doc_writer._build_okf_frontmatter` | 从 schema、页面类型、模块树、Git 和 source registry 生成 OKF 元数据 |
+| `doc_writer._patch_existing_frontmatter` | 只补缺失键，保留已有值和无法解析的原始 frontmatter |
+| `doc_writer._save_history` | 将编辑前快照追加到 `.meta/edit_history.json`，每文件最多 20 条 |
+| `doc_writer._validate_mermaid` / `_auto_fix_mermaid` | 确定性语法检查与可自动修复错误处理 |
+| `doc_description.ensure_description` | 从正文导语补 description，供目录和检索摘要使用 |
+| `change_plan.build_plan` | 对比新旧模块树、manifest 和 changed files，生成四类 operator |
+| `change_plan.execute_deletions` | 安全执行计划内删除，阻止路径逃逸与跨 repo 分区误删 |
+| `change_plan.finalize_plan` | 将未完成 operator 和仍缺失页面收敛为 failed 或 skipped |
+| `job_state.start_job` / `decide_resume` | 持久化生成阶段、baseline、缺失页与 rebuild/partial/persisted 恢复级别 |
+| `page_manifest.upsert_page_manifest` | 记录页面组件、源码文件、证据指纹、repo、producer 与 Git baseline |
+| `module_tree.handle_save_module_tree` | 校验并保存模块树，产出 first snapshot、working copy 与叶优先顺序 |
+| `page_router.resolve_doc_path` | 统一显式路径、page type 目录和 centralized repo 分区路由 |
+| `schema_generator.generate_schema` | 推断项目约定并与已有 schema 合并，保留用户定制和注释 |
+| `write_guard.evaluate_page_write` | 将实际写入映射到计划 operator；observe 警告、enforce 可阻断 |
+| `close_session.handle_close_session` | 幂等关闭、缺失页扫描、计划/任务终态和派生页面重建 |
+| `doc_update_notify.affected_notes` | 按模块关联找出需要复核的笔记，只提醒不改状态 |
 
-```python
-import asyncio
-import json
+## Component Constraint Index
 
-# 写入一份模块文档
-written = json.loads(
-    asyncio.run(
-        handle_write_doc_file(
-            {
-                "repo_path": "/repo",
-                "filename": "auth.md",
-                "page_type": "module",
-                "content": "# Auth\n\n...",
-            },
-            store,
-        )
-    )
-)
+| Component | Constraints | Risks | Summary |
+|---|---:|---:|---|
+| `handle_write_doc_file` | 8 | 5 | 路径、覆盖、frontmatter、Mermaid 与副作用顺序 |
+| `build_plan` / `finalize_plan` | 6 | 4 | 确定性算子、固定顺序与未完成项终态 |
+| `_build_okf_frontmatter` | 5 | 3 | 私有字段折叠、证据来源与 Git 降级 |
+| `handle_edit_doc_file` | 5 | 4 | 三种编辑、历史上限、禁止侵入 frontmatter |
+| `decide_resume` / `finish_job` | 5 | 3 | baseline 变化强制 rebuild，缺失页导致降级 |
+| `upsert_page_manifest` | 4 | 3 | 文件与证据指纹决定页面过期 |
+| `handle_save_module_tree` | 4 | 2 | 叶优先、未知组件和未分配组件校验 |
+| `evaluate_page_write` | 3 | 3 | 计划映射失败在 enforce 下阻断 |
+| `handle_close_session` | 4 | 3 | 重复关闭幂等，缺失页与算子决定 degraded |
+| `generate_schema` | 3 | 2 | 默认约定与用户 schema 合并 |
 
-# 保存模块树：返回 change_plan，按 pending_pages 继续生成
-saved = json.loads(
-    handle_save_module_tree({"repo_path": "/repo", "module_tree": tree}, store)
-)
-pending_pages = saved.get("change_plan", {}).get("pending_pages", [])
+## Write and Edit Contracts
 
-# 生成 wiki schema
-generate_schema(project_root="/repo", wiki_root="/repo/wiki")
-```
+### 写入入口
 
-## 扩展点（新增文档写入工具）
+`handle_write_doc_file(arguments, store)` 的关键输入是 `session_id`、`filename`、`content`、`page_type`、`module_name`、`component_ids` 和 `strict`。返回 JSON 描述落盘路径、摘要、源码引用、Mermaid 结果、写后动作和可能的错误。
 
-1. 在 `doc_writer.py` 中新增 `handle_xxx_doc_file`，复用 `_safe_doc_path` / `_inject_frontmatter` 等私有辅助。
-2. 若涉及新页面类型，扩展 `page_router.get_page_type_dir` 并在 `schema_generator._get_defaults` 加入默认目录。
-3. 新增跨链接策略时，扩展 `_inject_crosslinks` / `_inject_wiki_links`，并同步 `_convert_wikilinks_to_md`。
-4. 新全局配置项经 `schema_generator._load_project_config` 读取，并在 `_merge_schemas` 中合并；语言相关默认值走 `_config_path()`。
-5. 新增变更算子时，同时扩展 `change_plan.build_plan`（生产）、`_sort_key`（执行顺序）与 `finalize_plan`（遗留结算），保持 `op_id` 和状态机不变。
+- 普通页面已存在时返回 `File already exists ... Use edit_doc_file to modify it.`（`codewiki/mcp/tools/doc_writer.py:1517`）。
+- centralized 共享池页面允许后写覆盖，但 `merge_provenance()` 合并旧、新和当前 repo 来源（`codewiki/mcp/tools/doc_writer.py:1586-1591`），避免最后一次写入抹掉其他仓 provenance。
+- `strict=True` 时，自动修复后仍存在 Mermaid 错误会删除文件并返回 `Mermaid validation failed in strict mode`（`codewiki/mcp/tools/doc_writer.py:1608-1616`）。
+- 默认非 strict 模式保留自动修复结果；校验失败不必然阻断，但结果中会暴露 Mermaid 状态。
 
-## 相关模块
+### 编辑入口
 
-- [MCP_Server](MCP_Server.md)：工具注册与调度。
-- [MCP_Core](MCP_Core.md)：核心框架。
-- [MCP_Cache](MCP_Cache.md)：schema 缓存协同。
-- [MCP_Tools_Analysis](MCP_Tools_Analysis.md)：分析数据来源。
-- [MCP_Tools_Dependency](MCP_Tools_Dependency.md) / [DependencyAnalyzer](DependencyAnalyzer.md)：依赖与处理顺序。
-- [MCP_Tools_Knowledge](MCP_Tools_Knowledge.md) / [MCP_Tools_Quality](MCP_Tools_Quality.md)：知识库与质量校验。
-- [MCP_Prompts](MCP_Prompts.md)：提示词模板。
-- [SharedConfig](SharedConfig.md)：配置中心。
-- [LLM_Backend](LLM_Backend.md)：内容生成后端。
+`handle_edit_doc_file` 的 `command` 只接受三种语义：
+
+| 命令 | 输入 | 约束与结果 |
+|---|---|---|
+| `str_replace` | `old_string`、`new_string`、`replace_all` | 优先只在正文查找，避免误改 frontmatter；未找到即报错 |
+| `insert` | `position`、`content` | 禁止向 YAML frontmatter 插入内容；按头部、尾部或锚点定位 |
+| `undo` | 无新正文 | 从 `.meta/edit_history.json` 恢复最近快照，并尝试修复损坏拼接 |
+
+编辑完成后重新执行 `_locked_transform(doc_path, _resync_source_refs)`（`codewiki/mcp/tools/doc_writer.py:2023-2024`）。因此正文新增或删除 `[^src:name:range]` 后，`source_refs`、`chunk_refs` 与 OKF `sources` 不应停留在旧状态。
+
+## OKF Frontmatter Generation
+
+`_build_okf_frontmatter` 不是简单拼接调用方字段，而是重建页面生命周期和证据关系：
+
+1. 无 frontmatter 时生成完整 OKF；已有 frontmatter 走 `_patch_existing_frontmatter`，只补缺失键。
+2. 模块页从模块树收集源码文件，但 `sources` 最多取排序后的前 5 个（`codewiki/mcp/tools/doc_writer.py:508`）。
+3. `generated_from` 优先使用短 Git SHA；Git 不可用时退化为时间戳标识。
+4. 私有字段折叠到 `metadata:`，完整 `components` 不落盘，只保留 `component_count`，控制页面体积。
+5. 扫描 `[^src:name]`、`[^src:name:start-end]` 与已注册 bare footnote，形成 `source_refs`、`chunk_refs` 和 `sources`。
+6. `stale_after` 由 `conventions.default_stale_days` 计算，默认 90 天（`codewiki/mcp/tools/doc_writer.py:274-283`）。
+
+### Business Constraints
+
+- 已有 frontmatter 的字段不得被自动生成值静默覆盖。 (confidence: 0.95)
+  > Evidence: `_patch_existing_frontmatter()` 的语义是只补缺失键；YAML 无法解析时原样返回 — 保留用户手工元数据比自动整齐更重要。
+- 页面源码清单必须设上限，防止大模块把 OKF frontmatter 撑成巨型文件列表。 (confidence: 0.93)
+  > Evidence: `return sorted(files)[:5]` — `codewiki/mcp/tools/doc_writer.py:508` 明确截断为 5 个来源。
+- 非共享池页面不得通过 write 入口覆盖。 (confidence: 0.97)
+  > Evidence: `{"error": f"File already exists: {filename}. Use edit_doc_file to modify it."}` — `codewiki/mcp/tools/doc_writer.py:1517` 将新建与编辑分成不同契约。
+- 共享池覆盖必须合并 provenance，而非采用最后一次写入。 (confidence: 0.96)
+  > Evidence: `merged = merge_provenance(` — `codewiki/mcp/tools/doc_writer.py:1591` 在 centralized 共享页覆盖路径中调用。
+- [candidate] 无法解析的 frontmatter 应保留原文并让后续 lint 报告问题，而不是由写工具猜测修复。 (confidence: 0.55)
+  > Evidence: 解析失败时原样返回的行为有代码依据，但“应由 lint 报告”的产品意图未见直接实现；需维护者确认。
+
+## Change Plan and Write Guard
+
+`change_plan.py` 把模块树变化映射为四类 operator：
+
+| operator | 触发条件 | 执行效果 |
+|---|---|---|
+| `delete_subtree` | 模块或页面从树中删除 | 删除对应页面/manifest 项，受路径边界保护 |
+| `add_subtree` | 新模块或缺失页面 | 按父先子后顺序生成 owed page |
+| `replan_subtree` | 源码文件变化或证据漂移 | 叶优先要求重新生成受影响子树 |
+| `update_page` | 共享页、overview 等聚合内容变化 | 更新已有聚合页 |
+
+固定执行顺序是 `delete → add (parent before child) → replan (leaf first) → update`（`codewiki/mcp/tools/change_plan.py:18`）。`build_plan` 是确定性纯函数；plan hash 排除状态和时钟字段，使同一输入得到稳定计划标识。
+
+`execute_deletions()` 不盲信计划中的路径。它自行解析目标并检查 output_dir 边界与 centralized repo 分区，防止旧计划或手工篡改计划删到其他仓页面。`finalize_plan()` 在关闭阶段把仍缺失的 pending 页标为 `failed`，其余未执行项标为 `skipped`，避免关闭后仍显示“一切待办”。
+
+`write_guard.evaluate_page_write` 把实际页面映射到预期 operator。observe 模式只记录计划外写入；enforce 模式可拒绝。enforce 下若页面路径存在但无法映射到合法计划，应视为阻断而不是继续写。
+
+### Business Constraints
+
+- 计划执行顺序不得由调用方随机决定。 (confidence: 0.97)
+  > Evidence: `Execution order is fixed — delete → add (parent before child) → replan` — `codewiki/mcp/tools/change_plan.py:18` 固定依赖顺序。
+- 计划哈希不得包含状态或时钟，否则同一逻辑计划每次比较都会变化。 (confidence: 0.93)
+  > Evidence: `compute_plan_hash` 的设计说明明确排除状态和时钟字段 — 保持计划身份稳定。
+- 删除必须由执行器再次校验，不能仅信任计划生成结果。 (confidence: 0.94)
+  > Evidence: `execute_deletions()` 自行执行删除并检查路径逃逸、中心化分区 — 计划文件属于可持久化输入，存在损坏或篡改可能。
+- 收尾不得把未执行算子留在 pending。 (confidence: 0.96)
+  > Evidence: `finalize_plan` 将仍缺失的 pending 页标 `failed`，其余未执行项标 `skipped` — 关闭后任务状态必须可判定。
+- [candidate] enforce 模式应作为 CI 或无人值守生成的默认值。 (confidence: 0.4)
+  > Evidence: 当前 schema 支持 observe/enforce，但未见强制默认值；是否默认 enforce 属部署策略。
+
+## Job Ledger and Resume
+
+Job ledger 记录分析到收尾的阶段：`analyzing → analyzed → planned → generating → finalizing → done`，另有 `degraded`、`failed`。`done` 与 `failed` 是终态（`codewiki/mcp/tools/job_state.py:50`）。
+
+`decide_resume` 的输入包括当前 job、baseline、计划与磁盘缺失页：
+
+| 条件 | resume tier | 含义 |
+|---|---|---|
+| 无 job、job 已终态、baseline 变化 | `rebuild` | 不能沿用旧任务，重新生成 |
+| 有缺失页 | `partial` | 保留已完成产物，只补缺失部分 |
+| 其他 | `persisted` | 使用已持久化结果继续 |
+
+账本读写采用 fail-open：损坏 ledger 会记录问题并降级，不阻断正常生成。`finish_job` 则根据缺失页和未完成 operator 将最终任务标记为 `degraded`，只有完成度满足条件才进入 `done`。
+
+### Business Constraints
+
+- baseline 变化后不得继续使用旧任务状态。 (confidence: 0.97)
+  > Evidence: `decide_resume` 将 baseline 变化归为 `rebuild` — 旧页面可能基于不同源码快照。
+- 有缺失页的恢复只能是 partial，不能宣称完整完成。 (confidence: 0.96)
+  > Evidence: 缺失页判断位于 baseline/终态判断之后，返回 `partial` — 保留可复用产物但不掩盖缺口。
+- 账本损坏不得使生成入口不可用。 (confidence: 0.92)
+  > Evidence: `job_state` 的读写按 fail-open 设计 — ledger 是辅助恢复状态，不是页面内容真源。
+- 任务进入 done 前必须检查页面与 operator 完成度。 (confidence: 0.95)
+  > Evidence: `finish_job` 结合 missing pages 和未完成 operator 产生 `degraded` — 防止假完成。
+
+## Page Manifest and Module Tree
+
+[Page](../../../codewiki/src/store.py) manifest 是页面级源码事实索引，位于 `<output_dir>/.meta/page_manifest.json`。每条记录包含 `git_head`、`components`、`files`、`source_fingerprint`、`repo`、`producer`、`written_at`。
+
+- `compute_source_fingerprint()` 聚合 `sources[].content_hash`；源码内容变化会推动页面过期。
+- `compute_code_fingerprint()` 哈希 `module_tree.json + symbol_map.json`，用于识别图谱结构变化。
+- `detect_stale_pages()` 在引用文件变化或证据指纹漂移时返回过期页面。
+- manifest 只负责事实和判定，不自动重写页面内容。
+
+`module_tree.handle_save_module_tree` 先校验未知 component id 和未分配 component，再保存 first snapshot 与 working copy。`_get_processing_order()` 产生 leaf-first 顺序。存在 change plan 时只把 pending page 记为 owed；无计划时记录全部模块与 overview。clustering validation 是 observe-only，不会因质量评分拒绝保存。
+
+### Business Constraints
+
+- 页面是否过期必须由源码或证据指纹驱动，不能只看页面文件 mtime。 (confidence: 0.96)
+  > Evidence: `compute_source_fingerprint` 聚合 `sources[].content_hash`，`detect_stale_pages` 比较引用文件与指纹 — 页面未编辑不代表知识仍有效。
+- 模块树保存前必须拒绝未知 component id。 (confidence: 0.95)
+  > Evidence: `_validate_module_tree()` 检测未知 component id 和未分配 component — 防止后续页面归因失真。
+- 叶模块必须先于聚合模块处理。 (confidence: 0.97)
+  > Evidence: `_get_processing_order()` 产生 leaf-first 顺序 — overview 需要消费已生成的叶模块结果。
+- clustering 质量信号不得阻断保存。 (confidence: 0.93)
+  > Evidence: clustering validation 为 observe-only — 诊断与正确性校验分离。
+- [candidate] manifest 缺失时应自动全量重建而不是忽略过期。 (confidence: 0.5)
+  > Evidence: 读取与保存逻辑存在，但缺失 manifest 的产品恢复策略需结合调用方确认。
+
+## Routing, Schema, and Closing
+
+`page_router.resolve_doc_path` 支持显式 `wiki/...` 路径、按 page type 路由和 centralized repo 分区。`compute_link_path` 为跨目录页面生成相对链接；系统文件不能作为普通业务页面写入。
+
+`schema_generator._get_defaults()` 设置 `min_leaf_doc_lines=200`、`max_overview_doc_lines=300`、`auto_crosslink=True`、`okf_frontmatter=True`、`default_stale_days=90`。Git 同步默认 advisory，`auto_push=False`、`auto_stage=True`。生成 schema 时与已有 YAML 合并，保留用户自定义内容和注释。
+
+`handle_close_session` 在无活动 session 且未传 `force` 时返回 `already_closed`（`codewiki/mcp/tools/close_session.py:166-170`）。正常关闭会：
+
+1. finalize change plan 并 finish job；
+2. 扫描未确认文档，返回 `draft_pending`；
+3. 重建 index、月度日志、BM25 与 reading guide；
+4. 可选生成 HTML export 和 AGENTS.md；
+5. 缺失页或未完成 operator 使 job 进入 `degraded`。
+
+### Business Constraints
+
+- 重复关闭必须幂等，不能重复刷新或改写全部页面。 (confidence: 0.98)
+  > Evidence: `if already_closed and not force:` 返回 `status="already_closed"` — `codewiki/mcp/tools/close_session.py:167-170`。
+- 默认自动推送必须关闭，Git 写入只能 advisory 或显式启用。 (confidence: 0.94)
+  > Evidence: schema 默认 `auto_push=False`、`auto_stage=True`，git sync 为 advisory — 避免文档工具隐式改变远端。
+- 关闭结果必须暴露未确认草稿。 (confidence: 0.93)
+  > Evidence: `resp["draft_pending"]` 来自 `_scan_draft_docs` — 草稿确认闸门不能在会话收尾时被隐藏。
+
+## Side Effects and Failure Boundaries
+
+写后动作按顺序执行：wikilink 转 Markdown、Mermaid 校验、wiki-link 注入、crosslink、evidence、symbol link、page manifest、code fingerprint、index/log、BM25 更新、关联笔记提醒、auto push。多数索引、日志和推送动作是 best-effort；它们失败会记录或降级，但不回滚已写入页面。
+
+需要区分三类失败：
+
+| 失败类型 | 是否落盘 | 调用方应做什么 |
+|---|---|---|
+| 路径非法、页面冲突、guard enforce 拒绝 | 否 | 修正参数或计划，不要原样重试 |
+| strict Mermaid 校验失败 | 临时文件被删除 | 修复图语法后重新提交 |
+| 写后索引/日志/推送失败 | 主页面通常已落盘 | 读取返回的降级信息，单独重建或重试副作用 |
+| consolidate 之外的任务状态不完整 | 页面可能存在 | 用 missing pages 与 plan summary 判定恢复级别 |
+
+## Cross-References
+
+- 页面内容来源与仓库分析见 [MCP_Tools_Analysis](./MCP_Tools_Analysis.md)；本模块消费其 module tree、component diff 与 analysis metadata。
+- 检索与索引消费见 [MCP_Tools_Knowledge](./MCP_Tools_Knowledge.md)；写入后的 BM25、source registry 和引用索引在该模块读取。
+- 质量检查与证据漂移见 [MCP_Tools_Quality](./MCP_Tools_Quality.md)；lint、stale evidence 和 adoption 不直接修改本模块页面。
+- 输出目录、provenance 和 centralized 分区见 [MCP_Tools_Workspace](./MCP_Tools_Workspace.md)；写路径与 workspace membership 必须一致。
+- 笔记确认与任务记忆流程见 [MCP_Prompts](./MCP_Prompts.md)；`draft_pending` 是提示，不替代确认动作。

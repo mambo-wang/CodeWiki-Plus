@@ -144,7 +144,7 @@ conventions:
   # 全局默认标签列表，会自动追加到每个文档的 frontmatter tags 中。
   # 例如 [project-x, v2] 会让所有文档带上这些标签，便于跨项目检索
   okf_tags: []
-  module_naming: snake_case
+  module_naming: PascalCase
   note_types:
     workaround:
       freshness_days: 45
@@ -340,8 +340,8 @@ project:
   name: CodeWiki-Plus
   languages:
   - python
-  total_components: 2108
-generated_at: '2026-10-26T09:51:06.307581'
+  total_components: 2702
+generated_at: '2026-11-29T11:32:03.990134'
 version: 1
 export:
   html: false

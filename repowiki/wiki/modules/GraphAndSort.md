@@ -1,143 +1,212 @@
 ---
-title: GraphAndSort
 type: Module
-generated:
-  by: codewiki/5.2.0
-  at: 2026-08-02 23:41:39+00:00
-stale_after: '2027-02-22'
+title: GraphAndSort
+description: 把分析结果转换为持久化依赖图，并在组件图上执行 SCC 检测、环消解、拓扑排序、PageRank、影响分析与叶子节点筛选。
 metadata:
-  depth: 2
-  module_type: leaf
-  component_count: 14
-  generated_by: codewiki
-  generator_version: '1.0'
-  updated_at: 2026-07-28
-description: GraphAndSort 是 DependencyAnalyzer 的叶子模块，负责把多语言代码仓库解析出的代码组件（函数/类/接口/结构体）及其依赖关系，转换为可遍历的**依赖图**，再经**拓扑排序**与**叶节点提取**产出「叶优先（leaf-first）」的文档生成顺序。
-aliases:
-- GraphAndSort
+  resource: codewiki/src/be/dependency_analyzer/
+tags: [dependency-graph, topology, tarjan, pagerank, traversal, sorting]
+generated: {by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z}
 status: stable
-verified:
-- by: human:wangbao
-  at: '2026-08-25T16:48:17Z'
+stale_after: 2027-02-28
+sources:
+  - {id: ast-parser, resource: "repo://codewiki/src/be/dependency_analyzer/ast_parser.py", title: DependencyParser, last_modified: null}
+  - {id: graph-builder, resource: "repo://codewiki/src/be/dependency_analyzer/dependency_graphs_builder.py", title: Dependency graph builder, last_modified: null}
+  - {id: topo-sort, resource: "repo://codewiki/src/be/dependency_analyzer/topo_sort.py", title: Graph algorithms, last_modified: null}
 ---
 
-# GraphAndSort 模块文档
+# GraphAndSort
 
-## 概述
+`GraphAndSort` 位于调用图分析与下游文档/工具消费之间。它把 `AnalysisService` 的序列化函数转换为 `Node.depends_on`，保存依赖图 JSON，并在有向图上提供排序、关键节点和影响范围查询。图的方向约定贯穿全部算法：边 `A -> B` 始终表示 `A` 依赖 `B`。
 
-GraphAndSort 是 DependencyAnalyzer 的叶子模块，负责把多语言代码仓库解析出的代码组件（函数/类/接口/结构体）及其依赖关系，转换为可遍历的**依赖图**，再经**拓扑排序**与**叶节点提取**产出「叶优先（leaf-first）」的文档生成顺序。
+## Component Constraint Index
 
-整个流程分为四步：
-1. `DependencyParser` 调用 `AnalysisService` 做结构分析与调用图分析，生成 `Dict[str, Node]`（每个 `Node` 带有 `depends_on` 集合）。
-2. `DependencyGraphBuilder` 编排解析、建图、取叶节点，落地 `dependency_graph.json` 并返回 `(components, leaf_nodes, routes)`。
-3. `topo_sort.py` 提供图构建、环检测/消解、拓扑排序、叶节点 discovery、传递影响分析等纯函数工具。
-4. 上游 [[AnalysisPipeline]] / 文档生成器（[[LLM_Backend]]）消费「叶优先」顺序，保证被依赖的底层组件先产出文档，上层组件引用时已有上下文。
+| Component | Constraints | Risks | Summary |
+|---|---:|---:|---|
+| `detect_cycles` | 3 | 2 | Tarjan SCC 检测，但忽略自环 |
+| `resolve_cycles` | 3 | 3 | 每个 SCC 只删第一条边 |
+| `topological_sort` | 4 | 2 | Kahn 排序并返回依赖优先顺序 |
+| `get_leaf_nodes` | 4 | 2 | 按入度定义叶子并做阈值裁剪 |
+| `transitive_impact` | 4 | 2 | 有向/无向 BFS 与最短路径 |
+| `DependencyParser._build_components_from_analysis` | 4 | 3 | 名称映射、fallback 与依赖写入 |
+| `build_graph_from_components` | 3 | 2 | 过滤外部目标并保留内部依赖 |
 
-## 组件清单
-
-| 组件 | 类型 | 文件 | 职责 |
-|------|------|------|------|
-| DependencyParser | class | ast_parser.py | 编排结构+调用图分析，将 functions/relationships 落为 `Node` 组件字典，建立 id↔legacy-id 映射与 name→id 索引，填充 `depends_on`，并收集跨服务路由 |
-| DependencyGraphBuilder | class | dependency_graphs_builder.py | 顶层编排：实例化 parser、调用 `build_graph_from_components` 与 `get_leaf_nodes`、按 component_type 过滤合法叶节点（class/interface/struct，无类时降级含 function），返回三元组 |
-| build_graph_from_components | function | topo_sort.py | 将 `Dict[comp_id, Node]` 转为前向依赖图 `comp_id → {dep_id}`（仅保留仓库内已知组件） |
-| build_reverse_graph | function | topo_sort.py | 生成反向邻接表：`A→B`（A 依赖 B）变为 `B→A`（B 被谁依赖），用于反向遍历 |
-| concise_node | function | topo_sort.py | 将 `__init__` 节点归并为类名，并按合法类型（class/interface/struct 或 function）过滤非法标识符（含 error/exception 等）的叶节点 |
-| dependency_first_dfs | function | topo_sort.py | DFS 遍历：先解析依赖再输出节点，自根节点（无入边）起得到「依赖先于依赖者」顺序 |
-| detect_cycles | function | topo_sort.py | 用 Tarjan 强连通分量（SCC）算法检测环，返回所有规模 >1 的 SCC 作为环 |
-| dfs | function | topo_sort.py | `dependency_first_dfs` 内部递归子过程：先递归所有依赖，再把当前节点加入结果 |
-| get_leaf_nodes | function | topo_sort.py | 找出无任何其他节点依赖的叶节点；含动态阈值（max(400, 5%×组件数)）剪枝，超阈值时剔除作为他人依赖节点的候选 |
-| resolve_cycles | function | topo_sort.py | 基于 `detect_cycles` 找出 SCC，逐环删除一条边使图变 DAG（保留无环返回） |
-| resolve_files_to_components | function | topo_sort.py | 将文件路径（支持相对/绝对后缀匹配）映射到组件 ID，用于按文件定位组件 |
-| strongconnect | function | topo_sort.py | Tarjan 算法的核心递归：维护 index/lowlink/stack，发现 SCC 根并弹出分量 |
-| topological_sort | function | topo_sort.py | 先 `resolve_cycles`，再用 Kahn 算法（带 reverse_adj 优化到 O(V+E)）做拓扑排序，结果逆序使「依赖在前」 |
-| transitive_impact | function | topo_sort.py | BFS 传递影响分析，支持 `depended_by`/`depends_on`/`both` 方向、max_depth 与路径回溯，输出受影响组件及深度/路径 |
-
-## 关键设计
-
-**依赖图方向约定**：全模块统一采用「自然依赖方向」——边 `A → B` 表示「A 依赖 B」。因此根节点（无入边）是底层组件，叶节点（无出边 / 不被他人依赖）是顶层组件。文档生成需「叶优先」顺序，即**先写被依赖的底层组件**，再写依赖它们的上层组件，保证回溯引用时上下文已就绪。
-
-**建图（`build_graph_from_components`）**：遍历每个 `Node.depends_on`，仅当依赖 ID 存在于 `components` 中才建边，避免外部符号污染图结构。`DependencyParser._build_components_from_analysis` 在建图前已通过 `name_to_id` O(1) 字典做 callee 解析兜底，将 `CallerRelationship` 标注的调用关系填进 `depends_on`。
-
-**环检测与消解**：真实代码常含循环依赖，`detect_cycles` 用 Tarjan 算法（递归 `strongconnect`）求 SCC，仅保留规模 >1 的分量作为环；`resolve_cycles` 对每个环删除一条边（优先跨模块启发式的简单实现）得到 DAG。`topological_sort` 与 `get_leaf_nodes` / `dependency_first_dfs` 都先 `resolve_cycles`，确保后续算法在 DAG 上成立。
-
-**拓扑排序（叶优先核心）**：`topological_sort` 用 Kahn 算法，构造 `reverse_adj` 让每次出队只触碰直接依赖（`O(V+E)`），队列初始为 in-degree=0 的根节点；结果逆序（`result[::-1]`）后，**底层依赖排在前面**，正好对应文档「叶优先」顺序。若仍有环未消解，退化为返回全部节点避免流程中断。
-
-**叶节点发现（`get_leaf_nodes` + `concise_node`）**：叶节点是「不被任何节点依赖」的组件，经 `concise_node` 做 `__init__` 归并、类型过滤（class/interface/struct；C 系无类时降级含 function）、非法标识符剔除。针对超大仓库（如 5 万组件），动态阈值 `max(400, 5%×N)` 触发剪枝，剔除同时作为他人依赖的候选，保留真正「顶层」叶节点，避免文档顺序爆炸。
-
-**传递影响（`transitive_impact`）**：基于 `build_reverse_graph` 做 BFS，支持两种方向的变更影响面计算，可选 `track_paths` 回溯最短路径，支撑增量文档更新时的受影响模块定位。
-
-**与文档生成的衔接**：`DependencyGraphBuilder.build_dependency_graph` 返回的 `leaf_nodes` 即为「叶优先」候选顺序入口，配合 `topological_sort` 的全序，使 [[LLM_Backend]] 的 `DocumentationGenerator` 能按依赖深度逐层产出模块文档。
-
-## 数据流
+## Architecture Overview
 
 ```mermaid
 flowchart TD
-    A[DependencyParser.parse_repository] -->|AnalysisService 结构+调用图| B[Node 组件字典 components]
-    B --> C[build_graph_from_components]
-    C --> D[前向依赖图 Graph A->B]
-    D --> E[detect_cycles / strongconnect 求 SCC]
-    E --> F[resolve_cycles 断边得 DAG]
-    F --> G[topological_sort / dependency_first_dfs]
-    F --> H[get_leaf_nodes + concise_node]
-    G --> I[叶优先全序: 依赖在前]
-    H --> J[顶层叶节点列表]
-    I --> K[DocumentationGenerator 逐层写文档]
-    J --> K
-    D --> L[build_reverse_graph + transitive_impact 影响分析]
+    Analysis[AnalysisService result] --> Parser[DependencyParser]
+    Cached[skip paths and cached components] --> Parser
+    Parser --> Components[Node map]
+    Components --> Save[dependency_graph.json]
+    Components --> Graph[build_graph_from_components]
+    Graph --> Leaves[get_leaf_nodes]
+    Graph --> Cycles[detect_cycles]
+    Cycles --> Resolve[resolve_cycles]
+    Resolve --> Topo[topological_sort]
+    Resolve --> DFS[dependency_first_dfs]
+    Graph --> Rank[compute_pagerank]
+    Graph --> Impact[transitive_impact]
+    Components --> Output[components keep_leaf_nodes routes]
 ```
 
-## 依赖关系
+`DependencyParser` 负责格式转换和持久化；`topo_sort.py` 只接收普通字典图，不依赖 Pydantic 对象。因此排序算法可用于调用图，也可用于任意同方向约定的组件依赖图。
 
-- 依赖 [[AnalysisPipeline]]（`AnalysisService` 提供结构与调用图分析）
-- 依赖 [[AnalyzerModels]]（`Node` 数据模型承载 `depends_on`）
-- 依赖 [[AnalyzerUtils]]（`CODE_EXTENSIONS` 语言推断）
-- 依赖 [[SharedConfig]]（`Config` 提供 `repo_path`、include/exclude 模式、输出目录）
-- 产出被 [[LLM_Backend]] 文档生成器与 [[MCP_Tools_Analysis]] 增量分析消费
+## 图方向示例
 
-## 使用示例
+```text
+组件 A 依赖 B 和 C：
+graph = {"A": {"B", "C"}, "B": set(), "C": set()}
 
-```python
-from codewiki.src.config import Config
-from codewiki.src.be.dependency_analyzer.dependency_graphs_builder import DependencyGraphBuilder
+natural incoming edges:
+B <- A
+C <- A
 
-config = Config(repo_path="/path/to/repo")
-builder = DependencyGraphBuilder(config)
-components, leaf_nodes, routes = builder.build_dependency_graph()
+get_leaf_nodes():
+B、C 没有其他节点依赖它们，因此是 leaf。
 
-# 叶优先全序（底层依赖在前）
-from codewiki.src.be.dependency_analyzer.topo_sort import (
-    build_graph_from_components,
-    topological_sort,
-)
-
-graph = build_graph_from_components(components)
-order = topological_sort(graph)  # 文档生成按此顺序遍历
-
-# 文件变更影响分析
-from codewiki.src.be.dependency_analyzer.topo_sort import (
-    transitive_impact,
-    resolve_files_to_components,
-)
-
-changed = resolve_files_to_components(components, ["src/api/handler.py"])
-impact = transitive_impact(graph, set(changed), direction="depended_by", max_depth=5)
+topological_sort():
+B/C 先进入结果，A 最后进入；反转后 A 可能先输出。
 ```
 
-## 扩展点
+该示例说明 leaf 与拓扑顺序不是同一概念：leaf 关注“是否被别人依赖”，拓扑排序关注“依赖是否已经处理”。`dependency_first_dfs()` 则从无 dependents 的 A 出发，先访问 B/C，再输出 A。
 
-- **`resolve_cycles` 断边策略**：当前为简单删除环内一条边；可改为跨模块优先、按耦合度/扇入扇出启发式选择最弱边，降低文档顺序失真。
-- **叶节点类型阈值**：`valid_types` 与 `leaf_threshold` 可按语言/规模参数化，适配更多语言范式（如 C 系函数、JS 匿名模块）。
-- **`concise_node` 归并规则**：可扩展更多命名约定（如工厂函数、装饰器）归并到代表性节点。
-- **`transitive_impact`**：可接入权重（依赖强度）做加权影响评分，支撑 [[MCP_Tools_Analysis]] 的更精细增量更新。
+## Component Responsibilities
 
-## 相关模块
+### `ast_parser.py`
 
-- [[DependencyAnalyzer]]
-- [[AnalysisPipeline]]
-- [[AnalyzerModels]]
-- [[AnalyzerUtils]]
-- [[LanguageAnalyzers]]
-- [[RouteExtractors]]
-- [[LLM_Backend]]
-- [[MCP_Tools_Analysis]]
-- [[SharedConfig]]
+- `DependencyParser.__init__()` 接收 include/exclude 配置并创建 `AnalysisService`。
+- `parse_repository()` 依次执行结构分析、增量调用图分析和组件图构建，并保存 `self.routes`。
+- `_build_components_from_analysis()` 为每个有 `component_id` 的函数创建 `Node`，建立 legacy ID 映射和裸名映射。
+- `save_dependency_graph()` 把 `depends_on` 集合转列表，以 UTF-8 JSON 保存。
+
+### `dependency_graphs_builder.py`
+
+- 确保输出目录存在，以清洗后的仓库名生成 `<repo>_dependency_graph.json`。
+- 从全局 `Config` 读取 include/exclude 模式并传给 parser。
+- 组合 `build_graph_from_components()` 与 `get_leaf_nodes()`，再过滤错误语义的叶子 ID。
+- 返回 `components`、`keep_leaf_nodes`、`routes` 三部分。
+
+### `topo_sort.py`
+
+| 函数 | 职责 |
+|---|---|
+| `build_graph_from_components` | 把组件依赖转换为普通邻接字典。 |
+| `get_leaf_nodes` | 找出没有其他组件依赖它的节点。 |
+| `detect_cycles` | 用 Tarjan 算法返回强连通分量。 |
+| `resolve_cycles` | 通过删边尝试构造无环图。 |
+| `topological_sort` | Kahn 排序，输出依赖优先列表。 |
+| `dependency_first_dfs` | 从根节点出发生成依赖优先遍历。 |
+| `compute_pagerank` | 计算被依赖程度导向的重要性分数。 |
+| `find_isolated_nodes` | 找入度和出度均为零的节点。 |
+| `transitive_impact` | 沿依赖方向或反方向做有限深度 BFS。 |
+| `resolve_files_to_components` | 用路径相等或后缀匹配定位组件。 |
+
+## 关键约束与异常
+
+### 组件图构建
+
+1. 边 `A -> B` 只表示 `A depends_on B`，不能按“被调用方向”以外的语义解释（confidence: 0.99）。
+   > Evidence: `graph.setdefault(node_id, set()).add(dep_id)`，其中 `dep_id` 来自 `node.depends_on`。
+2. 依赖目标不在 `components` 中时边被丢弃，图不会保留指向外部节点的悬空边（confidence: 0.99）。
+   > Evidence: `if dep_id not in components: continue`。
+3. `leaf` 定义为没有其他节点依赖它，即自然图中入度为零，而不是出度为零（confidence: 0.99）。
+   > Evidence: `depended_by[dep_id].add(node_id)`，最终收集 `not dependents` 的节点。
+4. `get_leaf_nodes()` 默认阈值是 `max(400, int(len(components) * 0.05))`，不是固定 5% 或固定 400（confidence: 0.99）。
+   > Evidence: `threshold = max(400, int(len(components) * 0.05))`。
+5. 当叶子数超过阈值时，会移除仍被其他节点依赖的叶子，但不去重新的叶节点集合；返回结果可能少于阈值而不是严格截断（confidence: 0.92）。
+   > Evidence: 代码执行集合差运算后直接返回，没有再次迭代或切片。
+
+### `DependencyParser` 的身份与 fallback
+
+1. 没有 `component_id` 的函数不会进入组件图，即使它存在于原始 `functions` 列表中（confidence: 0.99）。
+   > Evidence: `if not component_id: continue`。
+2. legacy ID 使用 `<file_path>:<name>`，与主要组件 ID 的 `path::name` 形式不同，映射表负责兼容两种关系目标（confidence: 0.98）。
+   > Evidence: `legacy_id = f"{node_data["file_path"]}:{node_data["name"]}"`。
+3. 裸名映射只保存第一个同名组件；重名节点的结果依赖函数列表顺序（confidence: 0.99）。
+   > Evidence: `name_to_id.setdefault(name, node_id)`。
+4. caller 必须已存在于组件图中；未知 caller 的关系被跳过，callee 才允许 legacy/裸名 fallback（confidence: 0.98）。
+   > Evidence: `if caller_id not in self.components: continue`；随后才解析 callee。
+5. 模块 ID 对 `::` 取文件部分，对点分 ID 取父模块；两种身份格式并存（confidence: 0.96）。
+   > Evidence: `if "::" in node_id: ... else: module_id = node_id.rsplit(".", 1)[0]`。
+
+风险：裸名 fallback 在跨文件重名时可能绑定到错误组件；`name_to_id` 只保留首个候选，没有歧义检测。该风险由上游调用图解析优先填充限定 ID 来降低，但模型层不强制。
+
+### 环检测与消解
+
+1. `detect_cycles()` 只返回长度大于 1 的 SCC；自环不会被报告为环（confidence: 0.99）。
+   > Evidence: `if len(scc) > 1: cycles.append(scc)`。
+2. Tarjan 算法使用显式栈与索引表，递归实现可能受 Python 递归深度限制（confidence: 0.9）。
+   > Evidence: `_strongconnect(v)` 递归访问 `strongconnect(w)`，没有显式深度参数。
+3. `resolve_cycles()` 复制输入图，不原地修改调用方数据（confidence: 0.99）。
+   > Evidence: `graph = {node: set(deps) for node, deps in graph.items()}`。
+4. 每个 SCC 只删除从头找到的第一条实际边，然后立即 `break`；复杂 SCC 不一定一次变成无环（confidence: 0.99）。
+   > Evidence: 找到边后 `graph[node].remove(dep)` 并 `break`，没有重复检测循环。
+5. 自环既不在 `detect_cycles()` 结果中，也不会被 `resolve_cycles()` 删除，可能使后续 Kahn 排序无法完成（confidence: 0.97）。
+   > Evidence: 自环被 SCC 长度条件排除；resolve 只遍历检测返回的 cycles。
+
+### 排序与遍历
+
+1. `topological_sort()` 先消解已检测到的多节点环，再执行 Kahn 算法（confidence: 0.99）。
+   > Evidence: `graph = resolve_cycles(graph)` 位于入度计算之前。
+2. `reverse_adj[node]` 保存依赖该节点的 dependents；算法出队的是依赖已经处理完成的节点（confidence: 0.98）。
+   > Evidence: `reverse_adj[dep].add(node)`，处理后执行 `for dependent in reverse_adj[node]`。
+3. 排序结果最后反转，使被依赖者先于依赖者出现（confidence: 0.99）。
+   > Evidence: 函数末尾 `result.reverse()`。
+4. 若环消解后仍有节点未输出，函数记录警告并返回图中 key 的插入顺序，不抛异常（confidence: 0.98）。
+   > Evidence: `if len(result) != len(graph): logger.warning(...)`。
+5. `dependency_first_dfs()` 的 root 是没有其他节点依赖它的节点，即自然图入度为零；遍历先访问依赖再 append 当前节点（confidence: 0.98）。
+   > Evidence: root 来自 `not has_dependents[node]`；DFS 中先递归 `deps` 后 `result.append(node)`。
+
+### PageRank、影响与路径解析
+
+1. `compute_pagerank()` 沿反向边传播分数，被多个组件依赖的节点获得更高重要性（confidence: 0.98）。
+   > Evidence: 邻接遍历 `for dependent in reverse_adj[node]: contributions[dependent] += ...`。
+2. PageRank 默认阻尼为 `0.85`，最多 100 次迭代，收敛阈值为 `1e-6`（confidence: 0.99）。
+   > Evidence: 函数默认参数与循环条件直接给出三项数值。
+3. `transitive_impact()` 默认沿 depended_by 方向查询“谁依赖我”，也可以查询 depends_on 或 both（confidence: 0.99）。
+   > Evidence: 参数 `direction="depended_by"`；分支处理 `depends_on` 与 `both`。
+4. BFS 最大深度默认为 10；起点深度为 0，所以深度 1 才是直接邻居（confidence: 0.98）。
+   > Evidence: `max_depth: int = 10`；初始 `(start, 0)`，扩展条件为 `depth < max_depth`。
+5. `both` 方向合并同节点时保留较小深度和较短路径，避免覆盖出更差路径（confidence: 0.98）。
+   > Evidence: 比较 `new_depth < existing_depth or (new_depth == existing_depth and new_path < existing_path)`。
+6. `resolve_files_to_components()` 允许相对路径相等或互相后缀匹配，可能把 `a/foo.py` 与 `foo.py` 视为同文件（confidence: 0.92）。
+   > Evidence: 同时检查 `component_path.endswith(file_path)` 与 `file_path.endswith(component_path)`。
+
+## 关键数据流与接口契约
+
+`parse_repository()` 接收 `skip_file_paths` 和 `cached_components`，不是只接收一个仓库路径。调用图结果中的 `routes` 被单独保存在 parser 上，与 `components`、`keep_leaf_nodes` 一起返回，避免依赖图 JSON 承担路由拓扑职责。
+
+`build_dependency_graph()` 的默认 `valid_types` 是 `class`、`interface`、`struct`；如果组件中完全没有这三种类型，才加入 `function`。随后过滤空字符串及包含错误语义的叶子 ID。该过滤是生成下游输入的启发式步骤，不代表这些节点在调用图中无效。
+
+JSON 持久化只转换 `depends_on` 集合，不复制整个模型；可视化、源码、metadata 等其他字段是否输出由保存函数实际选取的字典决定。
+
+## Cross-References
+
+- [AnalysisPipeline](./AnalysisPipeline.md)：提供原始 functions、relationships、routes 和增量缓存。
+- [AnalyzerModels](./AnalyzerModels.md)：定义 `Node`、`CallRelationship` 与 `AnalysisResult`。
+- [AnalyzerUtils](./AnalyzerUtils.md)：提供文件过滤和启发式入口规则。
+- [LanguageAnalyzers](./LanguageAnalyzers.md)：决定 component_type、qualified_name 与依赖边质量。
+- 下游文档选择逻辑参见仓库内 `repowiki/wiki/modules/DependencyAnalyzer.md`。
+
+## Source Coverage and Regression Checklist
+
+本页把源码覆盖与回归检查合并为一张维护清单。更新对应模块时，先确认 `resource` 与 `sources` 列出的文件仍存在，再逐项核对组件归属、公开接口和副作用；只有源码事实发生变化时才更新正文与约束置信度。
+
+| Source ID | 源码资源 | 回归核对重点 |
+| --- | --- | --- |
+| `ast-parser` | `repo://codewiki/src/be/dependency_analyzer/ast_parser.py` | 组件、约束、接口与副作用是否仍与实现一致 |
+| `graph-builder` | `repo://codewiki/src/be/dependency_analyzer/dependency_graphs_builder.py` | 组件、约束、接口与副作用是否仍与实现一致 |
+| `topo-sort` | `repo://codewiki/src/be/dependency_analyzer/topo_sort.py` | 组件、约束、接口与副作用是否仍与实现一致 |
+
+建议按以下顺序复核：
+
+1. 对照模块树确认本页组件仍只归属当前模块，没有新增孤儿或重复 owner。
+2. 对照源码公开签名确认输入、输出、默认值和异常类型没有漂移。
+3. 对照调用方确认文件写入、Git 操作、网络请求和进程退出等副作用仍被准确描述。
+4. 对照失败路径确认部分成功、回滚、降级和重试语义没有被写成强保证。
+5. 对照测试目录确认新增回归用例覆盖本页标记为高置信度的关键约束。
+6. 重新运行 Mermaid 校验，确认架构图和时序图仍能渲染。
+7. 重新运行 `lint_wiki`，优先处理本页的 stale refs、stale evidence 和 OKF 一致性问题。
+8. 如果结论依赖未验证假设，应显式标记 `[candidate]`，不能通过提高置信度掩盖证据缺口。
+9. 如果源码行为与页面命名不一致，应记录实际行为并说明限制，不按名称臆测设计意图。
+10. 完成写回后调用 `close_session` 重建检索索引，并通过 `query_wiki` 验证本页可被检索。
