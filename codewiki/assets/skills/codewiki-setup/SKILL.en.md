@@ -1,6 +1,6 @@
 ---
 name: codewiki-setup
-description: "Manually install or upgrade codewiki-plus and idempotently configure a single-repo or multi-repo workspace (mode confirmation, hooks, MCP, skills, and business-repo registration)"
+description: "Manually upgrade codewiki-plus, refresh skills, and idempotently configure a single-repo or multi-repo workspace (mode confirmation, hooks, MCP, skills, and business-repo registration)"
 disable-model-invocation: true
 ---
 
@@ -23,6 +23,8 @@ pip install --upgrade codewiki-plus
 ```
 
 If `pip` is unavailable, use `python -m pip install --upgrade codewiki-plus`. Stop on installation failure; do not run setup until it is fixed.
+
+After upgrading the package, always continue with `codewiki setup` in the next step. Its skill stage refreshes skill snapshots from the new version into each agent directory. The `codewiki-*` skills under agent directories are generated artifacts and must not be maintained manually.
 
 ## 3. Run setup
 
@@ -53,4 +55,4 @@ codewiki setup --mode <single|multi> [--layout <centralized|colocated>] [--ide <
 - Deregistering a business repository removes only its registration and references; keep the local directory.
 - Initialize or generate a Wiki only on a separate explicit request; setup never triggers it automatically.
 
-This is a manual entry point (`disable-model-invocation: true`) invoked explicitly by the user.
+This is a manual entry point (`disable-model-invocation: true`) invoked explicitly by the user. `codewiki-setup` itself is published and upgraded independently through the skill marketplace; package synchronization only refreshes the `codewiki-*` skill snapshots in each project.

@@ -1,6 +1,6 @@
 ---
 name: codewiki-一键安装或升级CodeWiki并接线当前项目
-description: "手动安装或升级 codewiki-plus，并幂等配置单仓或多仓工作区（模式确认、hook、MCP、技能与业务仓登记）"
+description: "手动升级 codewiki-plus 并刷新技能，幂等接线单仓或多仓工作区（模式确认、hook、MCP、技能与业务仓登记）"
 disable-model-invocation: true
 ---
 
@@ -23,6 +23,8 @@ pip install --upgrade codewiki-plus
 ```
 
 `pip` 不可用时改用 `python -m pip install --upgrade codewiki-plus`。安装失败即停止，修复前不执行 setup。
+
+包升级后必须继续执行下一步的 `codewiki setup`，由其技能阶段把新版本的技能快照刷新到各智能体目录。各智能体目录下的 `codewiki-*` 技能是生成产物，不手工维护。
 
 ## 3. 执行 setup
 
@@ -53,4 +55,4 @@ codewiki setup --mode <single|multi> [--layout <centralized|colocated>] [--ide <
 - 取消业务仓登记只移除登记与相关引用，保留本地目录。
 - 需要 Wiki 时另行明确执行初始化或生成；setup 不自动触发。
 
-本技能为手动触发入口（`disable-model-invocation: true`），由用户显式调用。
+本技能为手动触发入口（`disable-model-invocation: true`），由用户显式调用。`codewiki-setup` 自身由技能市场独立发布和升级；包内同步只负责刷新各项目中的 `codewiki-*` 技能快照。
