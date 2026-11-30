@@ -1,41 +1,23 @@
 {
   "schema_version": 1,
   "pages": {
-    "wiki/modules/MCP_Tools_Quality.md": {
-      "git_head": "484b775ab2ece236b1e66b0581bf9f081e25cdd9",
-      "components": [],
-      "files": [],
-      "source_fingerprint": null,
-      "repo": "CodeWiki-Plus",
-      "producer": "codewiki/5.14.1",
-      "written_at": "2026-10-26T01:58:55Z"
-    },
-    "wiki/modules/MCP_Tools_DocWriter.md": {
-      "git_head": "484b775ab2ece236b1e66b0581bf9f081e25cdd9",
-      "components": [],
-      "files": [],
-      "source_fingerprint": null,
-      "repo": "CodeWiki-Plus",
-      "producer": "codewiki/5.14.1",
-      "written_at": "2026-10-26T01:55:30Z"
-    },
     "wiki/modules/KnowledgeStore.md": {
-      "git_head": "484b775ab2ece236b1e66b0581bf9f081e25cdd9",
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
-      "producer": "codewiki/5.14.1",
-      "written_at": "2026-10-26T01:54:13Z"
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:39:16Z"
     },
     "wiki/modules/MCP_Tools_Workspace.md": {
-      "git_head": "484b775ab2ece236b1e66b0581bf9f081e25cdd9",
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
-      "producer": "codewiki/5.14.1",
-      "written_at": "2026-10-26T01:58:06Z"
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:39:40Z"
     },
     "wiki/sources/README_CN_2.0.md": {
       "git_head": null,
@@ -117,15 +99,6 @@
       "repo": null,
       "producer": "codewiki/5.6.0",
       "written_at": "2026-09-05T15:39:25Z"
-    },
-    "wiki/modules/MCP_Tools_Knowledge.md": {
-      "git_head": "484b775ab2ece236b1e66b0581bf9f081e25cdd9",
-      "components": [],
-      "files": [],
-      "source_fingerprint": null,
-      "repo": "CodeWiki-Plus",
-      "producer": "codewiki/5.14.1",
-      "written_at": "2026-10-26T01:56:54Z"
     },
     "wiki/scenarios/跨进程锁与临时文件治理方法.md": {
       "git_head": "f08feabcc27a7f2198e51ce0d085c4c058c2d5dc",
@@ -244,23 +217,284 @@
       "producer": "codewiki/5.13.1",
       "written_at": "2026-09-25T14:02:32Z"
     },
-    "wiki/modules/MCP_Prompts.md": {
-      "git_head": "0269aca877da2e61cbfa590dd17901414555cb6e",
+    "wiki/modules/MaintenanceScripts.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
-      "producer": "codewiki/5.14.1",
-      "written_at": "2026-10-03T02:12:42Z"
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:42Z"
+    },
+    "wiki/modules/ConversationMemory.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:00Z"
+    },
+    "wiki/modules/IDEHooks.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:09Z"
     },
     "wiki/modules/MCP_Core.md": {
-      "git_head": "0269aca877da2e61cbfa590dd17901414555cb6e",
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
-      "producer": "codewiki/5.14.1",
-      "written_at": "2026-10-03T02:12:59Z"
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:14Z"
+    },
+    "wiki/modules/MCP_Prompts.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:22Z"
+    },
+    "wiki/modules/MCP_Tools_DocWriter.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:26Z"
+    },
+    "wiki/modules/MCP_Tools_Knowledge.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:32Z"
+    },
+    "wiki/modules/MCP_Tools_Quality.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:37Z"
+    },
+    "wiki/modules/SkillCreator.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:43:49Z"
+    },
+    "wiki/modules/CLI.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:37:29Z"
+    },
+    "wiki/modules/DependencyAnalyzer.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:37:34Z"
+    },
+    "wiki/modules/Frontend.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:37:39Z"
+    },
+    "wiki/modules/MCP_Server.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:37:47Z"
+    },
+    "wiki/modules/CLI_Adapter.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:37:54Z"
+    },
+    "wiki/modules/CLI_Commands.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:37:59Z"
+    },
+    "wiki/modules/CLI_Config.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:05Z"
+    },
+    "wiki/modules/CLI_Utils.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:09Z"
+    },
+    "wiki/modules/AnalysisPipeline.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:19Z"
+    },
+    "wiki/modules/AnalyzerModels.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:24Z"
+    },
+    "wiki/modules/AnalyzerUtils.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:28Z"
+    },
+    "wiki/modules/GraphAndSort.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:32Z"
+    },
+    "wiki/modules/LanguageAnalyzers.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:38Z"
+    },
+    "wiki/modules/RouteExtractors.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:42Z"
+    },
+    "wiki/modules/DocVisualizer.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": "sha256:fda5c1424f45b3a1de04d30fcc38609f9a228c1590ede760c9c752089bad7f80",
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:49Z"
+    },
+    "wiki/modules/WebApp.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": "sha256:41699a1c7de96f1dbe7441173b0c0d00b8abee2cb7880cd2902e0e5db86b600b",
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:38:55Z"
+    },
+    "wiki/modules/MCP_Cache.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:41:51Z"
+    },
+    "wiki/modules/MCP_Tools_Analysis.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:41:11Z"
+    },
+    "wiki/modules/MCP_Tools_Dependency.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:41:33Z"
+    },
+    "wiki/modules/LLM_Backend.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": "sha256:e3dfe28c5c0e1ec31be3e3b168c123ad1c0ba4d4637557f7c956cad2c19f6656",
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:39:57Z"
+    },
+    "wiki/modules/SharedConfig.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": "sha256:c1466b950f47f8a2bd64c9d767a3032da8e649e6244a9a54a31caf98c0a2528c",
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:40:07Z"
+    },
+    "wiki/overview.md": {
+      "git_head": "6e9ada995162b897a1be6cece4a12b09101f0754",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.16.8",
+      "written_at": "2026-11-29T03:40:15Z"
     }
   }
 }

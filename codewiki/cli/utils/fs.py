@@ -57,9 +57,12 @@ def check_writable(path: Path) -> bool:
         return parent.exists() and os.access(parent, os.W_OK)
 
 
-def safe_write(path: Path, content: str, encoding: str = "utf-8"):
+def safe_write(path: Path, content: str, encoding: str = "utf-8") -> bool:
     """
     Safely write content to a file using atomic write (temp file + rename).
+
+    Returns ``False`` without touching the file when the content is already
+    identical, otherwise ``True`` after a successful write.
 
     Args:
         path: File path
@@ -70,6 +73,12 @@ def safe_write(path: Path, content: str, encoding: str = "utf-8"):
         FileSystemError: If write fails
     """
     path = Path(path).expanduser().resolve()
+    if path.is_file():
+        try:
+            if path.read_text(encoding=encoding) == content:
+                return False
+        except OSError:
+            pass
     temp_path = path.with_suffix(path.suffix + ".tmp")
 
     try:
@@ -90,11 +99,12 @@ def safe_write(path: Path, content: str, encoding: str = "utf-8"):
                 time.sleep(0.05)
         if last_err is not None:
             raise last_err
+        return True
     except Exception as e:
         # Clean up temp file if it exists
         if temp_path.exists():
             temp_path.unlink()
-        raise FileSystemError(f"Cannot write to {path}: {e}")
+        raise FileSystemError(f"Cannot write to {path}: {e}") from e
 
 
 def safe_read(path: Path, encoding: str = "utf-8") -> str:

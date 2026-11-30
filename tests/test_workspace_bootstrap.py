@@ -87,6 +87,10 @@ class TestFreshInit:
         ps1 = _read(tmp_path / "bootstrap.ps1")
         assert "declare -A repos=(" in sh  # empty table still valid structure
         assert "$repos = [ordered]@{" in ps1
+        assert 'exec "$py" -m codewiki setup --mode multi --workspace-only' in sh
+        assert '"-m", "codewiki", "setup", "--mode", "multi", "--workspace-only"' in ps1
+        assert '$codeWikiArgs += "--update"' in ps1
+        assert '$codeWikiArgs += "--force"' in ps1
 
         gi = _read(tmp_path / ".gitignore")
         assert "/workspace-wiki/" not in gi  # analysis artifacts live in committed repowiki
@@ -320,7 +324,7 @@ class TestAddRepo:
 # 8. remove_workspace_repo flows
 # ---------------------------------------------------------------------------
 class TestRemoveRepo:
-    def test_remove_deletes_directory(self, tmp_path):
+    def test_remove_keeps_directory(self, tmp_path):
         _init(tmp_path)
         _add(tmp_path, URL_A)
         clone_dir = tmp_path / "a"
@@ -334,7 +338,7 @@ class TestRemoveRepo:
         assert res["gitignore"]["status"] == "removed"
         assert res["repo_map"]["nav_row"] == "removed"
         assert res["repo_map"]["section"] == "removed"
-        assert res["directory"] == "deleted"
+        assert res["directory"] == "kept"
 
         assert '["a"]="https://example.com/a.git"' not in _read(tmp_path / "bootstrap.sh")
         assert '"a" = "https://example.com/a.git"' not in _read(tmp_path / "bootstrap.ps1")
@@ -342,7 +346,7 @@ class TestRemoveRepo:
         repo_map = _read(tmp_path / "repowiki" / "wiki" / "repo-map.md")
         assert "| a | `a/`" not in repo_map
         assert "## a（`a/`）" not in repo_map
-        assert not clone_dir.exists()  # directory deleted
+        assert clone_dir.exists()  # deregistration never deletes local work
 
     def test_remove_absent_directory_ok(self, tmp_path):
         _init(tmp_path)
@@ -395,10 +399,10 @@ class TestRemoveRepo:
 # 9. Clone behavior (monkeypatched subprocess)
 # ---------------------------------------------------------------------------
 class _FakeProc:
-    def __init__(self, returncode, stderr=""):
+    def __init__(self, returncode, stderr="", stdout=""):
         self.returncode = returncode
         self.stderr = stderr
-        self.stdout = ""
+        self.stdout = stdout
 
 
 class TestClone:
@@ -420,9 +424,10 @@ class TestClone:
             wb.subprocess, "run", lambda cmd, **kw: _FakeProc(128, "fatal: ssl error")
         )
         res = _add(tmp_path, URL_C, clone=True)
-        assert res["status"] == "ok"
+        assert res["status"] == "partial"
         assert res["clone"]["status"] == "error"
         assert "ssl error" in res["clone"]["detail"]
+        assert res["errors"]
         assert res["warnings"]
         assert '["repo-c"]' in _read(tmp_path / "bootstrap.sh")  # registration kept
 
@@ -431,19 +436,137 @@ class TestClone:
         dest = tmp_path / "repo-c" / ".git"
         dest.mkdir(parents=True)
 
-        def fail(cmd, **kw):
-            raise AssertionError("subprocess.run must not be called")
-
-        monkeypatch.setattr(wb.subprocess, "run", fail)
+        monkeypatch.setattr(
+            wb.subprocess, "run", lambda cmd, **kw: _FakeProc(0, stdout=URL_C + "\n")
+        )
         res = _add(tmp_path, URL_C, clone=True)
         assert res["clone"]["status"] == "skipped"
 
-    def test_non_git_dir_warns(self, tmp_path, monkeypatch):
+    def test_non_git_dir_errors(self, tmp_path, monkeypatch):
         _init(tmp_path)
         (tmp_path / "repo-c").mkdir()
         monkeypatch.setattr(wb.subprocess, "run", lambda cmd, **kw: _FakeProc(0))
         res = _add(tmp_path, URL_C, clone=True)
-        assert res["clone"]["status"] == "warn"
+        assert res["status"] == "partial"
+        assert res["clone"]["status"] == "error"
+
+    def test_origin_mismatch_errors_without_clone(self, tmp_path, monkeypatch):
+        _init(tmp_path)
+        (tmp_path / "repo-c" / ".git").mkdir(parents=True)
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            return _FakeProc(0, stdout="https://example.com/other.git\n")
+
+        monkeypatch.setattr(wb.subprocess, "run", fake_run)
+        res = _add(tmp_path, URL_C, clone=True)
+        assert res["status"] == "partial"
+        assert res["clone"]["status"] == "error"
+        assert "origin mismatch" in res["clone"]["detail"]
+        assert calls == [["git", "remote", "get-url", "origin"]]
+
+    def test_update_checks_origin_then_fast_forwards(self, tmp_path, monkeypatch):
+        _init(tmp_path)
+        (tmp_path / "repo-c" / ".git").mkdir(parents=True)
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            if cmd[1:4] == ["remote", "get-url", "origin"]:
+                return _FakeProc(0, stdout=URL_C + "\n")
+            return _FakeProc(0)
+
+        monkeypatch.setattr(wb.subprocess, "run", fake_run)
+        res = _add(tmp_path, URL_C, clone=True, update=True)
+        assert res["clone"]["status"] == "updated"
+        assert calls == [
+            ["git", "remote", "get-url", "origin"],
+            ["git", "status", "--porcelain"],
+            ["git", "fetch", "origin"],
+            ["git", "merge", "--ff-only", "@{upstream}"],
+        ]
+
+    def test_update_refuses_dirty_tree_before_fetch(self, tmp_path, monkeypatch):
+        _init(tmp_path)
+        (tmp_path / "repo-c" / ".git").mkdir(parents=True)
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            if cmd[1:4] == ["remote", "get-url", "origin"]:
+                return _FakeProc(0, stdout=URL_C + "\n")
+            return _FakeProc(0, stdout=" M README.md\n")
+
+        monkeypatch.setattr(wb.subprocess, "run", fake_run)
+        res = _add(tmp_path, URL_C, clone=True, update=True)
+        assert res["clone"]["status"] == "error"
+        assert "not clean" in res["clone"]["detail"]
+        assert ["git", "fetch", "origin"] not in calls
+
+    @pytest.mark.parametrize(
+        "failed_command", [["git", "fetch", "origin"], ["git", "merge", "--ff-only", "@{upstream}"]]
+    )
+    def test_update_failure_never_resets_or_rebases(self, tmp_path, monkeypatch, failed_command):
+        _init(tmp_path)
+        (tmp_path / "repo-c" / ".git").mkdir(parents=True)
+        calls = []
+
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            if cmd[1:4] == ["remote", "get-url", "origin"]:
+                return _FakeProc(0, stdout=URL_C + "\n")
+            if cmd == failed_command:
+                return _FakeProc(1, "update failed")
+            return _FakeProc(0)
+
+        monkeypatch.setattr(wb.subprocess, "run", fake_run)
+        res = _add(tmp_path, URL_C, clone=True, update=True)
+        assert res["clone"]["status"] == "error"
+        assert not any(cmd[1] in {"reset", "rebase", "checkout", "pull"} for cmd in calls)
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://user:secret@example.com/repo.git",
+            "https://token@example.com/repo.git",
+            "https://example.com/repo.git?token=secret",
+            "ssh://git:secret@example.com/repo.git",
+            "https://example.com/repo.git?private_token=secret",
+            "https://example.com/repo.git?api_key=secret",
+            "https://example.com/repo$(touch-pwned).git",
+        ],
+    )
+    def test_credential_or_shell_urls_are_rejected_without_echo(self, tmp_path, url):
+        _init(tmp_path)
+        res = _add(tmp_path, url)
+        assert "error" in res
+        assert "secret" not in res["error"]
+        assert "touch-pwned" not in res["error"]
+
+    @pytest.mark.parametrize("key", ["private_token", "api_key", "authorization"])
+    def test_redact_git_url_masks_extended_credentials(self, key):
+        from urllib.parse import parse_qs, urlsplit
+
+        redacted = wb.redact_git_url(f"https://example.com/repo.git?{key}=secret&ref=main")
+        assert "secret" not in redacted
+        query = parse_qs(urlsplit(redacted).query)
+        assert query[key] == ["***"]
+        assert query["ref"] == ["main"]
+
+    def test_clone_error_redacts_credentials(self, tmp_path, monkeypatch):
+        _init(tmp_path)
+        monkeypatch.setattr(
+            wb.subprocess,
+            "run",
+            lambda cmd, **kw: _FakeProc(
+                128, "fatal: https://user:secret@example.com/repo.git?token=abc"
+            ),
+        )
+        res = wb._clone_repo(tmp_path, "repo", "https://example.com/repo.git", 10)
+        assert res["status"] == "error"
+        assert "user:secret" not in res["detail"]
+        assert "token=abc" not in res["detail"]
 
 
 # ---------------------------------------------------------------------------
@@ -470,20 +593,22 @@ class TestInitAutoClone:
         _init(tmp_path)
         _add(tmp_path, URL_C, clone=False)
         (tmp_path / "repo-c" / ".git").mkdir(parents=True)  # already cloned
-        monkeypatch.setattr(wb.subprocess, "run", lambda cmd, **kw: _FakeProc(0))
+        monkeypatch.setattr(
+            wb.subprocess, "run", lambda cmd, **kw: _FakeProc(0, stdout=URL_C + "\n")
+        )
         res = _init(tmp_path)
         assert res["clones"]["repo-c"]["status"] == "skipped"
 
-    def test_clone_failure_warns_not_errors(self, tmp_path, monkeypatch):
+    def test_clone_failure_is_partial(self, tmp_path, monkeypatch):
         _init(tmp_path)
         _add(tmp_path, URL_C, clone=False)
         monkeypatch.setattr(
             wb.subprocess, "run", lambda cmd, **kw: _FakeProc(128, "fatal: network")
         )
         res = _init(tmp_path)
-        assert res["status"] == "ok"  # a failed clone never fails the init
+        assert res["status"] == "partial"
         assert res["clones"]["repo-c"]["status"] == "error"
-        assert any("repo-c" in w for w in res["warnings"])
+        assert any("repo-c" in error for error in res["errors"])
 
     def test_empty_table_clones_nothing(self, tmp_path):
         res = _init(tmp_path)
@@ -508,6 +633,44 @@ class TestInitAutoClone:
         cloned_agents = _read(tmp_path / "repo-c" / "AGENTS.md")
         assert _BEGIN_MARKER not in cloned_agents  # block stripped
         assert "own content" in cloned_agents
+
+    def test_centralized_updated_clone_strips_codewiki_block(self, tmp_path, monkeypatch):
+        _init(tmp_path, layout="centralized")
+        _add(tmp_path, URL_C, clone=False)
+
+        def fake_clone(workspace, name, url, timeout, *, update=False):
+            dest = Path(workspace) / name
+            dest.mkdir(parents=True, exist_ok=True)
+            (dest / "AGENTS.md").write_text(
+                f"own content\n{_BEGIN_MARKER}\nwiki usage\n{_END_MARKER}\ntail\n",
+                encoding="utf-8",
+            )
+            return {"status": "updated", "detail": "fast-forwarded"}
+
+        monkeypatch.setattr(wb, "_clone_repo", fake_clone)
+        res = _init(tmp_path, layout=None, update=True)
+        assert res["clones"]["repo-c"]["status"] == "updated"
+        cloned_agents = _read(tmp_path / "repo-c" / "AGENTS.md")
+        assert _BEGIN_MARKER not in cloned_agents
+        assert "own content" in cloned_agents
+        assert "tail" in cloned_agents
+
+    def test_agents_conflict_requires_explicit_force(self, tmp_path):
+        _init(tmp_path)
+        agents_path = tmp_path / "AGENTS.md"
+        agents_path.write_text(
+            _read(agents_path).replace("## 分支策略", "## 手工修改"), encoding="utf-8"
+        )
+        modified = agents_path.read_bytes()
+
+        res = _init(tmp_path, force=False)
+        assert "error" in res
+        assert "managed block" in res["error"]
+        assert agents_path.read_bytes() == modified
+
+        res = _init(tmp_path, force=True)
+        assert res["status"] == "ok"
+        assert "手工修改" not in _read(agents_path)
 
 
 # ---------------------------------------------------------------------------
@@ -719,7 +882,7 @@ class TestRegistryWiring:
         tool_def = registry.REGISTRY["init_workspace"]
         props = tool_def.schema.inputSchema["properties"]
         assert tool_def.schema.inputSchema["required"] == []
-        assert set(props) == {"layout"}
+        assert set(props) == {"layout", "update", "force"}
         assert props["layout"]["enum"] == ["colocated", "centralized"]
         assert "output_dir" not in props
         assert "workspace_path" not in props

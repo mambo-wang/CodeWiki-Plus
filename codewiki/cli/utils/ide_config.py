@@ -249,6 +249,7 @@ def merge_settings_json(
     spec: Optional[dict] = None,
     capture: bool = True,
     prompt_cmd: str = PROMPT_HOOK_CMD,
+    force: bool = True,
 ) -> dict:
     """幂等合并 CodeWiki 的 hook 注册到现有 settings.json / hooks.json 配置。
 
@@ -274,15 +275,19 @@ def merge_settings_json(
     「会话收尾轮」norm 承担）；三个注册项不写 matcher（TRAE matcher 仅对
     PreToolSubmit/PostToolSubmit/Notification 有效，省略 = 匹配全部）。
     """
+    if existing is not None and not isinstance(existing, dict):
+        raise IdeWiringError("IDE settings must be a JSON object")
     merged = copy.deepcopy(existing) if existing else {}
     trae = bool(spec and spec.get("format") == "trae")
     if trae:
         # TRAE hooks.json 顶层结构 {"version": 1, "hooks": {...}}
         merged.setdefault("version", 1)
     hooks = merged.get("hooks")
-    if not isinstance(hooks, dict):
+    if hooks is None:
         hooks = {}
         merged["hooks"] = hooks
+    elif not isinstance(hooks, dict):
+        raise IdeWiringError("IDE settings hooks field must be a JSON object")
 
     # capture off：先摘除既有采集注册（幂等，已摘除时无操作）
     if not capture:
@@ -308,39 +313,59 @@ def merge_settings_json(
         if capture:
             registrations.insert(1, ("SessionEnd", "other", end_cmd, 30))
     for event, matcher, command, timeout in registrations:
-        if event not in hooks or not isinstance(hooks[event], list):
+        if event not in hooks:
             hooks[event] = []
         entries = hooks[event]
-        # 找到同 matcher 的注册项，复用而非追加，避免同事件同 matcher 的重复块。
-        # matcher 为 None（trae 格式不写 matcher）时复用第一个条目——TRAE 的
-        # matcher 对这三个事件本就无效，复用可兼容用户手抄的带 matcher 历史
-        # 条目，避免同命令注册两遍被 IDE 双重触发。
-        target: Optional[dict] = None
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            if matcher is None or entry.get("matcher") == matcher:
-                target = entry
-                break
+        if not isinstance(entries, list):
+            raise IdeWiringError(f"IDE settings hooks.{event} must be a JSON array")
+
+        # 优先复用已含本命令的 matcher 组，避免同 matcher 多组时重复追加。
+        def norm(cmd: Optional[str]) -> str:
+            return (cmd or "").replace("\\", "/")
+
+        suffix = _relative_hook_suffix(command)
+
+        def owns(hook) -> bool:
+            if not isinstance(hook, dict):
+                return False
+            old = norm(hook.get("command"))
+            return bool(
+                old
+                and (
+                    old == norm(command)
+                    or (suffix and old.endswith(suffix))
+                    or (command == prompt_cmd and _is_codewiki_prompt_cmd(old))
+                )
+            )
+
+        candidates = [
+            entry
+            for entry in entries
+            if isinstance(entry, dict) and (matcher is None or entry.get("matcher") == matcher)
+        ]
+        target = next(
+            (
+                entry
+                for entry in candidates
+                if isinstance(entry.get("hooks"), list)
+                and any(owns(hook) for hook in entry["hooks"])
+            ),
+            candidates[0] if candidates else None,
+        )
         if target is None:
             target = {"matcher": matcher, "hooks": []} if matcher is not None else {"hooks": []}
             entries.append(target)
         inner = target.get("hooks")
-        if not isinstance(inner, list):
+        if inner is None:
             inner = []
             target["hooks"] = inner
-
-        # 按 command 去重。Windows 下反斜杠/正斜杠路径等价（如
-        # `d:/repos/...` 与 `d:\repos\...`），比较前归一化分隔符，
-        # 避免历史反斜杠条目与新生成的正斜杠条目被视为不同命令而重复注册。
-        def norm(cmd: Optional[str]) -> str:
-            return (cmd or "").replace("\\", "/")
+        elif not isinstance(inner, list):
+            raise IdeWiringError(f"IDE settings hooks.{event} entry must contain a hooks array")
 
         # 迁移旧格式：既有命令以同一相对脚本路径结尾（含 IDE 配置目录，足够
         # 特异）即视为 CodeWiki 历史注册，原地替换为相对路径命令、保留原
         # timeout；随后去重检查会跳过追加。UserPromptSubmit 的 `-m` 入口没有
         # 路径，按尾部特征认我们自己的条目（解释器口径变更时同样迁移）。
-        suffix = _relative_hook_suffix(command)
         for h in inner:
             if not isinstance(h, dict):
                 continue
@@ -350,10 +375,23 @@ def merge_settings_json(
             ours_script = bool(suffix) and old.endswith(suffix)
             ours_prompt = command == prompt_cmd and _is_codewiki_prompt_cmd(old)
             if ours_script or ours_prompt:
+                if not force:
+                    raise IdeWiringError(
+                        f"managed hook command for {event} was modified; rerun with --force to replace it"
+                    )
                 h["command"] = command
 
-        if not any(isinstance(h, dict) and norm(h.get("command")) == norm(command) for h in inner):
-            inner.append({"type": "command", "command": command, "timeout": timeout})
+        expected_hook = {"type": "command", "command": command, "timeout": timeout}
+        for h in inner:
+            if not isinstance(h, dict) or norm(h.get("command")) != norm(command):
+                continue
+            if h != expected_hook and not force:
+                raise IdeWiringError(
+                    f"managed hook settings for {event} were modified; rerun with --force to replace them"
+                )
+            break
+        else:
+            inner.append(expected_hook)
     return merged
 
 
@@ -525,7 +563,7 @@ def unwire_hook_registration(repo: str, ide: str) -> bool:
     return True
 
 
-def upsert_agents_section(agents_path: Path) -> bool:
+def upsert_agents_section(agents_path: Path, *, force: bool = True) -> bool:
     """把任务记忆会话引导段写入 AGENTS.md（幂等）。
 
     只动 `<!-- TEAM-MEMORY-TASK:START -->` 到 `<!-- TEAM-MEMORY-TASK:END -->`
@@ -533,11 +571,15 @@ def upsert_agents_section(agents_path: Path) -> bool:
     以外的内容。返回是否发生了变更。
     """
     return _upsert_marker_block(
-        agents_path, _TASK_MEMORY_AGENTS_START, _TASK_MEMORY_AGENTS_END, _TASK_MEMORY_AGENTS_SECTION
+        agents_path,
+        _TASK_MEMORY_AGENTS_START,
+        _TASK_MEMORY_AGENTS_END,
+        _TASK_MEMORY_AGENTS_SECTION,
+        force=force,
     )
 
 
-def upsert_active_settle_protocol(agents_path: Path, ide: str) -> bool:
+def upsert_active_settle_protocol(agents_path: Path, ide: str, *, force: bool = True) -> bool:
     """恒渲染 CODEWIKI-ACTIVE-SETTLE 块（ADR-0014 固定启用）+ 一次性迁移。
 
     泛化取代旧 ``upsert_qwenwork_protocol``（旧 CODEWIKI-QWENWORK 块，设计方案 §3.9）：
@@ -555,16 +597,25 @@ def upsert_active_settle_protocol(agents_path: Path, ide: str) -> bool:
     protocol = str(agent.get("protocol") or "")
     section = _active_settle_section(protocol)
     migrated = _remove_marker_block(agents_path, _QWENWORK_CAPTURE_START, _QWENWORK_CAPTURE_END)
-    changed = _upsert_marker_block(agents_path, _ACTIVE_SETTLE_START, _ACTIVE_SETTLE_END, section)
+    changed = _upsert_marker_block(
+        agents_path, _ACTIVE_SETTLE_START, _ACTIVE_SETTLE_END, section, force=force
+    )
     return migrated or changed
 
 
-def _upsert_marker_block(agents_path: Path, start: str, end: str, section: str) -> bool:
+def _upsert_marker_block(
+    agents_path: Path, start: str, end: str, section: str, *, force: bool = True
+) -> bool:
     """通用标记块 upsert：已存在则替换，否则追加到末尾；块外内容不动。"""
     text = agents_path.read_text(encoding="utf-8") if agents_path.exists() else ""
     start_idx = text.find(start)
     end_idx = text.find(end)
     if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+        existing = text[start_idx : end_idx + len(end)]
+        if existing != section and not force:
+            raise IdeWiringError(
+                f"managed block in {agents_path} was modified; rerun with --force to replace it"
+            )
         before = text[:start_idx]
         after = text[end_idx + len(end) :]
         new_text = before + section + after
@@ -613,6 +664,7 @@ def install_for_ide(
     ide: str,
     capture: Optional[bool] = None,
     inject_file: Optional[str] = None,
+    force: bool = True,
 ) -> dict:
     """为单个 IDE 执行接线全流程，返回接线结果摘要。
 
@@ -668,8 +720,8 @@ def install_for_ide(
         # 他人条目与 settings 其他键原样保留；条目本就不存在时为无操作
         # （幂等，第二次跑不产生写入）。
         unwired = unwire_hook_registration(repo, ide)
-        agents_changed = upsert_agents_section(inject_path)
-        protocol_changed = upsert_active_settle_protocol(inject_path, ide)
+        agents_changed = upsert_agents_section(inject_path, force=force)
+        protocol_changed = upsert_active_settle_protocol(inject_path, ide, force=force)
         return {
             "ide": ide,
             "dir": None,
@@ -698,7 +750,14 @@ def install_for_ide(
         dst = hooks_dir / name
         if not src.is_file():
             raise IdeWiringError(f"Missing hook source in codewiki package: {src}")
-        shutil.copy2(src, dst)
+        if dst.is_file() and dst.read_bytes() == src.read_bytes():
+            pass
+        elif dst.exists() and not force:
+            raise IdeWiringError(
+                f"managed hook {dst} was modified; rerun with --force to replace it"
+            )
+        else:
+            shutil.copy2(src, dst)
         try:
             ast.parse(dst.read_text(encoding="utf-8"))
         except SyntaxError as e:
@@ -714,7 +773,14 @@ def install_for_ide(
             src = pkg / "agents" / AGENT_FILE
         dst = agents_dir / AGENT_FILE
         if src.is_file():
-            shutil.copy2(src, dst)
+            if dst.is_file() and dst.read_bytes() == src.read_bytes():
+                pass
+            elif dst.exists() and not force:
+                raise IdeWiringError(
+                    f"managed agent file {dst} was modified; rerun with --force to replace it"
+                )
+            else:
+                shutil.copy2(src, dst)
             copied.append(str(dst.relative_to(repo_path)))
 
     # 2. 合并 settings.json / hooks.json（保留无关配置、按 command 去重、原子写回）
@@ -736,7 +802,13 @@ def install_for_ide(
         end_cmd = END_HOOK_CMD.format(ide_dir=spec["dir"])
         prompt_cmd = PROMPT_HOOK_CMD
     merged = merge_settings_json(
-        existing, start_cmd, end_cmd, spec=spec, capture=capture_on, prompt_cmd=prompt_cmd
+        existing,
+        start_cmd,
+        end_cmd,
+        spec=spec,
+        capture=capture_on,
+        prompt_cmd=prompt_cmd,
+        force=force,
     )
     settings_changed = merged != existing
     try:
@@ -751,8 +823,8 @@ def install_for_ide(
     #    AGENTS.md，--inject-file 可覆盖）。主动沉淀固定启用（ADR-0014）：
     #    hook 档宿主（如 trae）「hook 读 + prompt 写」共存，ACTIVE-SETTLE
     #    块恒渲染（渲染逻辑与 prompt 档同一函数）。
-    agents_changed = upsert_agents_section(inject_path)
-    protocol_changed = upsert_active_settle_protocol(inject_path, ide)
+    agents_changed = upsert_agents_section(inject_path, force=force)
+    protocol_changed = upsert_active_settle_protocol(inject_path, ide, force=force)
     agents_changed = agents_changed or protocol_changed
 
     return {

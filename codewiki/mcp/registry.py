@@ -2643,8 +2643,10 @@ _register(
             "the workspace's bootstrap script directly achieves the same clone sync; "
             "the tool mode is a safety net); otherwise it runs the full sync flow: "
             "adopts the persisted knowledge layout, creates missing artifacts, "
-            "force-refreshes the conventions block, and clones uncloned repos (a "
-            "failed clone only warns; ./bootstrap.sh retries later). Register new "
+            "force-refreshes the conventions block unless force=false, and clones "
+            "uncloned repos. Existing clones are origin-validated; update=true "
+            "fast-forwards only clean working trees. Clone/update failures return "
+            "status='partial' and keep registrations for a later retry. Register new "
             "business repos with add_workspace_repo(url); follow up with init_wiki / "
             "analyze_repo per repo, then analyze_workspace for cross-repo analysis."
         ),
@@ -2663,6 +2665,14 @@ _register(
                         "(repowiki/.meta/workspace.json) is adopted automatically; a "
                         "conflicting value is an error."
                     ),
+                },
+                "update": {
+                    "type": "boolean",
+                    "description": "Fast-forward existing registered clones (default: false). Only clean working trees are updated; no reset/rebase.",
+                },
+                "force": {
+                    "type": "boolean",
+                    "description": "Overwrite manually modified CodeWiki-managed AGENTS.md blocks (default: true). Never deletes directories, resets Git, or switches layout.",
                 },
             },
             "required": [],
@@ -2686,8 +2696,9 @@ _register(
             "checks run before any write — a conflict (same directory name, different "
             "URL) or a broken script table aborts with no partial changes. "
             "Re-registering the same name+URL is a no-op, so the call is safe to "
-            "retry. By default the repo is git-cloned afterwards; a clone failure "
-            "never rolls back the registration. Works on hand-built workspaces too, "
+            "retry. By default the repo is git-cloned afterwards; existing clones "
+            "are origin-validated. A clone/update failure returns status='partial' "
+            "but never rolls back the registration. Works on hand-built workspaces too, "
             "as long as the scripts keep the `declare -A repos=(` / "
             "`$repos = [ordered]@{` skeleton lines."
         ),
@@ -2710,6 +2721,10 @@ _register(
                     "type": "integer",
                     "description": "Seconds allowed for the git clone (default: 600).",
                 },
+                "update": {
+                    "type": "boolean",
+                    "description": "Fast-forward an existing clone after origin validation (default: false). Requires a clean working tree; no reset/rebase.",
+                },
             },
             "required": ["url"],
         },
@@ -2729,8 +2744,8 @@ _register(
             "from .gitignore and the nav row + section from repo-map.md, scrubs the "
             "repo from analyze_workspace artifacts (workspace_routes.json / "
             "cross_service_links.json / infra_services.json under repowiki/.meta/ "
-            "and the generated overview.md), then deletes the local clone directory "
-            "(irreversible). Removing a name that is not registered is a safe no-op "
+            "and the generated overview.md), then keeps the local clone directory "
+            "untouched. Removing a name that is not registered is a safe no-op "
             "error. Never touches AGENTS.md or the other registered repos."
         ),
         inputSchema={

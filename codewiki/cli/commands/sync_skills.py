@@ -310,7 +310,14 @@ def _prune_stale_skills(target_dir: Path, keep: set[str], dry_run: bool) -> list
     return pruned
 
 
-def sync_repo(repo_path: Path, lang: str, ide: Optional[str], dry_run: bool) -> tuple[int, int]:
+def sync_repo(
+    repo_path: Path,
+    lang: str,
+    ide: Optional[str],
+    dry_run: bool,
+    force: bool = True,
+    prune: bool = True,
+) -> tuple[int, int]:
     """把渲染集合写入目标宿主 skills 目录（全量覆盖 + prune），返回 (技能数, 宿主数)。
 
     sync-skills 命令与 setup 的 skill 段共用本函数；调用方负责 i18n 语言设定。
@@ -327,15 +334,23 @@ def sync_repo(repo_path: Path, lang: str, ide: Optional[str], dry_run: bool) -> 
     for target in targets:
         target_dir = _host_skills_dir(str(repo_path), target)
         click.echo(f"[{target}] -> {target_dir}{'/'}")
-        for dir_name in sorted(_prune_stale_skills(target_dir, keep, dry_run)):
+        for dir_name in sorted(_prune_stale_skills(target_dir, keep, dry_run)) if prune else []:
             click.echo(f"  [prune{'preview' if dry_run else 'd'}] {dir_name}{'/'}")
         for dir_name, _, content in rendered:
             if dry_run:
                 click.echo(f"  [preview] {dir_name}/SKILL.md")
             else:
                 skill_dir = target_dir / dir_name
+                skill_path = skill_dir / "SKILL.md"
+                if skill_path.is_file() and skill_path.read_text(encoding="utf-8") == content:
+                    click.echo(f"  [unchanged] {dir_name}/SKILL.md")
+                    continue
+                if skill_path.exists() and not force:
+                    raise click.ClickException(
+                        f"managed skill {skill_path} was modified; rerun with --force to replace it"
+                    )
                 skill_dir.mkdir(parents=True, exist_ok=True)
-                (skill_dir / "SKILL.md").write_text(content, encoding="utf-8")
+                skill_path.write_text(content, encoding="utf-8")
                 click.echo(f"  [written] {dir_name}/SKILL.md")
 
     return len(rendered), len(targets)
