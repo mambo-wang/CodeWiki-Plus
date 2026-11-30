@@ -36,8 +36,6 @@ import json
 import logging
 import os
 import re
-import shutil
-import stat
 import subprocess
 from pathlib import Path
 
@@ -49,6 +47,7 @@ from codewiki.mcp.tools.workspace_layout import (
     read_layout,
     read_layout_value,
 )
+from codewiki.utils.workspace_setup import WorkspaceSetupError, read_setup_config
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +65,26 @@ _PS_ENTRY_LINE_RE = re.compile(r'^\s*"([^"]+)"\s*=\s*"([^"]*)"')
 # Directory names double as shell/PowerShell table keys and gitignore
 # patterns — restrict to characters that need no quoting anywhere.
 _NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_SENSITIVE_QUERY_KEYS = {
+    "token",
+    "access_token",
+    "private_token",
+    "api_key",
+    "apikey",
+    "api-key",
+    "access_key",
+    "access-key",
+    "auth_token",
+    "refresh_token",
+    "client_secret",
+    "private_key",
+    "password",
+    "passwd",
+    "secret",
+    "credential",
+    "credentials",
+    "authorization",
+}
 
 _REPO_MAP_NEW_REPO_COMMENT = "<!-- 新增业务仓模板："
 
@@ -81,6 +100,16 @@ _INIT_CLONE_TIMEOUT = 600
 
 def _err(message: str) -> str:
     return json.dumps({"error": message}, ensure_ascii=False)
+
+
+def _setup_mode_error(workspace_p: Path) -> str | None:
+    try:
+        setup = read_setup_config(workspace_p, strict=True)
+    except WorkspaceSetupError as exc:
+        return str(exc)
+    if setup and setup.get("mode") == "single":
+        return "workspace is fixed to 'single' mode; refusing to initialize or register a multi-repo workspace in place"
+    return None
 
 
 def _read_text(path: Path) -> str:
@@ -131,10 +160,32 @@ def _validate_repo_args(workspace_p: Path, name: str, url: str) -> str | None:
         return f"workspace_path does not exist: {workspace_p}"
     if not workspace_p.is_dir():
         return f"workspace_path is not a directory: {workspace_p}"
+    if (
+        not url
+        or any(ord(char) < 32 for char in url)
+        or any(char in url for char in ('"', "$", "`"))
+    ):
+        return (
+            "illegal repo url: must be non-empty and free of quotes/control chars/shell expansion"
+        )
+    if "://" in url:
+        from urllib.parse import parse_qsl, urlsplit
+
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            return "illegal repo url: malformed URL"
+        if parts.password is not None or (
+            parts.scheme in {"http", "https"} and parts.username is not None
+        ):
+            return "repo url must not embed credentials; configure SSH agent or Git credential helper instead"
+        if any(
+            key.lower() in _SENSITIVE_QUERY_KEYS
+            for key, _ in parse_qsl(parts.query, keep_blank_values=True)
+        ):
+            return "repo url must not embed tokens; configure SSH agent or Git credential helper instead"
     if not name or not _NAME_RE.match(name) or name in (".", ".."):
         return f"illegal repo directory name {name!r}: only letters, digits, '.', '_' and '-' are allowed"
-    if not url or '"' in url or "\n" in url:
-        return f"illegal repo url {url!r}: must be non-empty and free of quotes/newlines"
     return None
 
 
@@ -220,7 +271,7 @@ def _check_conflicts(info: dict, repos: list[tuple[str, str]]) -> str | None:
             if existing is not None and existing != url:
                 return (
                     f"directory name {name!r} is already registered in {source} with a "
-                    f"different URL ({existing}). Not overwriting automatically — "
+                    f"different URL ({redact_git_url(existing)}). Not overwriting automatically — "
                     "reconcile the entry manually."
                 )
     return None
@@ -373,13 +424,131 @@ def _ensure_repo_map_entry(
 # ---------------------------------------------------------------------------
 
 
-def _clone_repo(workspace_p: Path, name: str, url: str, timeout: int) -> dict:
+def _normalize_git_url(url: str) -> str:
+    value = url.strip().rstrip("/")
+    if value.endswith(".git"):
+        value = value[:-4]
+    return value
+
+
+def _git_result(repo: Path, *args: str, timeout: int = 600) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        cwd=str(repo),
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        text=True,
+        timeout=timeout,
+    )
+
+
+def redact_git_url(url: str) -> str:
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return "<redacted>"
+    netloc = parts.netloc
+    if "@" in netloc:
+        netloc = "***@" + netloc.rsplit("@", 1)[1]
+    query = urlencode(
+        [
+            (
+                key,
+                "***" if key.lower() in _SENSITIVE_QUERY_KEYS else value,
+            )
+            for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        ]
+    )
+    return urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+
+
+def _safe_git_detail(detail: str, *urls: str) -> str:
+    for url in urls:
+        if url:
+            detail = detail.replace(url, redact_git_url(url))
+    detail = re.sub(r"(https?://)[^/\s@]+@", r"\1***@", detail)
+    return re.sub(
+        r"([?&](?:token|access_token|password|passwd|secret)=)[^&\s]+",
+        r"\1***",
+        detail,
+        flags=re.IGNORECASE,
+    )
+
+
+def _update_existing_repo(dest: Path, timeout: int, registered_url: str) -> dict:
+    try:
+        status = _git_result(dest, "status", "--porcelain", timeout=timeout)
+        if status.returncode != 0:
+            return {
+                "status": "error",
+                "detail": _safe_git_detail(
+                    status.stderr.strip() or "git status failed", registered_url
+                ),
+            }
+        if status.stdout.strip():
+            return {"status": "error", "detail": "working tree is not clean; refusing to update"}
+        fetched = _git_result(dest, "fetch", "origin", timeout=timeout)
+        if fetched.returncode != 0:
+            return {
+                "status": "error",
+                "detail": _safe_git_detail(
+                    fetched.stderr.strip() or "git fetch failed", registered_url
+                ),
+            }
+        merged = _git_result(dest, "merge", "--ff-only", "@{upstream}", timeout=timeout)
+        if merged.returncode != 0:
+            return {
+                "status": "error",
+                "detail": _safe_git_detail(
+                    merged.stderr.strip() or "not a fast-forward update; refusing to rebase/reset",
+                    registered_url,
+                ),
+            }
+        return {"status": "updated", "detail": "fast-forwarded to upstream"}
+    except FileNotFoundError:
+        return {"status": "error", "detail": "git executable not found in PATH"}
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "detail": f"git update timed out after {timeout}s"}
+
+
+def _clone_repo(
+    workspace_p: Path,
+    name: str,
+    url: str,
+    timeout: int,
+    *,
+    update: bool = False,
+) -> dict:
     dest = workspace_p / name
     if (dest / ".git").exists():
-        return {"status": "skipped", "detail": "already cloned"}
+        try:
+            origin = _git_result(dest, "remote", "get-url", "origin")
+        except FileNotFoundError:
+            return {"status": "error", "detail": "git executable not found in PATH"}
+        except subprocess.TimeoutExpired:
+            return {"status": "error", "detail": "git origin lookup timed out"}
+        if origin.returncode != 0:
+            return {
+                "status": "error",
+                "detail": _safe_git_detail(origin.stderr.strip() or "missing origin remote", url),
+            }
+        actual = origin.stdout.strip()
+        if _normalize_git_url(actual) != _normalize_git_url(url):
+            return {
+                "status": "error",
+                "detail": (
+                    f"origin mismatch: registered {redact_git_url(url)!r}, "
+                    f"existing {redact_git_url(actual)!r}"
+                ),
+            }
+        if not update:
+            return {"status": "skipped", "detail": "already cloned; origin matched"}
+        return _update_existing_repo(dest, timeout, url)
     if dest.exists():
         return {
-            "status": "warn",
+            "status": "error",
             "detail": f"directory {dest} exists but is not a git repository; check manually",
         }
     try:
@@ -407,7 +576,7 @@ def _clone_repo(workspace_p: Path, name: str, url: str, timeout: int) -> dict:
     if proc.returncode == 0:
         return {"status": "ok", "detail": f"cloned into {dest}"}
     stderr_tail = (proc.stderr or proc.stdout or "").strip()[-500:]
-    return {"status": "error", "detail": stderr_tail}
+    return {"status": "error", "detail": _safe_git_detail(stderr_tail, url)}
 
 
 # ---------------------------------------------------------------------------
@@ -440,7 +609,12 @@ def _detect_init_traces(workspace_p: Path, output_dir_p: Path) -> dict:
 
 
 def _adopt_initialized_workspace(
-    workspace_p: Path, output_dir_p: Path, layout_arg: str, results: dict
+    workspace_p: Path,
+    output_dir_p: Path,
+    layout_arg: str,
+    results: dict,
+    *,
+    force: bool = True,
 ) -> tuple[dict | None, str | None]:
     """Clone-only adoption branch for re-runs on an initialized workspace.
 
@@ -494,20 +668,33 @@ def _adopt_initialized_workspace(
     # Refreshing them here lets legacy workspaces upgrade their AGENTS.md
     # blocks on a re-run instead of being frozen at the version they were
     # initialized with; content-identical upserts write nothing.
-    from codewiki.mcp.tools.agents_md import write_agents_md, write_workspace_conventions
+    from codewiki.mcp.tools.agents_md import (
+        ManagedContentConflict,
+        write_agents_md,
+        write_workspace_conventions,
+    )
 
     try:
         results["agents_md_conventions"] = write_workspace_conventions(
             workspace_path=str(workspace_p),
-            workspace_name=workspace_p.name,
             layout=layout,
+            force=force,
         )
+    except ManagedContentConflict as exc:
+        return None, str(exc)
     except Exception as e:  # must not block workspace adoption
         results["agents_md_conventions"] = f"WARNING: {e}"
         logger.warning("Failed to write workspace conventions block: %s", e)
     try:
-        write_agents_md(repo_path=str(workspace_p), output_dir=str(output_dir_p), module_tree=None)
+        write_agents_md(
+            repo_path=str(workspace_p),
+            output_dir=str(output_dir_p),
+            module_tree=None,
+            force=force,
+        )
         results["agents_md_codewiki_block"] = str(workspace_p / "AGENTS.md")
+    except ManagedContentConflict as exc:
+        return None, str(exc)
     except Exception as e:  # must not block workspace adoption
         results["agents_md_codewiki_block"] = f"WARNING: {e}"
         logger.warning("Failed to write CodeWiki block in workspace AGENTS.md: %s", e)
@@ -516,7 +703,12 @@ def _adopt_initialized_workspace(
 
 
 def _run_full_skeleton_flow(
-    workspace_p: Path, output_dir_p: Path, layout_arg: str, results: dict
+    workspace_p: Path,
+    output_dir_p: Path,
+    layout_arg: str,
+    results: dict,
+    *,
+    force: bool = True,
 ) -> tuple[dict | None, str | None]:
     """Full initialization/sync flow: layout resolution + skeleton repair.
 
@@ -614,23 +806,34 @@ def _run_full_skeleton_flow(
     tree = initialize_wiki_tree(workspace_p, output_dir_p, overwrite_schema=False)
     results["repowiki_tree"] = tree
 
-    from codewiki.mcp.tools.agents_md import write_agents_md, write_workspace_conventions
+    from codewiki.mcp.tools.agents_md import (
+        ManagedContentConflict,
+        write_agents_md,
+        write_workspace_conventions,
+    )
 
     # Conventions block first so it reads before the CodeWiki usage block.
-    # Always force-refreshed: the block is tool-maintained, customizations
-    # belong outside the markers.
     try:
         results["agents_md_conventions"] = write_workspace_conventions(
             workspace_path=str(workspace_p),
-            workspace_name=workspace_p.name,
             layout=layout,
+            force=force,
         )
+    except ManagedContentConflict as exc:
+        return None, str(exc)
     except Exception as e:  # must not block workspace scaffolding
         results["agents_md_conventions"] = f"WARNING: {e}"
         logger.warning("Failed to write workspace conventions block: %s", e)
     try:
-        write_agents_md(repo_path=str(workspace_p), output_dir=str(output_dir_p), module_tree=None)
+        write_agents_md(
+            repo_path=str(workspace_p),
+            output_dir=str(output_dir_p),
+            module_tree=None,
+            force=force,
+        )
         results["agents_md_codewiki_block"] = str(workspace_p / "AGENTS.md")
+    except ManagedContentConflict as exc:
+        return None, str(exc)
     except Exception as e:  # must not block workspace scaffolding
         results["agents_md_codewiki_block"] = f"WARNING: {e}"
         logger.warning("Failed to write CodeWiki block in workspace AGENTS.md: %s", e)
@@ -671,8 +874,9 @@ def handle_init_workspace(arguments: dict) -> str:
       missing artifacts are created, the AGENTS.md conventions block is
       force-refreshed, and registered repos are cloned.
 
-    In both modes a failed clone only warns (``bootstrap.sh`` retries
-    later).
+    In both modes clone/update failures return ``status="partial"`` with an
+    ``errors`` list. Registration is retained so a later setup/bootstrap run
+    can retry only the failed repositories.
 
     Advertised parameters (from arguments dict):
         layout: ``colocated`` | ``centralized`` — required on FIRST init
@@ -698,10 +902,16 @@ def handle_init_workspace(arguments: dict) -> str:
         return _err(f"workspace_path does not exist: {workspace_p}")
     if not workspace_p.is_dir():
         return _err(f"workspace_path is not a directory: {workspace_p}")
+    mode_error = _setup_mode_error(workspace_p)
+    if mode_error:
+        return _err(mode_error)
 
     layout_arg = (arguments.get("layout") or "").strip()
     if layout_arg and layout_arg not in VALID_LAYOUTS:
         return _err(f"invalid layout {layout_arg!r}: expected one of {list(VALID_LAYOUTS)}")
+
+    update = bool(arguments.get("update", False))
+    force = bool(arguments.get("force", True))
 
     name = workspace_p.name
     output_dir_p = workspace_p / "repowiki"
@@ -712,6 +922,7 @@ def handle_init_workspace(arguments: dict) -> str:
         "output_dir": str(output_dir_p),
     }
     warnings: list[str] = []
+    errors: list[str] = []
 
     # ── Mode dispatch: clone-only adoption vs. full skeleton flow ────────
     # A workspace whose init traces are all present (bootstrap scripts with
@@ -730,7 +941,7 @@ def handle_init_workspace(arguments: dict) -> str:
     # persisted config (or the legacy no-config = colocated convention,
     # backfilled on adoption) already settles the layout.
     config_path = output_dir_p / ".meta" / "workspace.json"
-    if not adopt and not config_path.exists() and not layout_arg:
+    if not adopt and read_layout_value(config_path) is None and not layout_arg:
         return json.dumps(
             {
                 "status": "needs_layout_decision",
@@ -752,21 +963,33 @@ def handle_init_workspace(arguments: dict) -> str:
         )
 
     if adopt:
-        info, err = _adopt_initialized_workspace(workspace_p, output_dir_p, layout_arg, results)
+        info, err = _adopt_initialized_workspace(
+            workspace_p, output_dir_p, layout_arg, results, force=force
+        )
     else:
         missing = sorted(k for k, v in traces.items() if not v)
         results["mode_reason"] = (
             f"missing init traces ({', '.join(missing)}): full initialization/sync flow"
         )
-        info, err = _run_full_skeleton_flow(workspace_p, output_dir_p, layout_arg, results)
+        info, err = _run_full_skeleton_flow(
+            workspace_p, output_dir_p, layout_arg, results, force=force
+        )
     if err:
         return _err(err)
 
     # ── Auto-clone registered repos (both modes sync missing clones) ──────
     clones: dict = {}
     for repo_name, url in info["sh_entries"].items():
-        clone_res = _clone_repo(workspace_p, repo_name, url, _INIT_CLONE_TIMEOUT)
-        if results["layout"] == LAYOUT_CENTRALIZED and clone_res["status"] == "ok":
+        invalid = _validate_repo_args(workspace_p, repo_name, url)
+        if invalid:
+            clone_res = {"status": "error", "detail": invalid}
+        else:
+            clone_res = _clone_repo(workspace_p, repo_name, url, _INIT_CLONE_TIMEOUT, update=update)
+        if results["layout"] == LAYOUT_CENTRALIZED and clone_res["status"] in {
+            "ok",
+            "skipped",
+            "updated",
+        }:
             # Business repos are pure code under centralized — strip any
             # in-repo CodeWiki block pointing at a repowiki that must not
             # exist there (same policy as add_workspace_repo).
@@ -777,14 +1000,12 @@ def handle_init_workspace(arguments: dict) -> str:
             )
         clones[repo_name] = clone_res
         if clone_res["status"] == "error":
-            warnings.append(
-                f"clone failed for {repo_name!r} — fix network/credentials, "
-                "then re-run init_workspace or ./bootstrap.sh"
-            )
+            errors.append(f"{repo_name}: {clone_res['detail']}")
     results["clones"] = clones
 
     results["warnings"] = warnings
-    results["status"] = "ok"
+    results["errors"] = errors
+    results["status"] = "partial" if errors else "ok"
     if adopt:
         next_steps = (
             "Workspace adopted (already initialized): skeleton left untouched, "
@@ -811,11 +1032,11 @@ def handle_init_workspace(arguments: dict) -> str:
             "4) On POSIX run: chmod +x bootstrap.sh"
         )
     if clones:
-        done = [n for n, r in clones.items() if r["status"] in ("ok", "skipped")]
-        pending = [n for n, r in clones.items() if r["status"] in ("error", "warn")]
+        done = [n for n, r in clones.items() if r["status"] in ("ok", "skipped", "updated")]
+        pending = [n for n, r in clones.items() if r["status"] == "error"]
         next_steps += f" Registered repos ready: {', '.join(done) or 'none'}."
         if pending:
-            next_steps += f" Needs attention: {', '.join(pending)} (see warnings)."
+            next_steps += f" Needs attention: {', '.join(pending)} (see errors)."
     results["next_steps"] = next_steps
     return json.dumps(results, ensure_ascii=False, indent=2)
 
@@ -828,7 +1049,14 @@ def _derive_repo_name(url: str) -> str:
     (``git@host:org/repo.git``).  The result must still pass ``_NAME_RE``.
     """
     u = url.strip().rstrip("/")
-    if (
+    if "://" in u:
+        from urllib.parse import urlsplit
+
+        try:
+            u = urlsplit(u).path
+        except ValueError:
+            return ""
+    elif (
         ":" in u
         and "/" in u
         and not u.startswith(("http://", "https://", "file://", "ssh://", "git://"))
@@ -854,10 +1082,13 @@ def handle_add_workspace_repo(arguments: dict) -> str:
         url: Git clone URL (required).
         clone: Clone immediately after registration (default: true).
         clone_timeout: Seconds for the git clone (default: 600).
+        update: Fast-forward an existing clone after origin validation
+            (default: false). Requires a clean working tree.
     """
     workspace_path = (arguments.get("workspace_path") or "").strip()
     url = (arguments.get("url") or "").strip()
     clone = bool(arguments.get("clone", True))
+    update = bool(arguments.get("update", False))
     try:
         clone_timeout = int(arguments.get("clone_timeout", 600))
     except (TypeError, ValueError):
@@ -872,6 +1103,9 @@ def handle_add_workspace_repo(arguments: dict) -> str:
     err = _validate_repo_args(workspace_p, name, url)
     if err:
         return _err(err)
+    mode_error = _setup_mode_error(workspace_p)
+    if mode_error:
+        return _err(mode_error)
 
     info, err = _load_tables(workspace_p)
     if err:
@@ -886,7 +1120,7 @@ def handle_add_workspace_repo(arguments: dict) -> str:
     results: dict = {
         "workspace_path": str(workspace_p),
         "name": name,
-        "url": url,
+        "url": redact_git_url(url),
         "layout": layout,
         "bootstrap_sh": actions["bootstrap_sh"][name],
         "bootstrap_ps1": actions["bootstrap_ps1"][name],
@@ -914,17 +1148,22 @@ def handle_add_workspace_repo(arguments: dict) -> str:
     else:
         results["repo_map"] = "skipped (repowiki/wiki/repo-map.md not found)"
 
+    errors: list[str] = []
     if clone:
-        results["clone"] = _clone_repo(workspace_p, name, url, clone_timeout)
+        results["clone"] = _clone_repo(workspace_p, name, url, clone_timeout, update=update)
         if results["clone"]["status"] == "error":
+            errors.append(f"{name}: {results['clone']['detail']}")
             results["warnings"] = [
-                "clone failed but registration is complete — run ./bootstrap.sh "
-                "or re-invoke with clone=true after fixing network/credentials"
+                "clone/update failed but registration is complete — fix the reported "
+                "problem, then re-run codewiki setup --mode multi or ./bootstrap.sh"
             ]
+    results["errors"] = errors
 
     # Centralized layout: the cloned repo's AGENTS.md may carry a CodeWiki
     # usage block pointing at an in-repo repowiki that no longer exists.
-    if layout == LAYOUT_CENTRALIZED:
+    if layout == LAYOUT_CENTRALIZED and (
+        not clone or results.get("clone", {}).get("status") in {"ok", "skipped", "updated"}
+    ):
         repo_dir = workspace_p / name
         if repo_dir.is_dir():
             from codewiki.mcp.tools.agents_md import remove_codewiki_block
@@ -933,7 +1172,7 @@ def handle_add_workspace_repo(arguments: dict) -> str:
         else:
             results["agents_md_codewiki_block"] = "skipped (repo directory not present)"
 
-    results["status"] = "ok"
+    results["status"] = "partial" if errors else "ok"
     if layout == LAYOUT_CENTRALIZED:
         results["next_steps"] = (
             f"Repo {name!r} registered (centralized layout; no in-repo repowiki). "
@@ -953,17 +1192,6 @@ def handle_add_workspace_repo(arguments: dict) -> str:
 # ---------------------------------------------------------------------------
 # Removal primitives
 # ---------------------------------------------------------------------------
-
-
-def _rmtree_clear_readonly(func, path, exc):
-    """``shutil.rmtree(onexc=...)`` handler: clear the read-only bit, retry.
-
-    Git marks pack files read-only on Windows, which a plain ``rmtree``
-    cannot remove.  If the retry still fails, rmtree propagates the error —
-    a half-deleted clone must surface, never be reported as "deleted".
-    """
-    os.chmod(path, stat.S_IWRITE)
-    func(path)
 
 
 def _remove_entry_from_table(
@@ -1215,7 +1443,7 @@ def handle_remove_workspace_repo(arguments: dict) -> str:
     Removes the entry from bootstrap.sh / bootstrap.ps1, the ``/<name>/``
     line from .gitignore and the nav row + section from repo-map.md, scrubs
     the repo from analyze_workspace's persisted artifacts (.meta topology +
-    generated overview.md), then deletes the cloned directory (irreversible).
+    generated overview.md), and keeps the local clone directory untouched.
 
     Parameters (from arguments dict):
         workspace_path: Workspace root (default: cwd).
@@ -1280,26 +1508,14 @@ def handle_remove_workspace_repo(arguments: dict) -> str:
     # repo out so query_cross_service stops returning ghost routes for it.
     results["analysis_cleanup"] = _cleanup_analysis_artifacts(workspace_p, name)
 
-    # Directory deletion happens after the registration is safely gone.
+    # Deregistration never deletes the local business-repo directory. The
+    # clone may contain uncommitted work and must be removed explicitly by its owner.
     dest = workspace_p / name
-    if dest.exists():
-        if dest.is_dir() and not dest.is_symlink():
-            shutil.rmtree(dest, onexc=_rmtree_clear_readonly)
-            results["directory"] = "deleted"
-        else:
-            results["directory"] = "skipped (not a plain directory)"
-    else:
-        results["directory"] = "not present"
-
-    dir_action = {
-        "deleted": "deleted.",
-        "skipped (not a plain directory)": "not deleted (not a plain directory).",
-        "not present": "was not present.",
-    }[results["directory"]]
+    results["directory"] = "kept" if dest.exists() else "not present"
 
     results["status"] = "ok"
     results["next_steps"] = (
-        f"Repo {name!r} deregistered. The local clone at <workspace>/{name} was {dir_action} "
-        "Verify with git status that the harness repo stays clean."
+        f"Repo {name!r} deregistered. The local directory <workspace>/{name} was kept. "
+        "Review it before removing it manually; verify the harness changes with git status."
     )
     return json.dumps(results, ensure_ascii=False, indent=2)

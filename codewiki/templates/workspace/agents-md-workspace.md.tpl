@@ -1,4 +1,4 @@
-# AGENTS.md — {{WORKSPACE_NAME}} 工作区约定
+# AGENTS.md — 多仓工作区约定
 
 本仓库是产品线的 harness 主仓库。业务代码仓以独立 clone 方式挂在本仓库子目录下（git 层面完全隔离，非 submodule）。Agent 在本工作区内工作时必须遵守以下约定。
 

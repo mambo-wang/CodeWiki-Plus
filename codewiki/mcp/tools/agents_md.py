@@ -17,6 +17,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+
+class ManagedContentConflict(ValueError):
+    pass
+
+
 # Delimiters for the injectable section
 _BEGIN_MARKER = "<!-- CodeWiki LLM Wiki -->"
 _END_MARKER = "<!-- /CodeWiki LLM Wiki -->"
@@ -32,7 +37,9 @@ _WORKSPACE_TEMPLATE = (
 )
 
 
-def _upsert_marked_section(agents_path: Path, begin: str, end: str, section: str) -> str:
+def _upsert_marked_section(
+    agents_path: Path, begin: str, end: str, section: str, *, force: bool = True
+) -> str:
     """Insert or replace a marker-delimited section in AGENTS.md.
 
     - File missing → create it with the section.
@@ -48,6 +55,11 @@ def _upsert_marked_section(agents_path: Path, begin: str, end: str, section: str
         end_idx = content.find(end)
 
         if begin_idx != -1 and end_idx != -1 and end_idx > begin_idx:
+            existing = content[begin_idx : end_idx + len(end)]
+            if existing != section and not force:
+                raise ManagedContentConflict(
+                    f"managed block in {agents_path} was modified; rerun with --force to replace it"
+                )
             # Replace existing section (keep content before/after)
             before = content[:begin_idx]
             after = content[end_idx + len(end) :]
@@ -69,7 +81,13 @@ def _upsert_marked_section(agents_path: Path, begin: str, end: str, section: str
     return action
 
 
-def write_agents_md(*, repo_path: str, output_dir: str, module_tree: dict | None = None) -> None:
+def write_agents_md(
+    *,
+    repo_path: str,
+    output_dir: str,
+    module_tree: dict | None = None,
+    force: bool = True,
+) -> None:
     """Create or update ``<repo_path>/AGENTS.md`` with wiki usage info.
 
     - If the file does not exist, it is created with the section.
@@ -79,7 +97,7 @@ def write_agents_md(*, repo_path: str, output_dir: str, module_tree: dict | None
     Raises on I/O or template failures — callers that must not block
     (session cleanup, workspace adoption) wrap the call in try/except.
     """
-    _write_agents_md(repo_path, output_dir, module_tree or {})
+    _write_agents_md(repo_path, output_dir, module_tree or {}, force=force)
 
 
 def remove_codewiki_block(repo_path: str) -> str:
@@ -122,7 +140,9 @@ def remove_codewiki_block(repo_path: str) -> str:
         return f"kept (error: {e})"
 
 
-def _write_agents_md(repo_path: str, output_dir: str, module_tree: dict) -> None:
+def _write_agents_md(
+    repo_path: str, output_dir: str, module_tree: dict, *, force: bool = True
+) -> None:
     """Internal implementation of write_agents_md."""
     repo_path_p = Path(repo_path)
     output_dir_p = Path(output_dir)
@@ -140,21 +160,21 @@ def _write_agents_md(repo_path: str, output_dir: str, module_tree: dict) -> None
     section = _build_section(rel_path, modules, output_dir_p)
     agents_path = repo_path_p / "AGENTS.md"
 
-    _upsert_marked_section(agents_path, _BEGIN_MARKER, _END_MARKER, section)
+    _upsert_marked_section(agents_path, _BEGIN_MARKER, _END_MARKER, section, force=force)
     logger.info("Updated AGENTS.md at %s", agents_path)
 
 
 def write_workspace_conventions(
     *,
     workspace_path: str,
-    workspace_name: str,
     layout: str = "colocated",
+    force: bool = True,
 ) -> str:
     """Write the multi-repo workspace conventions section into AGENTS.md.
 
-    The marked block is tool-maintained: it is always overwritten on every
-    run, so customizations belong outside the markers (they survive; the
-    block content itself does not).
+    The marked block is tool-maintained: unchanged content is preserved and
+    conflicting manual edits require ``force``. Customizations outside the
+    markers always survive.
 
     ``layout`` selects the conventions variant: ``colocated`` (two-hop
     routing, per-repo repowikis) or ``centralized`` (one-hop routing,
@@ -173,10 +193,14 @@ def write_workspace_conventions(
         else "agents-md-workspace.md.tpl"
     )
     template_path = _WORKSPACE_TEMPLATE.parent / template_name
-    body = template_path.read_text(encoding="utf-8").replace("{{WORKSPACE_NAME}}", workspace_name)
+    body = template_path.read_text(encoding="utf-8")
     section = f"{_WORKSPACE_BEGIN_MARKER}\n\n{body}\n{_WORKSPACE_END_MARKER}"
     action = _upsert_marked_section(
-        agents_path, _WORKSPACE_BEGIN_MARKER, _WORKSPACE_END_MARKER, section
+        agents_path,
+        _WORKSPACE_BEGIN_MARKER,
+        _WORKSPACE_END_MARKER,
+        section,
+        force=force,
     )
     logger.info("Workspace conventions %s in %s", action, agents_path)
     return "refreshed" if action in ("replaced", "unchanged") else "created"
