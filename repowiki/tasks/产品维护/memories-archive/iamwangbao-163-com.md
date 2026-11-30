@@ -273,3 +273,41 @@ get_prompt 工作流名缺口已修（选定「补实现不改契约」路线）
 ### 2026-10-05 21:59 #tse6
 
 澄清宿主配置查找位置（2026-10-05 实测，否掉了「.qoder-cn 还要再适配一轮」这个潜在工作项）：Qoder CN 读**项目级 .qoder/**（不是 .qoder-cn/），本会话 [active-settle] UserPromptSubmit 注入即来自 .qoder/settings.json 的 `python3 -m codewiki.mcp._ide_hook`；~/.qoder-cn/settings.json **无 hooks 键**、~/.qoder-cn/hooks/ 不存在。~/.qoder-cn/ 只管**用户级**：mcp.json 与 settings.json.mcpServers 里的 codewiki（python3）就是当前连上的 53 工具那条（pid 94312 父进程 Qoder CN，cmd 为 python3 -m codewiki.mcp.server，证明项目 settings.json 里那条 Windows `.venv\Scripts\python.exe` 未生效）。同一项目 .qoder/ 被 5 个同源目录（.qoder/.qoder-cli/.qoder-cn/.qoderwork/.qoderworkcn，进程名相同）共用 → install-hooks --ide qoder 装一次全版本受益，不按版本分叉。
+
+### 2026-10-03 05:22 #pwbh
+
+第二轮 OCR 复审后落的修正（定性比第一轮温和）：手工接线示例里的 `python` **不是 bug**——那些块是 ```powershell 语境（Windows 下 `python` 正确），真正缺的是平台提示。故只在 `codewiki/mcp/prompts.py` 三处补口径（手工接线示例段、模拟事件验证段、步骤 1 判「已启用」段：判据只看脚本相对路径后缀、不看解释器名），`docs/team-memory-hook.md` 前置条件改 `<python>` 并在命令路径段补「解释器是安装机快照 + 127 先看退出码再看接线档位」；去掉新任务选项 description 里嵌套的「」。未动：`ide_config.py:387` docstring 示例（纯示意后缀提取、无解释器语义）。待用户定：刷新本仓 `.codebuddy/` 接线（副本缺 ③ 回退、settings 仍为 `python` → 本机 127，但会改共享配置）。验证：全量 pytest 1229 passed / 1 skipped、targeted 128 passed、ruff check+format 干净、`.qoder` 副本与源 diff 为空、`_prompt_team_memory_hook` 渲染 10204 字符含新口径。仍未提交。
+
+### 2026-10-03 10:10 #afid
+
+get_prompt 工作流名缺口已修（选定「补实现不改契约」路线）：`_WORKFLOW_PROMPTS`（原 handler 函数体内的 prompts_map）提到 `codewiki/mcp/prompts.py` 模块级，成为工作流名→渲染函数唯一真源，新增 `workflow_prompt_names()` / `render_workflow_prompt()`；`handle_get_prompt` 接住 `name` 别名 + kebab/camel 两种写法，`prompt_type` 的 enum 由 `workflow_prompt_names()` 生成（模板类 23 + 工作流 23 = 46，不再手维护），`required` 清空，名字缺失/未知都返回模板类+工作流两份清单；同名时模板类精确优先（`code_analysis` 是模板、`code-analysis` 是工作流）；工作流分支把平铺的 repo_path/workspace_path 转发进 params（否则退回 cwd 指向别的仓库）。薄壳正文与 AGENTS.md 的 `get_prompt(name=...)` 写法一字未改——ADR-0017 契约本来就对，是实现少了一条通道，ADR-0017 末尾补「补充（2026-10-03）」段记录。验证：新增 `tests/test_get_prompt_tool_channel.py` 7 个用例，真机 stdio 冒烟（拉起 `python3 -m codewiki.mcp.server` 走 tools/list + tools/call）拿到 task-workflow 全文 5157 字符、repo_path 转发生效。同轮落了本仓 `.codebuddy/`+`.trae/` 接线刷新（install-hooks：settings/hooks.json 三条命令 python→python3，三份 hook 副本与源 diff 为空）。
+
+### 2026-10-05 21:55 #b0tu
+
+任务管理适配 Qoder CN + get_prompt 工具通道接工作流名这两轮改动已于 2026-10-05 提交到 develop（1 个 commit，31 文件，含 .codebuddy/.qoder/.trae 接线刷新与 repowiki 知识层同步），working tree 干净，**未 push**（用户只说提交）。上一轮 #scvp 的「仍未提交」作废；其评审结论保留：第三轮 OCR 委托评审 13/13 覆盖、4 条发现全修（关键 Medium=平铺工作流参数被静默丢弃，现由 `_workflow_params()` 全量转发）。验证口径：全量 pytest 1237 passed / 1 skipped、ruff check 干净、真机 stdio 三种调用形状（薄壳嵌套/宿主平铺/平铺 name）全绿。剩余待办：历史草稿笔记仍积压未裁决（consolidate_notes 阈值 10，当前 notes_since=3 未到线）。
+
+### 2026-10-05 21:59 #tse6
+
+澄清宿主配置查找位置（2026-10-05 实测，否掉了「.qoder-cn 还要再适配一轮」这个潜在工作项）：Qoder CN 读**项目级 .qoder/**（不是 .qoder-cn/），本会话 [active-settle] UserPromptSubmit 注入即来自 .qoder/settings.json 的 `python3 -m codewiki.mcp._ide_hook`；~/.qoder-cn/settings.json **无 hooks 键**、~/.qoder-cn/hooks/ 不存在。~/.qoder-cn/ 只管**用户级**：mcp.json 与 settings.json.mcpServers 里的 codewiki（python3）就是当前连上的 53 工具那条（pid 94312 父进程 Qoder CN，cmd 为 python3 -m codewiki.mcp.server，证明项目 settings.json 里那条 Windows `.venv\Scripts\python.exe` 未生效）。同一项目 .qoder/ 被 5 个同源目录（.qoder/.qoder-cli/.qoder-cn/.qoderwork/.qoderworkcn，进程名相同）共用 → install-hooks --ide qoder 装一次全版本受益，不按版本分叉。
+
+### 2026-10-08 17:23 #czyp
+
+develop 已推至 81c5004（两条：734e3b4 任务管理适配 + get_prompt 工具通道；81c5004 工程技能接线文档）。遗留风险待定：`GLOSSARY.md` 以 **mode 120000 软链接**入库，Windows 无开发者模式时 core.symlinks=false，检出会退化为内容仅为字符串 `CONTEXT.md` 的普通文件，按 GLOSSARY.md 取词的工程技能读到空术语表。未拍板：改真文件+双写 / 保留现状接受退化 / 在 clone 前开 symlinks。
+
+### 2026-10-09 09:22 #rlke
+
+## hook 解释器口径改为跨平台回退（2026-10-08）
+
+- **决策**：install-hooks 生成的三个 hook 命令从「按安装机平台快照单一解释器」（`_resolve_python_cmd`，Windows→python / mac→python3）改为固定 `python3 X || python X` 双解释器回退。删除 `_resolve_python_cmd`/`_PYTHON_CMD`。动机：settings.json 随仓库共享，快照口径导致换机反复 exit 127（本机 Windows 拉取 mac 生成的 python3 配置后三个 hook 全挂实锤）。安全前提已核实：三个 hook 脚本 fail-open 恒返回 0，`||` 不会二次执行。
+- **同步改动**：.qoder/.codebuddy/.trae 三份已提交配置同步为回退形式（on-disk==生成产物→幂等）；测试改为回退形式断言、删解析器矩阵测试；prompts.py 与 docs/team-memory-hook.md 旧「按本机平台解析」口径更新。全量 1231 passed。
+- **踩坑记录**：常量从 f-string 改普通字符串时误留 `{{ide_dir}}`，`.format()` 把 `{{` 还原为字面 `{`，占位符不展开 → `_relative_hook_suffix` 正则失配 → 13 条迁移测试失败。改单花括号修复。
+- **同日另一修复**：codewiki MCP 在 Qoder user 作用域启动失败——全局 python 的 codewiki 是指向已删目录 D:\repos\CodeWiki-CN 的死 editable 安装；`~/.qoder-cn/settings.json` command 已改为 `D:\repos\CodeWiki-Plus\.venv\Scripts\python.exe` 绝对路径，`/mcp reload` 后恢复。
+- **未落库**：变更在工作区未提交（develop），提交/推送待用户确认。
+
+### 2026-10-09 09:27 #1of2
+
+补蒸馏闭环（2026-10-09）：产品维护任务积压已清空（1 条 2026-09-29 raw 归档至 repowiki/conversations/）。蒸馏产出的 2 条草稿经用户确认落为 stable 笔记：①init 命令「否」失效根因与 opt-out 双通道修复定案（decision）；②宿主命令映射口径——仅 CodeBuddy 自动映射 MCP prompt，其余宿主需 sync-commands 薄壳（architecture，纠正 Trae 自动转化旧口径）。
+
+### 2026-10-09 17:00 #7kn0
+
+记忆压缩改为「无确认 + 异步子代理」派发式（用户定案 2026-10-09）：get_task_context 的 red 档不再内联待压缩条目正文（旧 compaction_work 把 25 条正文灌进主上下文，正是诱发确认框的原因），改携带轻指令 compaction_action（task_id/阈值/keep/summary_max_chars + 三步配方 + gate 明示无需确认），由异步 general-purpose 子代理自己调 compact_task_memories(mode=prepare) 取正文→写摘要→submit。orange/yellow 只报数不派发（防压缩频率失控）；写侧软上限 hint 去掉「consider compacting」劝喻式措辞。改动面：task_manager.py(_compaction_action/两处 hint)、registry.py 两处描述、prompts.py task-workflow 新增第 6 步 + 存储约束段、README 中英、CONTEXT.md、docs 三份（检索与自动压缩设计 D6 加修订记录、capability-matrix、退役与写入检查）、tests/test_task_memory_search.py 两个驱动测试重写。验证：全量 1231 passed/2 skipped、ruff 干净、进程内冒烟确认 red 触发且正文零泄漏。**子代理那一腿的实测第一轮暴露 4 个配方卡点（无 needed=false 停止分支、summary_max_chars 来源未说明、未交代按当前用户分片压缩、submit 未以 needed=true 为前提），已全部补进 dispatch；重载 MCP 后的复跑仍未完成**。
