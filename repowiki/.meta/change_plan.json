@@ -471,5 +471,65 @@
       "status": "done"
     }
   ],
-  "plan_hash": "sha256:0456b43c281f7217d2c546d28c121de0644c4964d5772fbcf7c2782694351043"
+  "plan_hash": "sha256:0456b43c281f7217d2c546d28c121de0644c4964d5772fbcf7c2782694351043",
+  "write_guard": {
+    "unplanned_writes": [
+      {
+        "tool": "edit_doc_file",
+        "filename": "对话蒸馏管线与raw暂存区.md",
+        "page_key": "wiki/scenarios/对话蒸馏管线与raw暂存区.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "edit_doc_file",
+        "filename": "Wiki页面生成约定与数据结构.md",
+        "page_key": "wiki/scenarios/Wiki页面生成约定与数据结构.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "edit_doc_file",
+        "filename": "发布与依赖治理方法.md",
+        "page_key": "wiki/scenarios/发布与依赖治理方法.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "edit_doc_file",
+        "filename": "IDE-Hook采集链路方法.md",
+        "page_key": "wiki/scenarios/IDE-Hook采集链路方法.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "edit_doc_file",
+        "filename": "对话蒸馏管线与raw暂存区.md",
+        "page_key": "wiki/scenarios/对话蒸馏管线与raw暂存区.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "edit_doc_file",
+        "filename": "Wiki页面生成约定与数据结构.md",
+        "page_key": "wiki/scenarios/Wiki页面生成约定与数据结构.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "edit_doc_file",
+        "filename": "发布与依赖治理方法.md",
+        "page_key": "wiki/scenarios/发布与依赖治理方法.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      }
+    ]
+  }
 }

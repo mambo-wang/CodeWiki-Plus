@@ -150,3 +150,7 @@ PR #48 二轮 code-review 复审通过：上轮 3 项修复确认到位；新发
 ### 2026-12-01 10:49 #qhpa
 
 合并 origin/feat/codewiki-upstream-b1-b5-c2-c3 到 develop 完成（84eb8498）：3 个新提交（87900c7f 检索分页/工具遥测/文档质量治理 +23455 行；0fca0f7d 技能同步深模块抽离；63aecea4 codewiki-setup 文档）。3 处冲突裁决：①wiki_lint.py 保留我的注册表版，把分支新增的 repetitive_content/documentation_depth/page_degeneration 三个检查注册进 _CHECK_RUNNERS（新检查接入成本=3 个 runner + 3 行注册，验证了注册表重构的价值）；②遥测 jsonl 与 log-2026-11.md 取 theirs。验证：lint+新检查测试 51 passed、okf 契约 127/127。develop 现领先 origin 6 个提交未推送。
+
+### 2026-12-01 11:07 #makd
+
+upstream 合并后 OCR 评审完成并修复：#3 cache.py candidate_limit=None 时 graph_expand 种子加 _MAX_UNBOUNDED_SEEDS=500 防御上限；#4 doc_writer.py 页内退化告警 severity 改从 page_degeneration_settings(schema) 取，与 depth 管道对称；#7 telemetry.py _AGG_CACHE 声明单线程 asyncio 契约注释。#1/#2/#6 复核后无缺陷（set 无重复、遥测 mode 白名单闭环、okf 127/127 实测）。提交 a34de82f（含 64 个 repowiki 笔记的 usage-heat 采纳计数自动产物）。验证：test_doc_depth/test_page_degeneration/test_lint_fix 43 passed。develop 领先 origin 7 个提交未推送。
