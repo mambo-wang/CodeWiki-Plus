@@ -239,6 +239,39 @@ def _safe_doc_path(
         return None
 
 
+def _document_quality_warnings(
+    output_dir: str | Path,
+    doc_path: Path,
+    page_type: str,
+    source_char_count: int | None = None,
+) -> list[dict[str, Any]]:
+    """检查最终落盘内容，返回深度与页内退化告警而不阻塞或回滚写入。"""
+    from codewiki.src.doc_depth import documentation_depth_settings, inspect_document
+    from codewiki.src.page_degeneration import inspect_page_degeneration
+
+    try:
+        content = doc_path.read_text(encoding="utf-8")
+        schema = load_schema(output_dir)
+        warnings: list[dict[str, Any]] = []
+        depth_enabled, severity = documentation_depth_settings(schema)
+        if depth_enabled:
+            warnings.extend(inspect_document(content, schema, page_type=page_type))
+            for warning in warnings:
+                warning["severity"] = severity
+        try:
+            for warning in inspect_page_degeneration(
+                content, schema, source_char_count=source_char_count
+            ):
+                warning["check"] = "page_degeneration"
+                warnings.append(warning)
+        except Exception:
+            logger.debug("页内退化自检跳过 %s", doc_path, exc_info=True)
+        return warnings
+    except (OSError, UnicodeError):
+        logger.debug("深度自检跳过无法读取的页面 %s", doc_path, exc_info=True)
+        return []
+
+
 def _title_from_filename(name: str) -> str:
     """Derive a human-readable title from a filename stem.
 
@@ -977,13 +1010,10 @@ _MAX_AUTO_EVIDENCE = 8
 
 
 def _inject_evidence(session: SessionState, filename: str, doc_path: Path) -> dict | None:
-    """Auto-stamp code evidence for a module page's components (P0 Option B).
+    """按 schema 的 auto_evidence 开关注入模块组件的源码证据。
 
-    Opt-in via schema.yaml ``conventions.auto_evidence``.  Resolves the page's
-    module in module_tree, hashes each component's code region (content hash,
-    not git SHA), and appends a ``sources`` block to the page's frontmatter.
-    Evidence drives review only — it never rewrites content.  Returns a summary
-    dict when evidence was stamped, None otherwise.
+    证据只用于审查，不改写正文。注入成功时返回统计摘要，未注入时返回
+    None；frontmatter 校验失败时返回带可读原因的零注入摘要。
     """
     schema = load_schema(session.output_dir)
     if not schema.get("conventions", {}).get("auto_evidence", False):
@@ -1012,6 +1042,27 @@ def _inject_evidence(session: SessionState, filename: str, doc_path: Path) -> di
 
     from codewiki.mcp.tools.evidence import append_evidence_block
     from codewiki.src.evidence import compute_file_hash, compute_region_hash, make_entry
+    from codewiki.src.frontmatter import find_frontmatter_end
+
+    import yaml
+
+    def _frontmatter_error(text: str, stage: str) -> str | None:
+        """返回 frontmatter 校验错误；校验通过时返回 None。"""
+        if not text.startswith("---"):
+            return f"{stage}缺少 frontmatter"
+        try:
+            end = find_frontmatter_end(text)
+        except ValueError:
+            return f"{stage} frontmatter 缺少闭合 fence"
+        if end < 0:
+            return f"{stage} frontmatter 缺少闭合 fence"
+        try:
+            data = yaml.safe_load(text[3:end])
+        except yaml.YAMLError as exc:
+            return f"{stage} frontmatter 不是可解析的 YAML：{exc}"
+        if not isinstance(data, dict):
+            return f"{stage} frontmatter 必须是 YAML mapping"
+        return None
 
     repo_root = Path(session.repo_path).expanduser().resolve()
     entries = []
@@ -1046,9 +1097,15 @@ def _inject_evidence(session: SessionState, filename: str, doc_path: Path) -> di
     try:
         with locked(doc_path):
             content = doc_path.read_text(encoding="utf-8")
+            error = _frontmatter_error(content, "原始文档")
+            if error:
+                return {"evidence_stamped": 0, "error": error}
             new_content = append_evidence_block(content, entries)
             if new_content == content:
                 return None
+            error = _frontmatter_error(new_content, "注入证据后的文档")
+            if error:
+                return {"evidence_stamped": 0, "error": error}
             atomic_write(doc_path, new_content)
     except OSError:
         return None
@@ -1714,6 +1771,12 @@ async def handle_write_doc_file(
         result["crosslinks"] = crosslink_info
     if evidence_info:
         result["evidence"] = evidence_info
+    quality_warnings = _document_quality_warnings(
+        output_dir, doc_path, page_type, source_char_count=arguments.get("source_char_count")
+    )
+    if quality_warnings:
+        # 公开字段沿用 depth_warnings，避免破坏既有调用方；内容已覆盖深度与页内退化。
+        result["depth_warnings"] = quality_warnings
 
     # LLM Wiki: update index.md and log.md
     try:
@@ -1912,6 +1975,11 @@ async def handle_edit_doc_file(
             tool="edit_doc_file",
             filename=filename,
         )
+        quality_warnings = _document_quality_warnings(
+            output_dir, doc_path, page_type, source_char_count=arguments.get("source_char_count")
+        )
+        if quality_warnings:
+            result["depth_warnings"] = quality_warnings
         return json.dumps(result, ensure_ascii=False)
 
     if not doc_path.exists():
@@ -2068,6 +2136,12 @@ async def handle_edit_doc_file(
     # BUG-17: surface Mermaid warnings prominently in the response
     if "syntax errors" in mermaid_result.lower():
         result["mermaid_warnings"] = mermaid_result
+    quality_warnings = _document_quality_warnings(
+        output_dir, doc_path, page_type, source_char_count=arguments.get("source_char_count")
+    )
+    if quality_warnings:
+        # 公开字段沿用 depth_warnings，避免破坏既有调用方；内容已覆盖深度与页内退化。
+        result["depth_warnings"] = quality_warnings
 
     # LLM Wiki: update index.md and log.md
     try:

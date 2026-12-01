@@ -383,16 +383,20 @@ class DocumentationGenerator:
             if addition:
                 custom_section = f"\n<CUSTOM_INSTRUCTIONS>\n{addition}\n</CUSTOM_INSTRUCTIONS>"
 
+        from codewiki.src.doc_depth import render_overview_depth_contract
+
         prompt = (
             MODULE_OVERVIEW_PROMPT.format(
                 module_name=module_name,
                 repo_structure=json.dumps(repo_structure, indent=4),
+                depth_contract=render_overview_depth_contract(),
                 custom_instructions=custom_section,
             )
             if len(module_path) >= 1
             else REPO_OVERVIEW_PROMPT.format(
                 repo_name=module_name,
                 repo_structure=json.dumps(repo_structure, indent=4),
+                depth_contract=render_overview_depth_contract(),
                 custom_instructions=custom_section,
             )
         )
@@ -447,8 +451,7 @@ class DocumentationGenerator:
                 gap = module_tree_coverage_gap(cached, leaf_nodes)
                 if gap:
                     logger.info(
-                        "Cached module tree misses %d component(s); re-clustering "
-                        "(e.g. %s)",
+                        "Cached module tree misses %d component(s); re-clustering (e.g. %s)",
                         len(gap),
                         ", ".join(gap[:3]),
                     )

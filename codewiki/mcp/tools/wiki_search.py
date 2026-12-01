@@ -7,6 +7,7 @@ the legacy JSON file index otherwise.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -574,6 +575,141 @@ def _resolve_retrieval_cost(output_dir) -> Optional[int]:
     return None
 
 
+def _apply_candidate_filter(candidate_filter, file_key) -> bool:
+    """执行调用方提供的候选谓词，异常时 fail-open 保留候选。
+
+    分页谓词需要从磁盘读取 frontmatter；瞬时读取错误不能静默丢弃知识，因此失败时保留候选。
+    """
+    if candidate_filter is None:
+        return True
+    try:
+        return bool(candidate_filter(file_key))
+    except Exception as e:  # pragma: no cover - defensive
+        logger.warning("candidate_filter failed for %s (fail-open keep): %s", file_key, e)
+        return True
+
+
+def _empty_page_meta(query_tokens=None, chars_per_token=None):
+    return {
+        "total_matched": 0,
+        "total_exact": True,
+        "truncated": False,
+        "query_tokens": query_tokens or [],
+        "chars_per_token": chars_per_token,
+    }
+
+
+def hydrate_candidates(
+    output_dir,
+    candidates,
+    *,
+    query_tokens=None,
+    chars_per_token=None,
+    related_loader=None,
+):
+    """把轻量页候选水合为完整结果条目。
+
+    候选仅携带评分元数据；按非分页路径相同方式为选中文件读取一次摘要与 token 估算，
+    因此分页不会引入超过当前页返回内容的额外 I/O。
+    """
+    od = Path(output_dir)
+    qts = query_tokens or []
+    out = []
+    for cand in candidates:
+        fk = cand["file"]
+        snippet = ""
+        raw_len = 0
+        fpath = od / fk
+        if fpath.exists():
+            try:
+                raw = fpath.read_text(encoding="utf-8", errors="replace")
+                snippet = _extract_snippet(raw, qts)[:300]
+                raw_len = len(raw)
+            except OSError:
+                pass
+        score = cand.get("score")
+        if score is None:
+            score = cand.get("relevance_score") or 0.0
+        entry = {
+            "file": fk,
+            "title": cand.get("title") or fk,
+            "source": cand.get("source") or "doc",
+            "snippet": snippet,
+            "relevance_score": round(float(score), 4),
+            "authority": round(float(cand.get("authority") or 1.0), 2),
+            "matched_tokens": cand.get("matched_tokens", []),
+            "usage": cand.get("usage") or {"hit_count": 0, "last_hit": None, "adopted_count": 0},
+        }
+        if chars_per_token and raw_len:
+            entry["est_tokens"] = estimate_tokens(raw_len, chars_per_token)
+        if cand.get("group"):
+            if cand.get("hop") is not None:
+                entry["hop"] = cand["hop"]
+            if cand.get("via") is not None:
+                entry["via"] = cand["via"]
+        if related_loader is not None:
+            try:
+                related = related_loader(fk)
+            except Exception as e:  # pragma: no cover - defensive
+                logger.debug("related_loader failed for %s: %s", fk, e)
+                related = None
+            if related:
+                entry["related"] = related
+        out.append(entry)
+    return out
+
+
+def _index_built_at(od, session=None):
+    """尽力获取索引构建时间，用于游标指纹。"""
+    try:
+        if session is not None and _cache_serves_output_dir(session, od):
+            row = session.cache.conn.execute(
+                "SELECT value FROM search_stats WHERE key='index_built_at'"
+            ).fetchone()
+            if row is not None:
+                return str(row["value"])
+    except Exception as e:
+        logger.debug("session built_at lookup failed: %s", e)
+    standalone = None
+    try:
+        standalone = _open_standalone_cache(od, readonly=True)
+        if standalone is not None:
+            row = standalone.conn.execute(
+                "SELECT value FROM search_stats WHERE key='index_built_at'"
+            ).fetchone()
+            if row is not None:
+                return str(row["value"])
+    except Exception as e:
+        logger.debug("standalone built_at lookup failed: %s", e)
+    finally:
+        if standalone is not None:
+            try:
+                standalone.close()
+            except Exception:
+                pass
+    try:
+        idx = _load_index(od)
+        return str(getattr(idx, "built_at", 0.0) or 0.0)
+    except Exception as e:
+        logger.debug("json built_at lookup failed: %s", e)
+    return "0.0"
+
+
+def search_index_fingerprint(output_dir, *, session=None, args=None) -> str:
+    """计算索引代次与归一化查询/过滤参数的指纹。
+
+    游标内嵌该指纹；索引重建或查询/过滤组合变化后，旧游标必须失效，不能静默翻页新候选集。
+    """
+    od = Path(output_dir)
+    payload = json.dumps(
+        {"built_at": _index_built_at(od, session=session), "args": args or {}},
+        ensure_ascii=False,
+        sort_keys=True,
+        default=str,
+    )
+    return "fp1-" + hashlib.sha1(payload.encode("utf-8")).hexdigest()[:16]
+
+
 def search(
     output_dir,
     query,
@@ -590,6 +726,9 @@ def search(
     apply_authority=True,
     apply_usage=True,
     chars_per_token=None,
+    page_mode=False,
+    candidate_filter=None,
+    candidate_limit=None,
 ):
     """BM25 search. Uses SQLite cache if session available.
 
@@ -604,6 +743,11 @@ def search(
     cost of expanding that result in full. None (default) resolves the
     ``conventions.retrieval_cost`` config once; disabled → None → legacy
     entries without the field.
+
+    ``page_mode=True`` 时返回 ``(candidates, meta)``：候选仅含轻量元数据，
+    按直接命中（group 0）、跳数扩展（group 1）分组，组内按分数降序、文件升序排列，
+    供调用方用 keyset 游标无损分页。``candidate_filter`` 在截断前执行；
+    ``candidate_limit`` 限制候选数，超限时 meta 报告 total_matched/total_exact/truncated。
     """
     od = Path(output_dir)
     max_results = min(20, max(1, max_results))
@@ -634,6 +778,9 @@ def search(
                 apply_authority=apply_authority,
                 apply_usage=apply_usage,
                 chars_per_token=chars_per_token,
+                page_mode=page_mode,
+                candidate_filter=candidate_filter,
+                candidate_limit=candidate_limit,
             )
         except Exception as e:
             logger.warning("SQLite search failed: %s", e)
@@ -658,6 +805,9 @@ def search(
                     apply_authority=apply_authority,
                     apply_usage=apply_usage,
                     chars_per_token=chars_per_token,
+                    page_mode=page_mode,
+                    candidate_filter=candidate_filter,
+                    candidate_limit=candidate_limit,
                 )
                 _standalone.close()
                 return results
@@ -676,10 +826,10 @@ def search(
     if ontology:
         qts = _expand_with_ontology(qts, ontology)
     if not qts:
-        return []
+        return ([], _empty_page_meta(qts, chars_per_token)) if page_mode else []
     idx = _load_index(od)
     if idx.total_docs == 0:
-        return []
+        return ([], _empty_page_meta(qts, chars_per_token)) if page_mode else []
     # Usage-signal context (U1): shared helpers from cache.py so the JSON and
     # SQLite paths apply identical heat semantics.  Always loaded (results
     # expose a `usage` field); heat only multiplies when enabled + not exempt.
@@ -736,7 +886,43 @@ def search(
                 s = max(s, score_threshold)
         if s >= score_threshold:
             scored.append((s, fk, auth))
-    scored.sort(key=lambda x: x[0], reverse=True)
+    # 确定性全序（分数降序、文件升序）是无损分页的前提，同时保证非分页路径可复现。
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    if page_mode:
+        cands = []
+        for s, fk, auth in scored:
+            if not _apply_candidate_filter(candidate_filter, fk):
+                continue
+            di = idx.docs.get(fk, {})
+            u_hits, u_last, u_adopted = usage_map.get(fk, (0, None, 0))
+            cands.append(
+                {
+                    "file": fk,
+                    "title": di.get("title", fk),
+                    "source": di.get("source", "doc"),
+                    "score": s,
+                    "authority": auth,
+                    "matched_tokens": _matched_for_doc(di.get("term_freq", {}), qts),
+                    "usage": {
+                        "hit_count": u_hits,
+                        "last_hit": u_last,
+                        "adopted_count": u_adopted,
+                    },
+                    "group": 0,
+                }
+            )
+        truncated = candidate_limit is not None and len(cands) > candidate_limit
+        if truncated:
+            cands = cands[:candidate_limit]
+        meta = _empty_page_meta(qts, chars_per_token)
+        meta.update(
+            {
+                "total_matched": len(cands),
+                "total_exact": not truncated,
+                "truncated": truncated,
+            }
+        )
+        return cands, meta
     scored = scored[:max_results]
     out = []
     for s, fk, auth in scored:

@@ -7,8 +7,10 @@ keyword fallback. Sits on the retrieval kernel and the SearchIndex seam.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
+import math
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -799,6 +801,217 @@ def _repo_scope_match(output_dir: Path, rel_file: str, repo_name: str) -> bool:
     return (not prov) or (repo_name in prov)
 
 
+# ------------------------------------------------------------------
+# 无损分页（切片 1）：keyset 游标 + 截断前过滤
+# ------------------------------------------------------------------
+
+# 单次分页查询枚举的候选数上限；未超限时 total_matched 精确，超限后降为下界
+# （total_exact=false、truncated=true），避免无界扫描。保留模块级常量供测试缩小。
+_MAX_PAGED_CANDIDATES = 5000
+
+
+def _encode_cursor(fingerprint: str, last_candidate: Dict[str, Any]) -> str:
+    """将 {v, fp, g, s, f} 编码为不透明 keyset 游标（base64url）。"""
+    payload = {
+        "v": 1,
+        "fp": fingerprint,
+        "g": int(last_candidate.get("group") or 0),
+        "s": float(last_candidate.get("score", last_candidate.get("relevance_score") or 0.0)),
+        "f": str(last_candidate.get("file") or ""),
+    }
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_cursor(cursor: str) -> Optional[Dict[str, Any]]:
+    """解析游标；格式、字段或类型不合法时返回 None。"""
+    if not isinstance(cursor, str) or not re.fullmatch(r"[A-Za-z0-9_-]+={0,2}", cursor):
+        return None
+    unpadded = cursor.rstrip("=")
+    try:
+        raw = base64.b64decode(unpadded + "=" * (-len(unpadded) % 4), altchars=b"-_", validate=True)
+        if base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=") != unpadded:
+            return None
+        payload = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(payload, dict) or set(payload) != {"v", "fp", "g", "s", "f"}:
+        return None
+    if type(payload["v"]) is not int or payload["v"] != 1:
+        return None
+    if not isinstance(payload["fp"], str) or not payload["fp"]:
+        return None
+    if type(payload["g"]) is not int or payload["g"] < 0:
+        return None
+    score = payload["s"]
+    if isinstance(score, bool) or not isinstance(score, (int, float)):
+        return None
+    if not math.isfinite(float(score)):
+        return None
+    if not isinstance(payload["f"], str) or not payload["f"]:
+        return None
+    return {
+        "v": 1,
+        "fp": payload["fp"],
+        "g": payload["g"],
+        "s": float(score),
+        "f": payload["f"],
+    }
+
+
+def _is_after_cursor(candidate: Dict[str, Any], cursor: Dict[str, Any]) -> bool:
+    """按分组升序、分数降序、文件升序的全序判断候选是否位于游标之后。"""
+    g = int(candidate.get("group") or 0)
+    cg = int(cursor.get("g") or 0)
+    if g != cg:
+        return g > cg
+    s = float(candidate.get("score", candidate.get("relevance_score") or 0.0))
+    cs = float(cursor.get("s") or 0.0)
+    if s != cs:
+        return s < cs
+    return str(candidate.get("file") or "") > str(cursor.get("f") or "")
+
+
+def _select_page(
+    candidates: List[Dict[str, Any]],
+    *,
+    cursor_payload: Optional[Dict[str, Any]],
+    fingerprint: str,
+    max_results: int,
+    page_meta: Dict[str, Any],
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """从已排序候选集中选出一页，并计算无损分页元数据。"""
+    cursor_stale = bool(cursor_payload and cursor_payload.get("fp") != fingerprint)
+    ordered = list(candidates)
+    if cursor_payload and not cursor_stale:
+        ordered = [item for item in ordered if _is_after_cursor(item, cursor_payload)]
+    page = ordered[:max_results]
+    has_more = len(ordered) > len(page)
+    return page, {
+        "has_more": has_more,
+        "next_cursor": _encode_cursor(fingerprint, page[-1]) if has_more and page else None,
+        "cursor_stale": cursor_stale,
+        "total_matched": int(page_meta.get("total_matched") or 0),
+        "total_exact": bool(page_meta.get("total_exact", True)),
+        "truncated": bool(page_meta.get("truncated", False)),
+    }
+
+
+def _make_page_candidate_filter(
+    output_dir: Path,
+    *,
+    include_sources: bool,
+    origin_filter: Optional[str],
+    task_id_filter: Optional[str],
+    repo_filter_active: bool,
+    repo_filter: Optional[str],
+    include_shadow: bool,
+):
+    """在截断前执行候选谓词，保证 total_matched 精确。
+
+    复用检索后过滤链（include_sources、弃用笔记、origin、task_id、repo 范围、shadow 门控），
+    单次调用内缓存 frontmatter；不可读页面按 fail-open 保留，与 _repo_scope_match 一致。
+    """
+    fm_cache: Dict[str, Dict[str, Any]] = {}
+
+    def _fm(rel: str) -> Dict[str, Any]:
+        if rel in fm_cache:
+            return fm_cache[rel]
+        block: Dict[str, Any] = {}
+        try:
+            p = output_dir / rel
+            if p.exists():
+                block = (
+                    _extract_frontmatter_block(p.read_text(encoding="utf-8", errors="replace"))
+                    or {}
+                )
+        except OSError:
+            block = {}
+        if not isinstance(block, dict):
+            block = {}
+        fm_cache[rel] = block
+        return block
+
+    def _fm_value(rel: str, key: str) -> Optional[str]:
+        block = _fm(rel)
+        v = block.get(key)
+        if v is None and isinstance(block.get("metadata"), dict):
+            v = block["metadata"].get(key)
+        if v is None or v == "":
+            return None
+        return v if isinstance(v, str) else str(v)
+
+    def _keep(rel: str) -> bool:
+        rel_norm = str(rel).replace("\\", "/")
+        if not include_sources and rel_norm.startswith("raw/sources/"):
+            return False
+        if repo_filter_active and not _repo_scope_match(output_dir, rel_norm, repo_filter or ""):
+            return False
+        if rel_norm.startswith("notes/"):
+            if _norm_status(_fm_value(rel_norm, "status") or "stable") == "deprecated":
+                return False
+            if origin_filter:
+                if (_fm_value(rel_norm, "origin") or "generated") != origin_filter.lower():
+                    return False
+            if task_id_filter:
+                wanted_task = str(task_id_filter).strip()
+                if (_fm_value(rel_norm, "task_id") or "") != wanted_task:
+                    return False
+        if not include_shadow:
+            if (_fm_value(rel_norm, "confidence_level") or "").strip().lower() == "shadow":
+                return False
+        return True
+
+    return _keep
+
+
+class _RelatedLoader:
+    """惰性加载链接图，仅用于水合当前页候选。
+
+    每次查询最多打开一次，由调用方负责关闭；缓存缺失或损坏时省略 related 字段。
+    """
+
+    def __init__(self, output_dir: Path, session):
+        self._od = output_dir
+        self._session = session
+        self._cache = None
+        self._tried = False
+
+    def __call__(self, file_key: str):
+        if not self._tried:
+            self._tried = True
+            try:
+                from codewiki.mcp.tools.wiki_search import (
+                    _cache_serves_output_dir,
+                    _open_standalone_cache,
+                )
+
+                if self._session is not None and _cache_serves_output_dir(self._session, self._od):
+                    self._cache = self._session.cache
+                    self._owned = False
+                else:
+                    self._cache = _open_standalone_cache(self._od, readonly=True)
+                    self._owned = self._cache is not None
+            except Exception as e:
+                logger.debug("related loader unavailable: %s", e)
+                self._cache = None
+        if self._cache is None:
+            return None
+        try:
+            return self._cache.get_related_pages(file_key, limit=5)
+        except Exception as e:
+            logger.debug("related lookup failed for %s: %s", file_key, e)
+            return None
+
+    def close(self):
+        if getattr(self, "_owned", False) and self._cache is not None:
+            try:
+                self._cache.close()
+            except Exception:
+                pass
+        self._cache = None
+
+
 def handle_query_wiki(
     arguments: Dict[str, Any],
     store: SessionStore,
@@ -827,7 +1040,7 @@ def handle_query_wiki(
         else:
             return json.dumps({"error": "output_dir is required (or pass repo_path to derive it)."})
 
-    query = arguments.get("query", "")
+    query = " ".join(str(arguments.get("query") or "").split())
     mode = arguments.get("mode")  # progressive reading: overview | directory | detail
     # P0-2: file-scoped knowledge timeline — a filter dimension alongside
     # scope/type_filter, not a mode (it composes with query as a hard filter).
@@ -838,20 +1051,36 @@ def handle_query_wiki(
     if not query and not by_file and mode not in ("overview", "directory", "detail"):
         return json.dumps({"error": "query is required (or pass by_file)."})
 
-    scope = arguments.get("scope")  # optional module name or directory prefix
-    include_notes = arguments.get("include_notes", True)
-    include_sources = arguments.get("include_sources", True)
-    include_code_refs = arguments.get("include_code_refs", True)
+    scope_value = arguments.get("scope")
+    scope = str(scope_value).strip() if scope_value else None
+    include_notes = bool(arguments.get("include_notes", True))
+    include_sources = bool(arguments.get("include_sources", True))
+    include_code_refs = bool(arguments.get("include_code_refs", True))
     max_results = min(20, max(1, arguments.get("max_results", 10)))
-    expand_terms = arguments.get("expand_terms")  # optional synonym list
-    type_filter = arguments.get("type_filter")  # optional page type filter
+    expand_terms_value = arguments.get("expand_terms")
+    if isinstance(expand_terms_value, str):
+        expand_terms_value = [expand_terms_value]
+    expand_terms = (
+        sorted(
+            {
+                " ".join(str(term).split()).casefold()
+                for term in expand_terms_value
+                if str(term).strip()
+            }
+        )
+        if isinstance(expand_terms_value, (list, tuple))
+        else None
+    )
+    type_filter_value = arguments.get("type_filter")
+    type_filter = str(type_filter_value).strip() if type_filter_value else None
     hop = min(3, max(0, arguments.get("hop", 0)))  # graph expansion hops (0-3)
     expand = arguments.get("expand", False)  # return full content instead of snippet
     # Content budget for expand mode (default 3000 keeps legacy behaviour;
     # agents may raise it up to 20000 for full-page deep reading).
     max_chars = min(20000, max(500, int(arguments.get("max_chars", 3000))))
     # T5: team-memory fusion — distinguish distilled notes from LLM-generated ones
-    origin_filter = arguments.get("origin_filter")  # optional: "conversation" | "generated" | "any"
+    origin_filter_value = arguments.get("origin_filter")
+    origin_filter = str(origin_filter_value).strip().lower() if origin_filter_value else None
     # Task routing: restrict results to notes stamped with a given task_id.
     # Never validates task existence (ghost task_id is allowed post-delete).
     task_id_filter = arguments.get("task_id")
@@ -869,9 +1098,53 @@ def handle_query_wiki(
         from codewiki.mcp.tools.workspace_layout import is_centralized_corpus
 
         repo_filter_active = is_centralized_corpus(output_dir)
-    # Over-fetch before filtering so a selective scope can still fill
-    # max_results.
+    # 先过量预取再过滤，确保选择性强的 scope 仍能填满 max_results；
+    # 仅旧关键词兜底路径需要，BM25 分页路径会在截断前过滤。
     search_budget = min(60, max_results * 3) if repo_filter_active else max_results
+
+    # --- 分页（切片 1）：候选集之上的不透明 keyset 游标 ---
+    include_shadow = bool(arguments.get("include_shadow", False))
+    cursor_arg = str(arguments.get("cursor") or "").strip() or None
+    cursor_payload: Optional[Dict[str, Any]] = None
+    if cursor_arg:
+        cursor_payload = _decode_cursor(cursor_arg)
+        if cursor_payload is None:
+            return json.dumps(
+                {
+                    "error": "游标无效：请原样回传上一次 query_wiki 响应中的 next_cursor。",
+                    "error_type": "validation",
+                }
+            )
+    # 指纹输入覆盖所有影响候选集的参数，在检索后计算（检索可能触发索引构建）。
+    _fp_args = {
+        "query": query.casefold(),
+        "scope": scope.casefold() if scope else None,
+        "include_notes": include_notes,
+        "include_sources": include_sources,
+        "type_filter": type_filter,
+        "hop": hop,
+        "expand_terms": expand_terms,
+        "origin_filter": origin_filter,
+        "task_id": str(task_id_filter).strip() if task_id_filter else None,
+        "repo": repo_filter if repo_filter_active else None,
+        "include_shadow": include_shadow,
+        # max_results 不参与指纹：翻页过程中允许调整页大小。
+    }
+    _candidate_filter = _make_page_candidate_filter(
+        output_dir,
+        include_sources=include_sources,
+        origin_filter=origin_filter,
+        task_id_filter=task_id_filter,
+        repo_filter_active=repo_filter_active,
+        repo_filter=repo_filter,
+        include_shadow=include_shadow,
+    )
+    total_matched = 0
+    total_exact = True
+    truncated = False
+    has_more = False
+    next_cursor: Optional[str] = None
+    cursor_stale = False
 
     # --- Progressive reading modes (early return) ---
     if mode == "overview":
@@ -883,9 +1156,7 @@ def handle_query_wiki(
         section = arguments.get("section")
         return _query_mode_detail(output_dir, page, section)
     if mode == "check":
-        # Lightweight relevance pre-check: top score + titles only, no
-        # snippets, no retrieval-stats recording (a pre-check is not a real
-        # consumption event and must not pollute usage/heat signals).
+        # 轻量相关性预检：只返回最高分与标题，不生成摘要、不记检索命中（预检不是真实消费）。
         return _query_mode_check(
             output_dir, query, scope, type_filter, session, include_notes, include_sources
         )
@@ -930,23 +1201,64 @@ def handle_query_wiki(
     results: List[Dict[str, Any]] = []
     search_method = "bm25"
     coverage = None  # T1: corpus-level query-token coverage (BM25 path only)
+
+    from codewiki.mcp.tools.wiki_search import (
+        hydrate_candidates,
+        search_index_fingerprint,
+    )
+
+    def _page_select(candidates, page_meta):
+        """选出一页候选并仅水合当前页。"""
+        nonlocal has_more, next_cursor, cursor_stale
+        nonlocal total_matched, total_exact, truncated
+        fingerprint = search_index_fingerprint(output_dir, session=session, args=_fp_args)
+        page, pagination = _select_page(
+            candidates,
+            cursor_payload=cursor_payload,
+            fingerprint=fingerprint,
+            max_results=max_results,
+            page_meta=page_meta,
+        )
+        has_more = pagination["has_more"]
+        next_cursor = pagination["next_cursor"]
+        cursor_stale = pagination["cursor_stale"]
+        total_matched = pagination["total_matched"]
+        total_exact = pagination["total_exact"]
+        truncated = pagination["truncated"]
+        loader = _RelatedLoader(output_dir, session)
+        try:
+            return hydrate_candidates(
+                output_dir,
+                page,
+                query_tokens=page_meta.get("query_tokens"),
+                chars_per_token=_cpt,
+                related_loader=loader,
+            )
+        finally:
+            loader.close()
+
     try:
         from codewiki.mcp.tools.wiki_search import search as bm25_search
 
         # R-05 freshness gate (build-if-missing / three-tier stale check)
         # now lives inside wiki_search.search — the seam's single owner.
-        raw_results = bm25_search(
+        # 分页路径已在截断前执行过滤，不再需要旧的 search_budget 过量预取。
+        raw_candidates, page_meta = bm25_search(
             output_dir,
             query,
             scope=scope,
             include_notes=include_notes,
-            max_results=search_budget,
+            max_results=max_results,
             expand_terms=expand_terms,
             session=session,
             type_filter=type_filter,
             hop=hop,
             chars_per_token=_cpt or 0,  # P0-1: single source of truth = handler
+            page_mode=True,
+            candidate_filter=_candidate_filter,
+            candidate_limit=_MAX_PAGED_CANDIDATES,
         )
+        raw_results = _page_select(raw_candidates, page_meta)
 
         # T1 (检索透明化): corpus-level coverage of the query tokens. If the
         # query's key distinguishing terms are all in `missing`, results are
@@ -1098,7 +1410,7 @@ def handle_query_wiki(
     except Exception as e:
         logger.warning("BM25 search failed, falling back to keyword: %s", e)
         search_method = "keyword_fallback"
-        results = _legacy_keyword_search(
+        legacy_entries, legacy_meta = _legacy_keyword_search(
             output_dir,
             query,
             scope,
@@ -1108,7 +1420,25 @@ def handle_query_wiki(
             module_tree,
             type_filter=type_filter,
             include_sources=include_sources,
+            page_mode=True,
+            candidate_filter=_candidate_filter,
+            candidate_limit=_MAX_PAGED_CANDIDATES,
         )
+        # fallback 已返回完整条目，只复用分页选择，不再水合。
+        fingerprint = search_index_fingerprint(output_dir, session=session, args=_fp_args)
+        results, pagination = _select_page(
+            legacy_entries,
+            cursor_payload=cursor_payload,
+            fingerprint=fingerprint,
+            max_results=max_results,
+            page_meta=legacy_meta,
+        )
+        has_more = pagination["has_more"]
+        next_cursor = pagination["next_cursor"]
+        cursor_stale = pagination["cursor_stale"]
+        total_matched = pagination["total_matched"]
+        total_exact = pagination["total_exact"]
+        truncated = pagination["truncated"]
 
     # Centralized-layout repo scope filter (ticket 05), applied uniformly to
     # BM25 and legacy-fallback results: keep the repo's modules partition,
@@ -1273,6 +1603,14 @@ def handle_query_wiki(
             **({"query_coverage": coverage} if coverage else {}),
             **({"budget_degraded": degraded_count} if degraded_count else {}),
             **({"cost_hint": cost_hint} if cost_hint else {}),
+            # 分页（切片 1）：过滤后候选集上的无损 keyset 翻页。
+            # total_matched 统计过滤后、截断前的候选数；触及候选上限时降为下界。
+            "total_matched": total_matched,
+            "total_exact": total_exact,
+            "truncated": truncated,
+            "has_more": has_more,
+            **({"next_cursor": next_cursor} if next_cursor else {}),
+            **({"cursor_stale": True} if cursor_stale else {}),
             "results": results,
             "context_package": context_package,
             # P1 A-line: adoption convention reminder — a lower-bound usefulness
@@ -1336,15 +1674,29 @@ def _legacy_keyword_search(
     module_tree: Optional[dict],
     type_filter: Optional[str] = None,
     include_sources: bool = True,
-) -> List[Dict[str, Any]]:
+    page_mode: bool = False,
+    candidate_filter=None,
+    candidate_limit: Optional[int] = None,
+) -> Any:
     """Fallback keyword-based search (original implementation).
 
     Used when BM25 index is unavailable.
+
+    ``page_mode=True`` 返回 ``(entries, meta)``；fallback 没有轻量候选/水合分离，
+    因此 entries 是完整结果字典。候选在截断前过滤并确定性排序，分页契约与 BM25 路径一致。
     """
     from codewiki.src.config import NOTES_DIR, RAW_SOURCES_DIR
 
     keywords = _extract_keywords(query)
     if not keywords:
+        if page_mode:
+            return [], {
+                "total_matched": 0,
+                "total_exact": True,
+                "truncated": False,
+                "query_tokens": [],
+                "chars_per_token": None,
+            }
         return []
 
     results: List[Dict[str, Any]] = []
@@ -1478,8 +1830,35 @@ def _legacy_keyword_search(
                     }
                     results.append(entry)
 
-    results.sort(key=lambda x: x["relevance_score"], reverse=True)
-    return results[:max_results]
+    # 全序（分数降序、文件升序）保证无损分页，也让旧路径的并列结果可复现。
+    results.sort(key=lambda x: (-float(x["relevance_score"]), str(x["file"])))
+    if not page_mode:
+        return results[:max_results]
+    if candidate_filter is not None:
+        kept: List[Dict[str, Any]] = []
+        for entry in results:
+            try:
+                keep = bool(candidate_filter(str(entry["file"]).replace("\\", "/")))
+            except Exception as e:  # fail-open：读取失败时保留候选
+                logger.warning(
+                    "candidate_filter failed for %s (fail-open keep): %s",
+                    entry.get("file"),
+                    e,
+                )
+                keep = True
+            if keep:
+                kept.append(entry)
+        results = kept
+    is_truncated = candidate_limit is not None and len(results) > candidate_limit
+    if is_truncated:
+        results = results[:candidate_limit]
+    return results, {
+        "total_matched": len(results),
+        "total_exact": not is_truncated,
+        "truncated": is_truncated,
+        "query_tokens": keywords,
+        "chars_per_token": None,
+    }
 
 
 def _extract_frontmatter(content: str, key: str) -> Optional[str]:

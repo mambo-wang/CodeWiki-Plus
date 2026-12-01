@@ -140,7 +140,7 @@ def _clustering_validation_info(
         )
         from codewiki.mcp.tools.page_router import load_schema
 
-        config = load_clustering_validation_config(load_schema(output_dir))
+        config = load_clustering_validation_config(load_schema(output_dir, strict=True))
         if not config["enabled"]:
             diagnostic = {"mode": "observe", "status": "disabled", "enabled": False}
             if workspace is not None:

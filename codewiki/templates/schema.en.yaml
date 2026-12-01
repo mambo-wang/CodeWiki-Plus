@@ -53,8 +53,9 @@ conventions:
   # When true, get_prompt emphasizes this requirement in the system prompt and
   # lint enforces it.
   mermaid_required: true
-  # Minimum line count for leaf module docs. Below this, lint reports a warning
-  # (content is probably too thin).
+  # Deprecated compatibility key: no longer a leaf line-count floor and no
+  # longer injected into prompts or enforced by lint. Depth is governed by
+  # page_types.module.required_sections and the documentation_depth check.
   min_leaf_doc_lines: 200
   # Maximum line count for parent/overview docs. Above this, lint reports a
   # warning (consider splitting into sub-modules).
@@ -157,14 +158,21 @@ conventions:
   # For example [project-x, v2] tags every doc, helping cross-project retrieval.
   okf_tags: []
 
-# ── Required sections ─────────────────────────────────────────────────────
-# Sections every leaf module doc must contain. get_prompt injects them into the
-# system prompt, and lint's coverage check verifies they exist.
+# ── Required sections (compatibility key) ──────────────────────────────────
+# The legacy top-level required_sections is only a fallback. The canonical
+# module skeleton is page_types.module.required_sections; when neither key is
+# configured, the built-in depth skeleton applies. An explicit empty list
+# disables structural section requirements, but evidence and anti-padding rules
+# remain active.
 required_sections:
-  - title: Architecture Overview    # overall design of the module
-    mermaid_diagram: true           # this section must contain at least one Mermaid diagram
-  - title: Component Responsibilities  # what each component does
-  - title: Cross-References         # dependencies on other modules
+  - title: Positioning and Boundaries
+  - title: Component Responsibilities
+  - title: Architecture and Data Flow
+  - title: Key Call Chains
+  - title: Detailed Implementation
+  - title: Constraints and Failure Modes
+  - title: Testing and Validation
+  - title: Dependencies and Known Limitations
 
 # ── Documentation dimensions ──────────────────────────────────────────────
 # Aspects documentation should cover. get_prompt asks the LLM to describe modules
@@ -202,6 +210,25 @@ lint:
   # undocumented components in a module exceeds this, lint reports a warning.
   # Raise it to reduce noise, lower it to be stricter.
   high_impact_threshold: 5
+  # Module-page depth check: missing/empty sections, implementation sections
+  # without source ranges, and validation claims without test evidence.
+  # Warning-only and non-blocking by default; disable with enabled=false or
+  # change severity to info/error.
+  documentation_depth:
+    enabled: true
+    severity: warning
+  # 页内退化检查：重复段落/句子/短行、无标点长循环，以及相对已知来源材料的异常膨胀。
+  # 默认仅告警、不阻断；异常膨胀检查需要 source_char_count。
+  page_degeneration:
+    enabled: true
+    severity: warning
+    min_repeated_chars: 200
+    paragraph_repeat_ratio: 0.05
+    sentence_repeat_ratio: 0.10
+    short_line_repeat_ratio: 0.20
+    short_line_min_occurrences: 9
+    growth_min_chars: 16000
+    growth_multiplier: 4
 
 # ── LLM Wiki knowledge layer ──────────────────────────────────────────────
 # Controls the structured Wiki layout, page-type routing and extraction behavior.
@@ -215,10 +242,18 @@ page_types:
   module:
     directory: wiki/modules
     description: Code module documentation — architecture, components and dependencies of a functional module
+    # Canonical module skeleton. A non-empty list overrides both the legacy
+    # top-level required_sections and built-in defaults. An explicit empty list
+    # disables structural requirements only; evidence and anti-padding remain.
     required_sections:
-      - Architecture Overview
+      - Positioning and Boundaries
       - Component Responsibilities
-      - Cross-References
+      - Architecture and Data Flow
+      - Key Call Chains
+      - Detailed Implementation
+      - Constraints and Failure Modes
+      - Testing and Validation
+      - Dependencies and Known Limitations
   entity:
     directory: wiki/entities
     description: Standalone documentation for key classes, interfaces, data models and API endpoints

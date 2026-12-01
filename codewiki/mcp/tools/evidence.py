@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from codewiki.mcp.session import SessionStore
 from codewiki.src.evidence import hash_resource, make_entry, parse_resource
-from codewiki.src.frontmatter import format_frontmatter_value
+from codewiki.src.frontmatter import find_frontmatter_end, format_frontmatter_value
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +108,10 @@ def collect_evidence_drift(output_dir: Path) -> List[Dict[str, str]]:
             continue
         if not content.startswith("---"):
             continue
-        end = content.find("---", 3)
+        try:
+            end = find_frontmatter_end(content)
+        except ValueError:
+            continue
         if end < 0:
             continue
         try:
@@ -190,7 +193,10 @@ def _read_frontmatter(path: Path) -> Optional[Tuple[Dict[str, Any], str]]:
         return None
     if not content.startswith("---"):
         return None
-    end = content.find("---", 3)
+    try:
+        end = find_frontmatter_end(content)
+    except ValueError:
+        return None
     if end < 0:
         return None
     try:
@@ -227,7 +233,10 @@ def _merge_sources(
     def _merge(text: str) -> Optional[str]:
         if not text.startswith("---"):
             return None
-        end = text.find("---", 3)
+        try:
+            end = find_frontmatter_end(text)
+        except ValueError:
+            return None
         if end < 0:
             return None
         try:
@@ -279,7 +288,10 @@ def append_evidence_block(content: str, entries: List[Dict[str, Any]]) -> str:
     """
     if not content.startswith("---") or not entries:
         return content
-    end = content.find("---", 3)
+    try:
+        end = find_frontmatter_end(content)
+    except ValueError:
+        return content
     if end < 0:
         return content
     fm = content[3:end]
