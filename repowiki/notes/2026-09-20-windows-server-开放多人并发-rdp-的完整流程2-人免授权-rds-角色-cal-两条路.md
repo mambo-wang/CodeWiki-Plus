@@ -13,6 +13,10 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-4f79bd.md
   scene: 内部服务器运维
+  disposition:
+    verdict: excluded
+    at: '2026-12-01'
+    reason: 内部服务器运维操作手册，非 CodeWiki 工作方法素材
 status: stable
 author: iamwangbao-163-com
 generated:

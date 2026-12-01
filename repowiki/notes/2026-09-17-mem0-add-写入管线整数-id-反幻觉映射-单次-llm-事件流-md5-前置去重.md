@@ -8,6 +8,8 @@ metadata:
   confidence_level: shadow
   task_id: OpenWiki-竞品调研
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working.md
+  consolidated_into:
+  - wiki/scenarios/竞品调研与借鉴方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

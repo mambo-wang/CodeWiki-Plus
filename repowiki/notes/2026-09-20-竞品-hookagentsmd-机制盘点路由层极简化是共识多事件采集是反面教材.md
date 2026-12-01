@@ -16,6 +16,8 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-848ca6.md
   scene: hook/AGENTS.md 提示词优化调研
+  consolidated_into:
+  - wiki/scenarios/IDE-Hook采集链路方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

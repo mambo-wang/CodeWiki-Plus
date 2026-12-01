@@ -17,6 +17,8 @@ metadata:
   severity: medium
   source_ref: conversations/conv-user_command-commands-codewiki-启用-禁用任务管理（跨会话任务记忆）-管理-team-me-37c9c2.md
   scene: 产品维护/接线档位
+  consolidated_into:
+  - wiki/scenarios/发布与依赖治理方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

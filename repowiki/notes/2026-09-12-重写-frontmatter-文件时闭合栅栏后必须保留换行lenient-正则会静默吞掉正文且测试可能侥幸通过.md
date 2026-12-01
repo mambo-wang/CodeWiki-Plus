@@ -16,6 +16,8 @@ metadata:
   - note_writer
   severity: medium
   confidence_level: shadow
+  consolidated_into:
+  - wiki/scenarios/Wiki页面生成约定与数据结构.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

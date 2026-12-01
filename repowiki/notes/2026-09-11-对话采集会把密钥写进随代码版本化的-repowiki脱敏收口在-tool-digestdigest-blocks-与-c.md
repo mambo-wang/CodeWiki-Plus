@@ -15,6 +15,8 @@ metadata:
     verdict: deferred
     at: '2026-09-20'
     reason: 脱敏收口决策已有实现，但收口点完备性验证未完成，等验证后归入对话蒸馏管线场景块
+  consolidated_into:
+  - wiki/scenarios/对话蒸馏管线与raw暂存区.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

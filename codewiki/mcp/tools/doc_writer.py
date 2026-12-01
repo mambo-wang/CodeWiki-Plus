@@ -247,7 +247,7 @@ def _document_quality_warnings(
 ) -> list[dict[str, Any]]:
     """检查最终落盘内容，返回深度与页内退化告警而不阻塞或回滚写入。"""
     from codewiki.src.doc_depth import documentation_depth_settings, inspect_document
-    from codewiki.src.page_degeneration import inspect_page_degeneration
+    from codewiki.src.page_degeneration import inspect_page_degeneration, page_degeneration_settings
 
     try:
         content = doc_path.read_text(encoding="utf-8")
@@ -259,11 +259,14 @@ def _document_quality_warnings(
             for warning in warnings:
                 warning["severity"] = severity
         try:
-            for warning in inspect_page_degeneration(
-                content, schema, source_char_count=source_char_count
-            ):
-                warning["check"] = "page_degeneration"
-                warnings.append(warning)
+            deg_enabled, deg_severity, _ = page_degeneration_settings(schema)
+            if deg_enabled:
+                for warning in inspect_page_degeneration(
+                    content, schema, source_char_count=source_char_count
+                ):
+                    warning["check"] = "page_degeneration"
+                    warning["severity"] = deg_severity
+                    warnings.append(warning)
         except Exception:
             logger.debug("页内退化自检跳过 %s", doc_path, exc_info=True)
         return warnings

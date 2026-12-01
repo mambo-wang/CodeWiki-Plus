@@ -24,6 +24,8 @@ metadata:
   root_cause: 'install_hooks 对 agent 定义是强制覆盖拷贝、项目副本没有回写机制；tests/test_install_hooks.py
     的断言又把错误 schema 固化成契约（原为 assert "toolsMCP: codewiki" in installed），ide_config.py
     注释还把错误 schema 写成各宿主契约——三处叠加让上游修复无法存活。'
+  consolidated_into:
+  - wiki/scenarios/IDE-Hook采集链路方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

@@ -15,6 +15,8 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-848ca6.md
   scene: 主动沉淀协议生效链路优化
+  consolidated_into:
+  - wiki/scenarios/任务记忆系统设计方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

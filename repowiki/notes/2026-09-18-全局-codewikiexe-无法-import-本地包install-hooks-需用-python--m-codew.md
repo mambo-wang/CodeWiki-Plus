@@ -17,6 +17,8 @@ metadata:
   scene: hook 接线 / CLI 使用
   compiled_into:
   - skills/windows-dev-env/SKILL.md
+  consolidated_into:
+  - wiki/scenarios/发布与依赖治理方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

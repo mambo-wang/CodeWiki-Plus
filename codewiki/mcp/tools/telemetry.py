@@ -58,6 +58,9 @@ TELEMETRY_DIRNAME = "telemetry"
 TELEMETRY_LOCAL_DIRNAME = "telemetry-local"
 
 # output_dir (str) -> (mtime snapshot, aggregated usage dict)
+# 聚合缓存：模块级 dict，仅限单线程 asyncio 事件循环内使用
+# （dispatch 的 thread 模式经 ThreadPoolExecutor 调用遥测时，最坏情形是
+# 一次重复扫描——文件锁保证写入侧安全，读侧竞态可接受）。
 _AGG_CACHE: Dict[str, Tuple[tuple, Dict[str, dict]]] = {}
 
 

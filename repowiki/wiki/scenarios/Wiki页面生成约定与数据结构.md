@@ -12,7 +12,7 @@ aliases:
 - Wiki页面生成约定与数据结构
 status: stable
 metadata:
-  summary: 补入 lint 全量报告备份、MCP 端到端临时 repo_path 隔离、模拟采集副作用、AGENTS.md 权威源
+  summary: 补入 lint 报告备份、MCP 端到端隔离、模拟采集副作用、审计处置分流、设计文档落盘分工、frontmatter 栅栏换行
   heat: 7
   confidence_level: weak
   source_notes:

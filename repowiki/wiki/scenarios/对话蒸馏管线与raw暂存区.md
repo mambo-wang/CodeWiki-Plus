@@ -12,7 +12,7 @@ aliases:
 - 对话蒸馏管线与raw暂存区
 status: stable
 metadata:
-  summary: 补入中文标题 Jaccard 盲区、子集降级区间、noop 处置、合并语义、confirm 实名、session 溯源
+  summary: 补入中文标题 Jaccard 盲区、子集降级区间、noop 处置、合并语义、confirm 实名、session 溯源、采集脱敏收口
   heat: 7
   confidence_level: weak
   source_notes:

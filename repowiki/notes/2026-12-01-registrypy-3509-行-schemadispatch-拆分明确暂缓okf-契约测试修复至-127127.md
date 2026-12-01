@@ -12,6 +12,8 @@ metadata:
   - mcp-tools
   severity: medium
   source_ref: conversations/conv-@command-improve-codebase-architecture.md
+  consolidated_into:
+  - wiki/scenarios/发布与依赖治理方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

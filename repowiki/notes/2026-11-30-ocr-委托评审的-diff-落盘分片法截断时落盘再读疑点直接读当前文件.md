@@ -15,6 +15,8 @@ metadata:
   severity: medium
   source_ref: conversations/conv-拉取最新代码-18253b.md
   scene: 代码评审
+  consolidated_into:
+  - wiki/scenarios/代码评审与分析工具方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

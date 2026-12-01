@@ -14,6 +14,8 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-3b1d9b.md
   scene: 他山之石任务遗留待办清理
+  consolidated_into:
+  - wiki/scenarios/任务记忆系统设计方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

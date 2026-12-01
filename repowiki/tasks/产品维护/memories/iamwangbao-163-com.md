@@ -146,3 +146,7 @@ PR #48 二轮 code-review 复审通过：上轮 3 项修复确认到位；新发
 ### 2026-12-01 10:41 #lipp
 
 架构深化 + 评审修复 + 合并全部完成并提交到 develop：①e7c4adc0 路径归一化 seam + 语言分析器注册表（30 文件 +664/-687）；②53171afa wiki_lint 检查注册表 + task_manager 装饰器；③ad035759 合并 fix/review-a5467805（doc_writer 的 _has_mermaid_syntax_errors 统一判定，修复 2 处宽松匹配误触发 mermaid_warnings 的 bug；测试冲突取 develop 侧注释版）。OCR 评审发现的 #1/#2/#3/#4 四个问题已随提交修复（去重循环、cpp 双重保护收敛、类型注解、异常契约声明）。验证：test_runtime_boundaries 20 passed、okf 契约 127/127。合并时 repowiki 自动产物挡路，按已有经验 git stash push 定向暂存 repowiki 再 pop 解决。develop 现领先 origin 3 个提交未推送。剩余未合入分支：feat/47-skill-scripts（1个月前，技能工单超集）、chore/lint-tighten-post-17 + pr-17（3个月前 lint 对）、feat/mcp-refactor-and-incremental（5个月前，疑似过时实验分支）。
+
+### 2026-12-01 10:49 #qhpa
+
+合并 origin/feat/codewiki-upstream-b1-b5-c2-c3 到 develop 完成（84eb8498）：3 个新提交（87900c7f 检索分页/工具遥测/文档质量治理 +23455 行；0fca0f7d 技能同步深模块抽离；63aecea4 codewiki-setup 文档）。3 处冲突裁决：①wiki_lint.py 保留我的注册表版，把分支新增的 repetitive_content/documentation_depth/page_degeneration 三个检查注册进 _CHECK_RUNNERS（新检查接入成本=3 个 runner + 3 行注册，验证了注册表重构的价值）；②遥测 jsonl 与 log-2026-11.md 取 theirs。验证：lint+新检查测试 51 passed、okf 契约 127/127。develop 现领先 origin 6 个提交未推送。

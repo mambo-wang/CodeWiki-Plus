@@ -24,6 +24,8 @@ from codewiki.mcp.tools.injection_budget import estimate_tokens as _estimate_tok
 logger = logging.getLogger(__name__)
 _DB_FILENAME = "analysis_cache.db"
 _CACHE_DIR = ".codewiki"
+# candidate_limit 未传时 graph_expand 种子集的防御上限（防调用方漏传导致无界）
+_MAX_UNBOUNDED_SEEDS = 500
 _META_DIR = ".meta"
 _DEFAULT_LRU_SIZE = 500
 
@@ -1566,7 +1568,13 @@ class AnalysisCache:
             page_candidates = direct
             if hop > 0 and direct:
                 # 分页候选集不能依赖页大小：种子固定取候选上限内的直接命中。
-                seed_limit = candidate_limit if candidate_limit is not None else len(direct)
+                # candidate_limit=None 时也设防御上限，防未来调用方漏传导致
+                # graph_expand 种子集无界。
+                seed_limit = (
+                    candidate_limit
+                    if candidate_limit is not None
+                    else min(len(direct), _MAX_UNBOUNDED_SEEDS)
+                )
                 seed_docs = [(cd["file"], cd["score"]) for cd in direct[:seed_limit]]
                 try:
                     expanded = self.graph_expand(seed_docs, hop=hop, decay=decay)

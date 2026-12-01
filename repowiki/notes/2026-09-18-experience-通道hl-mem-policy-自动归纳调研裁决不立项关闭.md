@@ -14,6 +14,8 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-3b1d9b.md
   scene: 他山之石竞品调研：HL-Mem 遗留候选裁决
+  consolidated_into:
+  - wiki/scenarios/竞品调研与借鉴方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

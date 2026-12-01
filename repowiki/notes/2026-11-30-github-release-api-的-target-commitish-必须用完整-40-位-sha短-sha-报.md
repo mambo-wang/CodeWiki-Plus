@@ -16,6 +16,8 @@ metadata:
   scene: 发版本
   verification:
     commit_ref: 748bc3404a992f1ee617dad1df38a7480e5f0e2f
+  consolidated_into:
+  - wiki/scenarios/发布与依赖治理方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

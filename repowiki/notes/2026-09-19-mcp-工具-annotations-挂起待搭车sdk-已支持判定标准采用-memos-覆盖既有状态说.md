@@ -8,6 +8,8 @@ metadata:
   confidence_level: shadow
   related_modules:
   - mcp
+  consolidated_into:
+  - wiki/scenarios/竞品调研与借鉴方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:

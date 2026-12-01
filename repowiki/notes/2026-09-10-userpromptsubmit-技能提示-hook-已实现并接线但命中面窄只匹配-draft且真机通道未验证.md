@@ -19,6 +19,8 @@ metadata:
     verdict: deferred
     at: '2026-09-20'
     reason: architecture 类事实记录，真机通道验证未完成，等验证结论出来后再决定是否入场景块
+  consolidated_into:
+  - wiki/scenarios/IDE-Hook采集链路方法.md
 status: deprecated
 author: iamwangbao-163-com
 generated:
