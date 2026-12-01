@@ -52,6 +52,7 @@ Design constraints (must hold):
 from __future__ import annotations
 
 import json
+import functools
 import logging
 import re
 from datetime import datetime, timezone
@@ -488,15 +489,30 @@ def append_task_memories_direct(
 # --------------------------------------------------------------------------- #
 
 
-def handle_create_task(arguments: Dict[str, Any], store: SessionStore) -> str:
-    """Create a new task. Duplicate titles are rejected; no rename is supported."""
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
+def _task_handler(func):
+    """统一注入 session/output_dir 前奏的装饰器。
 
+    被装饰的 handler 签名变为 ``func(arguments, store, session, output_dir)``；
+    session 解析与 output_dir 归一（含 ValueError → JSON error）在此统一处理，
+    新增 handler 不再复制 6 行前奏。
+    """
+
+    @functools.wraps(func)
+    def wrapper(arguments: Dict[str, Any], store: SessionStore) -> str:
+        session_id = arguments.get("session_id")
+        session = store.get(session_id) if session_id else None
+        try:
+            output_dir = _resolve_output_dir(session, arguments)
+        except ValueError as e:
+            return json.dumps({"error": str(e)})
+        return func(arguments, store, session, output_dir)
+
+    return wrapper
+
+
+@_task_handler
+def handle_create_task(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
+    """Create a new task. Duplicate titles are rejected; no rename is supported."""
     title = str(arguments.get("title") or "").strip()
     if not title:
         return json.dumps({"error": "title is required to create a task."})
@@ -540,15 +556,9 @@ def handle_create_task(arguments: Dict[str, Any], store: SessionStore) -> str:
     )
 
 
-def handle_list_tasks(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_list_tasks(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """List tasks, optionally filtered by status ('active'/'completed')."""
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     tasks = _read_index(output_dir)
     status = arguments.get("status")
     if status:
@@ -566,7 +576,8 @@ def handle_list_tasks(arguments: Dict[str, Any], store: SessionStore) -> str:
     return json.dumps({"ok": True, "tasks": tasks}, ensure_ascii=False)
 
 
-def handle_get_task(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_get_task(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """Return a single task's details plus its most recent memories.
 
     ``max_memories`` (default 5) bounds the memories payload: only the most
@@ -575,13 +586,6 @@ def handle_get_task(arguments: Dict[str, Any], store: SessionStore) -> str:
     back through them). Task detail — not full history — is this tool's job;
     ``get_task_context`` is the full-history reader.
     """
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     task_id = str(arguments.get("task_id") or "").strip()
     if not task_id:
         return json.dumps({"error": "task_id is required."})
@@ -618,15 +622,9 @@ def handle_get_task(arguments: Dict[str, Any], store: SessionStore) -> str:
     )
 
 
-def handle_complete_task(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_complete_task(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """Mark an active task as completed."""
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     task_id = str(arguments.get("task_id") or "").strip()
     if not task_id:
         return json.dumps({"error": "task_id is required."})
@@ -658,15 +656,9 @@ def handle_complete_task(arguments: Dict[str, Any], store: SessionStore) -> str:
     return json.dumps({"ok": True, "task": task}, ensure_ascii=False)
 
 
-def handle_delete_task(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_delete_task(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """Delete a task, its directory, and any session bindings pointing at it."""
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     task_id = str(arguments.get("task_id") or "").strip()
     if not task_id:
         return json.dumps({"error": "task_id is required."})
@@ -689,20 +681,14 @@ def handle_delete_task(arguments: Dict[str, Any], store: SessionStore) -> str:
     )
 
 
-def handle_set_session_task(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_set_session_task(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """Bind a source (IDE) session id to a task id.
 
     The binding is consumed by capture_conversation (stamps task_id into raw
     frontmatter). The binding file is intentionally NOT auto-deleted here —
     the caller decides when the association is done.
     """
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     source_session_id = str(arguments.get("source_session_id") or "").strip()
     task_id = str(arguments.get("task_id") or "").strip()
     if not source_session_id:
@@ -825,7 +811,8 @@ def _write_check(
     return True, None, hint
 
 
-def handle_add_task_memory(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_add_task_memory(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """Append a memory entry to the current user's per-user memory file.
 
     ADR-0009: optional ``supersedes`` marks the referenced entry as retired
@@ -833,13 +820,6 @@ def handle_add_task_memory(arguments: Dict[str, Any], store: SessionStore) -> st
     write check rejects near-duplicates deterministically and warns (never
     blocks) past the per-window soft limit.
     """
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     task_id = str(arguments.get("task_id") or "").strip()
     content = str(arguments.get("content") or "").strip()
     supersedes = str(arguments.get("supersedes") or "").strip() or None
@@ -929,19 +909,13 @@ def handle_add_task_memory(arguments: Dict[str, Any], store: SessionStore) -> st
     return json.dumps(resp, ensure_ascii=False)
 
 
-def handle_get_task_context(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_get_task_context(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """Aggregate a task's full context: task.md + memories.md + related notes.
 
     Related notes are discovered by scanning repowiki/notes/ for files whose
     frontmatter carries a matching ``task_id`` (top-level or under metadata).
     """
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     task_id = str(arguments.get("task_id") or "").strip()
     if not task_id:
         return json.dumps({"error": "task_id is required."})
@@ -1239,10 +1213,9 @@ def _split_compaction(
     return picked, keep
 
 
-def handle_compact_task_memories(arguments: Dict[str, Any], store: SessionStore) -> str:
-    """Compress the CALLER's old memories into a summary section (two-phase).
-
-    Stateless Mode-C design (mirrors distill_conversation): this tool never
+@_task_handler
+def handle_compact_task_memories(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
+    """Compress the CALLER's old memories into a summary section (two-phase).    Stateless Mode-C design (mirrors distill_conversation): this tool never
     calls an LLM. ``mode="prepare"`` (default) returns the entries to compress
     plus instructions — the CALLER (host agent / subagent) writes the summary.
     ``mode="submit"`` with that ``summary`` performs the deterministic rewrite.
@@ -1270,13 +1243,6 @@ def handle_compact_task_memories(arguments: Dict[str, Any], store: SessionStore)
     Idempotent: when the hot layer is below the thresholds or has no entries
     beyond the keep window, both modes return ``compaction_needed: false``.
     """
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     task_id = str(arguments.get("task_id") or "").strip()
     if not task_id:
         return json.dumps({"error": "task_id is required."})
@@ -1418,7 +1384,8 @@ def handle_compact_task_memories(arguments: Dict[str, Any], store: SessionStore)
 # --------------------------------------------------------------------------- #
 
 
-def handle_search_task_memories(arguments: Dict[str, Any], store: SessionStore) -> str:
+@_task_handler
+def handle_search_task_memories(arguments: Dict[str, Any], store: SessionStore, session, output_dir) -> str:
     """Entry-level keyword recall over ONE task's memories.
 
     The complement of get_task_context's tail injection: answers "which OLD
@@ -1430,13 +1397,6 @@ def handle_search_task_memories(arguments: Dict[str, Any], store: SessionStore) 
     live file + legacy + their archives; ``include_others=true`` opts into
     other users' memories. Read-only: no usage-heat events, no git sync.
     """
-    session_id = arguments.get("session_id")
-    session = store.get(session_id) if session_id else None
-    try:
-        output_dir = _resolve_output_dir(session, arguments)
-    except ValueError as e:
-        return json.dumps({"error": str(e)})
-
     task_id = str(arguments.get("task_id") or "").strip()
     if not task_id:
         return json.dumps({"error": "task_id is required."})

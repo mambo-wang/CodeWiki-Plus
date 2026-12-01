@@ -69,6 +69,33 @@ _ALL_CHECKS = {
     "provenance_backstop",
 }
 
+
+class _LintContext:
+    """检查执行上下文：一次 lint 调用内共享的只读输入与惰性缓存。
+
+    检查函数通过 ctx 取输入，签名统一为 ``runner(ctx) -> List[issue]``；
+    anchor_map 等昂贵派生数据按需构建一次、跨检查复用。
+    """
+
+    def __init__(
+        self,
+        output_dir: Optional[Path],
+        module_tree: Optional[Dict[str, Any]],
+        components: Optional[List[Any]],
+        checks: Set[str],
+    ):
+        self.output_dir = output_dir
+        self.module_tree = module_tree
+        self.components = components
+        self.checks = checks
+        self._anchor_map: Optional[Dict[str, Any]] = None
+
+    @property
+    def anchor_map(self) -> Optional[Dict[str, Any]]:
+        if self._anchor_map is None:
+            self._anchor_map = _build_anchor_map(self.output_dir) if self.output_dir else None
+        return self._anchor_map
+
 # 归档/调试暂存目录不参与 wiki 一致性审计：.trash/（deprecated 笔记归档区，
 # 历史快照的相对链接随迁移自然失效，不应误报）与 .hook-debug/（抓包调试输出）。
 _SCRATCH_DIR_NAMES = {".trash", ".hook-debug", ".meta"}
@@ -2644,6 +2671,226 @@ def _check_open_conflicts(output_dir: Path) -> List[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
+def _run_stale_refs(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_stale_refs(ctx.output_dir, ctx.module_tree)
+
+
+def _run_broken_links(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_broken_links(ctx.output_dir)
+
+
+def _run_undocumented(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    threshold = 5
+    if ctx.output_dir:
+        try:
+            import yaml
+            from codewiki.src.config import SCHEMA_FILENAME
+
+            schema_path = ctx.output_dir / SCHEMA_FILENAME
+            if schema_path.exists():
+                schema = yaml.safe_load(schema_path.read_text(encoding="utf-8"))
+                threshold = schema.get("lint", {}).get("high_impact_threshold", 5)
+        except Exception:
+            pass
+    return _check_undocumented(ctx.components, ctx.module_tree, threshold)
+
+
+def _run_cycles(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    return _check_cycles(ctx.components)
+
+
+def _run_isolated_components(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    return _check_isolated_components(ctx.components)
+
+
+def _run_coverage(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    return _check_coverage(ctx.components, ctx.module_tree, ctx.output_dir)
+
+
+def _run_orphan_pages(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_orphan_pages(ctx.output_dir, ctx.anchor_map)
+
+
+def _run_no_outlinks(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_no_outlinks(ctx.output_dir, ctx.anchor_map)
+
+
+def _run_missing_aliases(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_missing_aliases(ctx.output_dir)
+
+
+def _run_stale_sources(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_stale_sources(ctx.output_dir)
+
+
+def _run_superseded_pages(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_superseded_pages(ctx.output_dir)
+
+
+def _run_overview_stale(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_overview_stale_lint(ctx.output_dir)
+
+
+def _run_unsupported_claims(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_unsupported_claims(ctx.output_dir)
+
+
+def _run_stale_evidence(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_stale_evidence(ctx.output_dir)
+
+
+def _run_stale_notes(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Config (type-aware windows + retrieval-defer) is read from
+    # schema.yaml inside the check; dispatch passes no hardcoded values.
+    if not ctx.output_dir:
+        return []
+    return _check_stale_notes(ctx.output_dir)
+
+
+def _run_note_clusters(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_note_clusters(ctx.output_dir)
+
+
+def _run_low_adoption(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Config (min_hits/max_adopted/recent_days) is read from schema.yaml
+    # inside the check; dispatch passes no hardcoded values.
+    if not ctx.output_dir:
+        return []
+    return _check_low_adoption(ctx.output_dir)
+
+
+def _run_scenario_capacity(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_scenario_capacity(ctx.output_dir)
+
+
+def _run_scenario_orphan(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_scenario_orphan(ctx.output_dir)
+
+
+def _run_skill_sections(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # skill-creator (issue #24): required-section list is read from
+    # schema.yaml inside the check; dispatch passes no hardcoded values.
+    if not ctx.output_dir:
+        return []
+    return _check_skill_sections(ctx.output_dir)
+
+
+def _run_skill_lint(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # skill-creator T4 (issue #27): thresholds are imported from
+    # skill_creator constants — single source, no hardcoded copies.
+    if not ctx.output_dir:
+        return []
+    return _check_skill_lint(ctx.output_dir)
+
+
+def _run_provenance_backstop(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # 他山之石: provenance links the submits validate — lint backstops
+    # hand-written/hand-edited assets (warning-only, hint-only).
+    if not ctx.output_dir:
+        return []
+    return _check_provenance_backstop(ctx.output_dir)
+
+
+def _run_okf_conformance(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_okf_conformance(
+        ctx.output_dir,
+        skip_notes_staleness=("stale_notes" in ctx.checks),
+    )
+
+
+def _run_layout_violations(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Centralized-layout discipline (ticket 09): gated so non-centralized
+    # corpora never see these checks.
+    if not ctx.output_dir:
+        return []
+    from codewiki.mcp.tools.workspace_layout import is_centralized_corpus
+
+    if not is_centralized_corpus(ctx.output_dir):
+        return []
+    return _check_layout_violations(ctx.output_dir)
+
+
+def _run_team_layout_gitignore(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Team-layout Phase 1 (D1): rebuildable derived files must stay untracked.
+    if not ctx.output_dir:
+        return []
+    return _check_team_layout_gitignore(ctx.output_dir)
+
+
+def _run_open_conflicts(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_open_conflicts(ctx.output_dir)
+
+
+def _run_threshold_drift(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # ADR-0013: scans CodeWiki's own source copy, not the wiki tree —
+    # output_dir only gates whether lint runs at all.
+    if not ctx.output_dir:
+        return []
+    return _check_threshold_drift(ctx.output_dir)
+
+
+# 检查名 → runner。新增检查在此注册一行，handle_lint_wiki 零改动。
+_CHECK_RUNNERS: Dict[str, Any] = {
+    "stale_refs": _run_stale_refs,
+    "broken_links": _run_broken_links,
+    "undocumented": _run_undocumented,
+    "cycles": _run_cycles,
+    "isolated_components": _run_isolated_components,
+    "coverage": _run_coverage,
+    "orphan_pages": _run_orphan_pages,
+    "no_outlinks": _run_no_outlinks,
+    "missing_aliases": _run_missing_aliases,
+    "stale_sources": _run_stale_sources,
+    "superseded_pages": _run_superseded_pages,
+    "overview_stale": _run_overview_stale,
+    "unsupported_claims": _run_unsupported_claims,
+    "stale_evidence": _run_stale_evidence,
+    "stale_notes": _run_stale_notes,
+    "note_clusters": _run_note_clusters,
+    "low_adoption": _run_low_adoption,
+    "scenario_capacity": _run_scenario_capacity,
+    "scenario_orphan": _run_scenario_orphan,
+    "skill_sections": _run_skill_sections,
+    "skill_lint": _run_skill_lint,
+    "provenance_backstop": _run_provenance_backstop,
+    "okf_conformance": _run_okf_conformance,
+    "layout_violations": _run_layout_violations,
+    "team_layout_gitignore": _run_team_layout_gitignore,
+    "open_conflicts": _run_open_conflicts,
+    "threshold_drift": _run_threshold_drift,
+}
+
+
 def handle_lint_wiki(
     arguments: Dict[str, Any],
     store: SessionStore,
@@ -2725,128 +2972,22 @@ def handle_lint_wiki(
                 }
             )
 
-    # Run selected checks
-    if "stale_refs" in checks and output_dir:
-        all_issues.extend(_check_stale_refs(output_dir, module_tree))
-
-    if "broken_links" in checks and output_dir:
-        all_issues.extend(_check_broken_links(output_dir))
-
-    if "undocumented" in checks:
-        threshold = 5
-        # Read threshold from schema if available
-        if output_dir:
-            try:
-                import yaml
-                from codewiki.src.config import SCHEMA_FILENAME
-
-                schema_path = output_dir / SCHEMA_FILENAME
-                if schema_path.exists():
-                    schema = yaml.safe_load(schema_path.read_text(encoding="utf-8"))
-                    threshold = schema.get("lint", {}).get("high_impact_threshold", 5)
-            except Exception:
-                pass
-        all_issues.extend(_check_undocumented(components, module_tree, threshold))
-
-    if "cycles" in checks:
-        all_issues.extend(_check_cycles(components))
-
-    if "isolated_components" in checks:
-        all_issues.extend(_check_isolated_components(components))
-
-    if "coverage" in checks:
-        all_issues.extend(_check_coverage(components, module_tree, output_dir))
-
-    # LLM Wiki checks (build the anchor map once and reuse it)
-    _anchor_map = None
-    if "orphan_pages" in checks and output_dir:
-        _anchor_map = _build_anchor_map(output_dir)
-        all_issues.extend(_check_orphan_pages(output_dir, _anchor_map))
-
-    if "no_outlinks" in checks and output_dir:
-        if _anchor_map is None:
-            _anchor_map = _build_anchor_map(output_dir)
-        all_issues.extend(_check_no_outlinks(output_dir, _anchor_map))
-
-    if "missing_aliases" in checks and output_dir:
-        all_issues.extend(_check_missing_aliases(output_dir))
-
-    if "stale_sources" in checks and output_dir:
-        all_issues.extend(_check_stale_sources(output_dir))
-
-    if "superseded_pages" in checks and output_dir:
-        all_issues.extend(_check_superseded_pages(output_dir))
-
-    if "overview_stale" in checks and output_dir:
-        all_issues.extend(_check_overview_stale_lint(output_dir))
-
-    if "unsupported_claims" in checks and output_dir:
-        all_issues.extend(_check_unsupported_claims(output_dir))
-
-    if "stale_evidence" in checks and output_dir:
-        all_issues.extend(_check_stale_evidence(output_dir))
-
-    if "stale_notes" in checks and output_dir:
-        # Config (type-aware windows + retrieval-defer) is read from
-        # schema.yaml inside the check; dispatch passes no hardcoded values.
-        all_issues.extend(_check_stale_notes(output_dir))
-
-    if "note_clusters" in checks and output_dir:
-        all_issues.extend(_check_note_clusters(output_dir))
-
-    if "low_adoption" in checks and output_dir:
-        # Config (min_hits/max_adopted/recent_days) is read from schema.yaml
-        # inside the check; dispatch passes no hardcoded values.
-        all_issues.extend(_check_low_adoption(output_dir))
-
-    if "scenario_capacity" in checks and output_dir:
-        all_issues.extend(_check_scenario_capacity(output_dir))
-
-    if "scenario_orphan" in checks and output_dir:
-        all_issues.extend(_check_scenario_orphan(output_dir))
-
-    if "skill_sections" in checks and output_dir:
-        # skill-creator (issue #24): required-section list is read from
-        # schema.yaml inside the check; dispatch passes no hardcoded values.
-        all_issues.extend(_check_skill_sections(output_dir))
-
-    if "skill_lint" in checks and output_dir:
-        # skill-creator T4 (issue #27): thresholds are imported from
-        # skill_creator constants — single source, no hardcoded copies.
-        all_issues.extend(_check_skill_lint(output_dir))
-
-    if "provenance_backstop" in checks and output_dir:
-        # 他山之石: provenance links the submits validate — lint backstops
-        # hand-written/hand-edited assets (warning-only, hint-only).
-        all_issues.extend(_check_provenance_backstop(output_dir))
-
-    if "okf_conformance" in checks and output_dir:
-        all_issues.extend(
-            _check_okf_conformance(
-                output_dir,
-                skip_notes_staleness=("stale_notes" in checks),
-            )
-        )
-
-    # Centralized-layout discipline (ticket 09): gated so non-centralized
-    # corpora never see these checks.
-    if "layout_violations" in checks and output_dir:
-        from codewiki.mcp.tools.workspace_layout import is_centralized_corpus
-
-        if is_centralized_corpus(output_dir):
-            all_issues.extend(_check_layout_violations(output_dir))
-
-    # Team-layout Phase 1 (D1): rebuildable derived files must stay untracked.
-    if "team_layout_gitignore" in checks and output_dir:
-        all_issues.extend(_check_team_layout_gitignore(output_dir))
-
-    if "open_conflicts" in checks and output_dir:
-        all_issues.extend(_check_open_conflicts(output_dir))
-
-    if "threshold_drift" in checks and output_dir:
-        # ADR-0013: scans CodeWiki's own source copy, not the wiki tree —
-        # output_dir only gates whether lint runs at all.
-        all_issues.extend(_check_threshold_drift(output_dir))
+    # Run selected checks via the registry (single dispatch point).
+    # Special cases (undocumented threshold, okf_conformance param,
+    # layout gating, anchor_map sharing) live in their runner entries.
+    ctx = _LintContext(
+        output_dir=output_dir,
+        module_tree=module_tree,
+        components=components,
+        checks=set(checks),
+    )
+    # dict.fromkeys 保序去重：调用方传重复检查名（如 ["cycles","cycles"]）
+    # 时同一检查只执行一次，issues 不翻倍。
+    for check_name in dict.fromkeys(checks):
+        runner = _CHECK_RUNNERS.get(check_name)
+        if runner is None:
+            continue
+        all_issues.extend(runner(ctx))
 
     # Deduplicate: if a link is already reported as stale_refs, don't also
     # report it as broken_links (same file + line = same underlying problem).
