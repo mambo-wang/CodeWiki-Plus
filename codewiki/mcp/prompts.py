@@ -497,7 +497,7 @@ def _prompt_generate_wiki(args: dict[str, str]) -> str:
 ## 步骤 6: 质检与关闭（强制，不可跳过）
 - 调用 lint_wiki(repo_path="{repo_path}") 检查一致性
 - 修复发现的问题（edit_doc_file）
-- 调用 close_session(repo_path="{repo_path}") 完成（触发索引重建、AGENTS.md 注入、构建 BM25 搜索索引与 wikilink 图）
+- 调用 close_session(repo_path="{repo_path}", update_agents_md=true) 完成（触发索引重建、AGENTS.md 注入、构建 BM25 搜索索引与 wikilink 图）；`update_agents_md` 默认 false，不传则跳过 AGENTS.md 注入
 - 注意：close_session 是整条流水线的强制终态步骤。只有它执行后 query_wiki 才能检索到内容；漏掉它会导致 Wiki 不可搜索，且本流程视为未完成。
 
 ## 注意事项

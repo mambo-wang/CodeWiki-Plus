@@ -280,7 +280,9 @@ def sync_repo(repo_path: Path, options: SkillSyncOptions) -> SkillSyncResult:
                 continue
             if skill_path.exists() and not options.force:
                 raise SkillSyncError(
-                    f"managed skill {skill_path} was modified; rerun with --force to replace it"
+                    f"managed skill {skill_path} was modified; your changes will be "
+                    "overwritten — back them up first if you want to keep them, "
+                    "then rerun with --force to replace it"
                 )
             skill_dir.mkdir(parents=True, exist_ok=True)
             skill_path.write_text(content, encoding="utf-8")

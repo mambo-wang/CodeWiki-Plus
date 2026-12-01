@@ -228,6 +228,17 @@ Agent 会自动按照以下流程工作：
 阶段 5: 调用 close_session 释放资源，构建搜索索引
 ```
 
+### 升级
+
+无论通过哪种方式接入（codewiki-setup 技能或手动安装），升级都是同一条命令路径：
+
+```bash
+pip install --upgrade codewiki-plus
+codewiki setup
+```
+
+重跑 `codewiki setup` 是幂等的：它会自动刷新 `codewiki-*` 技能快照、AGENTS.md 中由 CodeWiki 托管的标记块（任务记忆引导段与「CodeWiki LLM Wiki」使用段）以及 hook 接线，使这些内容与安装的包版本对齐。被手工修改过的托管内容会被拦下并提示——确认放弃手工改动请加 `--force` 覆盖。多仓工作区的 AGENTS.md 由 `init_workspace` 在 setup 的 multi 流程中刷新。
+
 生成的文档结构：
 
 ```
@@ -1042,6 +1053,17 @@ Stage 3: Document each module leaf-first
 Stage 4: Generate repository overview (overview.md)
 Stage 5: Call close_session to free resources, build search index
 ```
+
+### Upgrade
+
+Regardless of how you installed (codewiki-setup skill or manual), upgrading follows the same command path:
+
+```bash
+pip install --upgrade codewiki-plus
+codewiki setup
+```
+
+Re-running `codewiki setup` is idempotent: it refreshes the `codewiki-*` skill snapshots, the CodeWiki-managed marked blocks in AGENTS.md (task-memory guidance block and the "CodeWiki LLM Wiki" usage block), and hook wiring, keeping them aligned with the installed package version. Manually modified managed content is blocked with a hint — pass `--force` to overwrite if you accept losing your edits. For multi-repo workspaces, AGENTS.md is refreshed by `init_workspace` during setup's multi flow.
 
 ### MCP Tools
 
