@@ -5,10 +5,10 @@ tags:
 - decision
 metadata:
   date: 2026-09-19
-  confidence_level: weak
+  confidence_level: shadow
   related_modules:
   - mcp
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -17,6 +17,7 @@ stale_after: '2027-09-20'
 verified:
 - by: human:wangbao
   at: '2026-09-20T02:38:19Z'
+reject_reason: consolidated into 竞品调研与借鉴方法
 ---
 
 ## 背景

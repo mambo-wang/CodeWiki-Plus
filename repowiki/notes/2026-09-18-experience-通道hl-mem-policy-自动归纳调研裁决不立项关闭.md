@@ -5,7 +5,7 @@ tags:
 - decision
 metadata:
   date: 2026-09-18
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 他山之石
   source_session: 94e1e091eed24b5cbd93153da2656197
   related_modules:
@@ -14,7 +14,7 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-3b1d9b.md
   scene: 他山之石竞品调研：HL-Mem 遗留候选裁决
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -26,6 +26,7 @@ verified:
   at: '2026-09-18T09:47:10Z'
 - by: human:wangbao
   at: '2026-09-19T01:21:43Z'
+reject_reason: consolidated into 竞品调研与借鉴方法
 ---
 
 ## 背景

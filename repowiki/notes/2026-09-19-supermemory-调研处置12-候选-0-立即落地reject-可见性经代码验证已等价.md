@@ -9,7 +9,7 @@ aliases:
 - declined 即 forgotten 等价验证
 metadata:
   date: 2026-09-19
-  confidence_level: strong
+  confidence_level: shadow
   task_id: 他山之石
   related_modules:
   - retrieval
@@ -17,7 +17,7 @@ metadata:
   - distill_conversation
   verification:
     reviewed_by: human:iamwangbao-163-com
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -26,6 +26,7 @@ stale_after: '2027-09-19'
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-09-19T14:41:54Z'
+reject_reason: consolidated into 竞品调研与借鉴方法
 ---
 
 ## 背景

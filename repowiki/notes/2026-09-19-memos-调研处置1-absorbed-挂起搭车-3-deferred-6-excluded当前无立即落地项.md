@@ -9,7 +9,7 @@ tags:
 - toolannotations
 metadata:
   date: 2026-09-19
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 他山之石
   source_session: d30d6164edba4f13ada8ca7a51b8ac13
   related_modules:
@@ -17,7 +17,7 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-dfaba1.md
   scene: 他山之石竞品调研
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -27,6 +27,7 @@ origin: conversation
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-09-19T14:41:54Z'
+reject_reason: consolidated into 竞品调研与借鉴方法
 ---
 
 ## 背景

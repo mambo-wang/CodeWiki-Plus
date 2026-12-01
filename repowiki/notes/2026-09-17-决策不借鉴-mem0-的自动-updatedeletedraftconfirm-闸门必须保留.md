@@ -5,10 +5,10 @@ tags:
 - general
 metadata:
   date: 2026-09-17
-  confidence_level: weak
+  confidence_level: shadow
   task_id: OpenWiki-竞品调研
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working.md
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -18,6 +18,7 @@ origin: conversation
 verified:
 - by: human:wangbao
   at: '2026-09-20T02:38:19Z'
+reject_reason: consolidated into 竞品调研与借鉴方法
 ---
 
 

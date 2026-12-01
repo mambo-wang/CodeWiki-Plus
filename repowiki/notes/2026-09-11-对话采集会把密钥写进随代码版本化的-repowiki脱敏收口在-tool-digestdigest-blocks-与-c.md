@@ -10,12 +10,12 @@ metadata:
   - MCP_Tools_Knowledge
   severity: medium
   source_ref: conversations/conv-继续调研-c2bc52.md
-  confidence_level: weak
+  confidence_level: shadow
   disposition:
     verdict: deferred
     at: '2026-09-20'
     reason: 脱敏收口决策已有实现，但收口点完备性验证未完成，等验证后归入对话蒸馏管线场景块
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.9.0
@@ -25,6 +25,7 @@ origin: conversation
 verified:
 - by: human:mambo-wang
   at: '2026-09-12T00:57:12Z'
+reject_reason: consolidated into 竞品调研与借鉴方法
 ---
 
 ## Background

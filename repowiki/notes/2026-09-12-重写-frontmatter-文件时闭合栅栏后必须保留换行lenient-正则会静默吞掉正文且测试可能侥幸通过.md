@@ -15,8 +15,8 @@ metadata:
   - frontmatter
   - note_writer
   severity: medium
-  confidence_level: weak
-status: stable
+  confidence_level: shadow
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.9.0
@@ -25,6 +25,7 @@ stale_after: '2027-03-11'
 verified:
 - by: human:mambo-wang
   at: '2026-09-12T02:18:56Z'
+reject_reason: consolidated into Wiki页面生成约定与数据结构
 ---
 
 ## 背景

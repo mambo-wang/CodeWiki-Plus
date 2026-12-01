@@ -8,7 +8,7 @@ tags:
 - pitfall
 metadata:
   date: 2026-09-18
-  confidence_level: weak
+  confidence_level: shadow
   source_session: 7245f28d19714f71bca1abdd87568f23
   related_modules:
   - cli
@@ -17,7 +17,7 @@ metadata:
   scene: hook 接线 / CLI 使用
   compiled_into:
   - skills/windows-dev-env/SKILL.md
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -28,9 +28,9 @@ verified:
 - by: human:wangbao
   at: '2026-09-18T01:46:12Z'
 source_conversations:
-- conversations/conv-user_command-commands-codewiki-初始化单仓Wiki工作区-请为项目初始化-Wiki-工作区-560d5c.md
-source_conversations: ['conversations/conv-user_command-commands-codewiki-启用-禁用任务管理（跨会话任务记忆）-管理-team-me-0e532c.md', 'conversations/conv-codewiki启用任务管理.md']
-
+- conversations/conv-user_command-commands-codewiki-启用-禁用任务管理（跨会话任务记忆）-管理-team-me-0e532c.md
+- conversations/conv-codewiki启用任务管理.md
+reject_reason: consolidated into 发布与依赖治理方法
 ---
 
 ## 背景

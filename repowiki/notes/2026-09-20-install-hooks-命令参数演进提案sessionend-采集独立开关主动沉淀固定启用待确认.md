@@ -8,7 +8,7 @@ tags:
 - ADR-0014
 metadata:
   date: 2026-09-20
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 产品维护
   source_session: 7c6e728aee994ae8ac04574de53d3cfd
   related_modules:
@@ -17,7 +17,7 @@ metadata:
   severity: medium
   source_ref: conversations/conv-user_command-commands-codewiki-启用-禁用任务管理（跨会话任务记忆）-管理-team-me-37c9c2.md
   scene: 产品维护/接线档位
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -27,6 +27,7 @@ origin: conversation
 verified:
 - by: codewiki/5.13.0
   at: '2026-09-23T07:28:51Z'
+reject_reason: consolidated into 发布与依赖治理方法
 ---
 
 ## Background
