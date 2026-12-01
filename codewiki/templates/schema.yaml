@@ -81,7 +81,7 @@ conventions:
   # 类型感知的新鲜度窗口（新鲜度机制专项，docs/新鲜度机制设计方案.md）。
   # 笔记的 stale_after 在 ingest/confirm 时按 note_type 查表计算：
   # confirm 之后，该类知识在窗口内视为新鲜；超窗后进入 lint 的 stale_notes
-  # 复核提醒（confirm_note 续期 或 reject_note 退役），而不是自动作废。
+  # 复核提醒（confirm_note 续期 或 retire_note 退役），而不是自动作废。
   # 回退链：by_type[type] → default_window_days → default_stale_days → 90。
   freshness:
     default_window_days: 180    # 全局默认窗口（by_type 缺省类型用）

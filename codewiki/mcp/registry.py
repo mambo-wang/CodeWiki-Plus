@@ -1550,10 +1550,14 @@ _register(
     Tool(
         name="reject_note",
         description=(
-            "Reject a draft note, excluding it from future query_wiki results. "
-            "The note file is preserved but marked as deprecated (OKF v0.2 lifecycle) "
-            "with an optional reason. "
-            "Use when an LLM-generated note contains incorrect or duplicate information."
+            "Reject a draft note after review: soft-delete the file into "
+            "repowiki/.trash/ (excluded from search and index.md). The "
+            "reject_reason is stamped into the trashed copy for audit. "
+            "Use when a review says the note is wrong or unwanted — a "
+            "rejected draft is not knowledge. To retire a note that was "
+            "absorbed into a scene block / superseded / outdated (keep the "
+            "file on disk marked deprecated for provenance), use "
+            "retire_note instead."
         ),
         inputSchema={
             "type": "object",
@@ -1575,6 +1579,40 @@ _register(
         },
     ),
     handler_path="codewiki.mcp.tools.note_lifecycle:handle_reject_note",
+    mode="thread",
+)
+
+_register(
+    Tool(
+        name="retire_note",
+        description=(
+            "Retire a note (absorbed into a scene block / superseded / "
+            "outdated): keep the file on disk, mark it deprecated with "
+            "confidence_level=shadow (excluded from query_wiki results, "
+            "provenance chain preserved). Absorption retirement convention: "
+            "reason='consolidated into <scene title>'. Use reject_note "
+            "instead for review rejections (that deletes the file)."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "repo_path": {
+                    "type": "string",
+                    "description": "Repository path. Derives output_dir = repo_path/repowiki.",
+                },
+                "note_file": {
+                    "type": "string",
+                    "description": "Note filename relative to notes/ directory",
+                },
+                "reason": {
+                    "type": "string",
+                    "description": "Optional reason for retirement (e.g. 'consolidated into <scene title>')",
+                },
+            },
+            "required": ["note_file"],
+        },
+    ),
+    handler_path="codewiki.mcp.tools.note_lifecycle:handle_retire_note",
     mode="thread",
 )
 

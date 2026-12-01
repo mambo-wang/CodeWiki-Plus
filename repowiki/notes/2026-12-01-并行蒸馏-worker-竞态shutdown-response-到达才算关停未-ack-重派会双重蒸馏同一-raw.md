@@ -1,22 +1,30 @@
 ---
 type: pitfall
-title: "并行蒸馏 worker 竞态：shutdown_response 到达才算关停，未 ack 重派会双重蒸馏同一 raw"
-tags: ["codewiki", "pitfall"]
+title: 并行蒸馏 worker 竞态：shutdown_response 到达才算关停，未 ack 重派会双重蒸馏同一 raw
+tags:
+- codewiki
+- pitfall
 metadata:
   date: 2026-12-01
   confidence_level: weak
   task_id: 发版本
-  source_session: "8629f2a0032a43dab57de557aad69f7b"
-  related_modules: ["distill_conversation", "team-memory"]
+  source_session: 8629f2a0032a43dab57de557aad69f7b
+  related_modules:
+  - distill_conversation
+  - team-memory
   severity: medium
-  source_ref: "conversations/conv-@command-windows-python-release-发布小版本5.17.1-bed4a8.md"
-  scene: "多智能体蒸馏协作"
-status: draft
+  source_ref: conversations/conv-@command-windows-python-release-发布小版本5.17.1-bed4a8.md
+  scene: 多智能体蒸馏协作
+status: stable
 author: iamwangbao-163-com
-generated: { by: codewiki/5.17.1, at: 2026-12-01T05:53:43Z }
-stale_after: 2027-05-30
+generated:
+  by: codewiki/5.17.1
+  at: 2026-12-01 05:53:43+00:00
+stale_after: '2027-05-30'
 origin: conversation
-
+verified:
+- by: codewiki/5.17.1
+  at: '2026-12-01T06:30:27Z'
 ---
 
 ## Background

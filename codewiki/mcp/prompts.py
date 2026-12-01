@@ -679,7 +679,7 @@ def _prompt_retract_source(args: dict[str, str]) -> str:
 
 ## 不要用它做的两件事
 - **换新版本**：不必先撤回——直接 `ingest_source(..., name="<同名>", overwrite=true)`，旧 raw 文件会自动进 `.trash`；只有"连 name 也要换"才需要 `retract_source` 后重新导入
-- **删笔记 / 删 wiki 页面**：笔记走 `reject_note`（置 `deprecated`，从检索剔除）；wiki 页面没有删除工具，`edit_doc_file` 只有 str_replace / insert / undo
+- **删笔记 / 删 wiki 页面**：笔记走 `reject_note`（移入 `.trash/` 软删除，从检索剔除）；退役（被吸收/被取代/过时）走 `retire_note`（置 `deprecated`，文件保留供溯源）；wiki 页面没有删除工具，`edit_doc_file` 只有 str_replace / insert / undo
 
 ## 注意事项
 - 不要用 `rm` 直接删 `raw/sources/` 下的文件：会留下悬空 `source_refs` 与失效 registry 条目，且 BM25 索引不会重建
@@ -1392,7 +1392,7 @@ def _prompt_distill_conversations(args: dict[str, str]) -> str:
 工具对每条 submit 都会：与已有笔记去重、经 ingest_note 写入草稿（status=draft）、将任务记忆直写落盘到当前用户的 memories/<user_id>.md（`memories_written` 报告条数）、标记/删除已处理的 raw 文件并重建检索索引。结果按 capture 报告：新建笔记数 / 去重抑制数 / 合并数 / 落盘记忆数。
 
 ## 步骤 4: 与用户评审（必须）
-逐条展示产出的草稿（标题 + 一句话摘要），询问用户保留哪些。对接受的笔记调用 `confirm_note`，对拒绝的调用 `reject_note`。**绝不静默确认**——草稿评审是知识飞轮的质量闸门（笔记进全局检索库）；任务记忆无此闸门，蒸馏时已直写落盘，下次 `get_task_context` 自动可见。
+逐条展示产出的草稿（标题 + 一句话摘要），询问用户保留哪些。对接受的笔记调用 `confirm_note`，对拒绝的调用 `reject_note`（文件移入 `.trash/` 软删除）。**绝不静默确认**——草稿评审是知识飞轮的质量闸门（笔记进全局检索库）；任务记忆无此闸门，蒸馏时已直写落盘，下次 `get_task_context` 自动可见。
 
 ## 备选：后台 worker（Mode B）
 仅当 MCP server 进程配置了 MAIN_MODEL / LLM_BASE_URL / LLM_API_KEY 环境变量时，可改用 distill_conversation(run_in_background=true)，轮询 `repowiki/distill-jobs.json` 直到 status=completed，再执行步骤 4。IDE Agent 优先使用上面的 prepare/submit 流程。"""
@@ -1480,7 +1480,7 @@ def _prompt_consolidate_knowledge(args: dict[str, str]) -> str:
 5. 新旧知识矛盾时写入"演化记录/待确认问题"，不要静默覆盖
 
 ## 步骤 3：退役被吸收的笔记
-对被场景块**完全吸收**的源笔记调用 `reject_note(note_file=..., reason="consolidated into <场景块标题>")`，使其退出检索。部分吸收的笔记保留。
+对被场景块**完全吸收**的源笔记调用 `retire_note(note_file=..., reason="consolidated into <场景块标题>")`，使其退出检索。部分吸收的笔记保留。
 
 ## 步骤 3.5：给未入选的候选一个去向
 每条 pending 候选都必须有明确归宿，**不允许无声跳过**：

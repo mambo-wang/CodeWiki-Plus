@@ -95,7 +95,7 @@ conventions:
   # A note's stale_after is computed from the by_type table at ingest/confirm:
   # after confirmation, that knowledge counts as fresh within the window; past
   # the window it enters lint's stale_notes review reminder (renew with
-  # confirm_note or retire with reject_note) — it is never auto-invalidated.
+  # confirm_note or retire with retire_note) — it is never auto-invalidated.
   # Fallback chain: by_type[type] → default_window_days → default_stale_days → 90.
   freshness:
     default_window_days: 180    # global default window (for types absent from by_type)

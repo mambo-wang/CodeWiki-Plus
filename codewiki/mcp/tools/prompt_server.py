@@ -1355,7 +1355,7 @@ def _resolve_prompt(prompt_type: str, variables: Dict[str, Any]) -> str:
             "5. Keeps `related_modules` as the union of all originals\n\n"
             "### Step 4: Execute\n\n"
             "1. Call `ingest_note` with the merged content (same note_type, status='draft')\n"
-            "2. Call `reject_note` on each original note with reason='consolidated into <new-title>'\n"
+            "2. Call `retire_note` on each original note with reason='consolidated into <new-title>'\n"
             "3. Run `lint_wiki(checks=['note_clusters'])` to verify the cluster is resolved\n\n"
             "**Principle**: The merged note should be the single source of truth. "
             "A future reader should never need to consult the originals."

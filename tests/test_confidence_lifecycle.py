@@ -119,6 +119,22 @@ def test_reject_writes_shadow(tmp_path):
     note = _note_name(r)
     _call(nl.handle_confirm_note, repo_path=str(tmp_path), note_file=note)
     res = _call(nl.handle_reject_note, repo_path=str(tmp_path), note_file=note, reason="内容有误")
+    # reject = review rejection → soft-delete into .trash/ (file gone from notes/)
+    assert res["status"] == "deleted"
+    assert not (tmp_path / "repowiki" / "notes" / note).exists()
+    trashed = tmp_path / "repowiki" / ".trash" / note
+    assert trashed.exists()
+    fm = _fm_of(tmp_path, f".trash/{note}")
+    assert fm["status"] == "deprecated"
+    assert _confidence(fm) == "shadow"
+
+
+def test_retire_writes_shadow(tmp_path):
+    r = _ingest(tmp_path, "退役笔记")
+    note = _note_name(r)
+    _call(nl.handle_confirm_note, repo_path=str(tmp_path), note_file=note)
+    res = _call(nl.handle_retire_note, repo_path=str(tmp_path), note_file=note, reason="被新结论取代")
+    # retire = absorbed/superseded → file kept on disk marked deprecated
     assert res["status"] == "deprecated"
     fm = _fm_of(tmp_path, f"notes/{note}")
     assert fm["status"] == "deprecated"

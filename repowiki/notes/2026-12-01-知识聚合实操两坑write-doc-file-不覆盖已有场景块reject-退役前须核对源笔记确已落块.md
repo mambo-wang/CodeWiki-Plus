@@ -1,22 +1,31 @@
 ---
 type: pitfall
-title: "知识聚合实操两坑：write_doc_file 不覆盖已有场景块；reject 退役前须核对源笔记确已落块"
-tags: ["codewiki", "pitfall"]
+title: 知识聚合实操两坑：write_doc_file 不覆盖已有场景块；reject 退役前须核对源笔记确已落块
+tags:
+- codewiki
+- pitfall
 metadata:
   date: 2026-12-01
   confidence_level: weak
   task_id: 发版本
-  source_session: "8629f2a0032a43dab57de557aad69f7b"
-  related_modules: ["consolidate_notes", "write_doc_file", "edit_doc_file"]
+  source_session: 8629f2a0032a43dab57de557aad69f7b
+  related_modules:
+  - consolidate_notes
+  - write_doc_file
+  - edit_doc_file
   severity: medium
-  source_ref: "conversations/conv-@command-windows-python-release-发布小版本5.17.1-bed4a8.md"
-  scene: "知识聚合"
-status: draft
+  source_ref: conversations/conv-@command-windows-python-release-发布小版本5.17.1-bed4a8.md
+  scene: 知识聚合
+status: stable
 author: iamwangbao-163-com
-generated: { by: codewiki/5.17.1, at: 2026-12-01T05:54:03Z }
-stale_after: 2027-05-30
+generated:
+  by: codewiki/5.17.1
+  at: 2026-12-01 05:54:03+00:00
+stale_after: '2027-05-30'
 origin: conversation
-
+verified:
+- by: codewiki/5.17.1
+  at: '2026-12-01T06:30:42Z'
 ---
 
 ## Background

@@ -1856,7 +1856,7 @@ def _check_skill_sections(output_dir: Path) -> List[Dict[str, Any]]:
 
 # Absorption keywords in the retirement reason: a deprecated source whose
 # reject_reason carries one of these was absorbed into a scene/skill (normal
-# lifecycle), NOT invalidated.  Data fact: reject_note writes the reason to
+# lifecycle), NOT invalidated.  Data fact: retire_note writes the reason to
 # the TOP-LEVEL reject_reason field, Chinese («聚合进场景：…») or English
 # ('consolidated into …'); metadata.disposition.reason is a legacy fallback.
 _PROVENANCE_ABSORB_WORDS = ("聚合", "吸收", "consolidated", "并入", "成块", "归入", "合并进")

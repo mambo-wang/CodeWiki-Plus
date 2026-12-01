@@ -543,7 +543,7 @@ def main():
         okf_note2[:400],
     )
 
-    # reject_note marks the duplicate note as deprecated
+    # reject_note soft-deletes the duplicate note into .trash/
     dup_note_path = Path(note_dup.get("note_path", ""))
     if dup_note_path.exists():
         reject_result = json.loads(
@@ -557,12 +557,18 @@ def main():
             )
         )
         check(
-            "reject_note returns deprecated",
-            reject_result.get("status") == "deprecated",
+            "reject_note returns deleted",
+            reject_result.get("status") == "deleted",
             str(reject_result),
         )
-        dup_note = dup_note_path.read_text(encoding="utf-8")
-        check("rejected note marked deprecated", "status: deprecated" in dup_note, dup_note[:400])
+        check(
+            "rejected note moved to .trash/",
+            not dup_note_path.exists()
+            and (output_dir / ".trash" / dup_note_path.name).exists(),
+            str(reject_result),
+        )
+        trashed = (output_dir / ".trash" / dup_note_path.name).read_text(encoding="utf-8")
+        check("rejected note marked deprecated", "status: deprecated" in trashed, trashed[:400])
 
     # wiki/index.md declares okf_version (§12)
     okf_index = wiki_index_path.read_text(encoding="utf-8")
