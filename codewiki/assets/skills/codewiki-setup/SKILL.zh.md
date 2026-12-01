@@ -1,5 +1,5 @@
 ---
-name: codewiki-一键安装或升级CodeWiki并接线当前项目
+name: codewiki-setup
 description: "手动升级 codewiki-plus 并刷新技能，幂等接线单仓或多仓工作区（模式确认、hook、MCP、技能与业务仓登记）"
 disable-model-invocation: true
 ---

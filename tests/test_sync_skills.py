@@ -74,8 +74,10 @@ def test_static_setup_skill_in_render_set():
     by_dir = {dir_name: content for dir_name, _, content in rendered}
     assert "codewiki-setup" in by_dir
     content = by_dir["codewiki-setup"]
-    # zh：静态资产 name 同步本地化（目录名不变）
-    assert content.startswith("---\nname: codewiki-一键安装或升级CodeWiki并接线当前项目\n")
+    # 静态资产 name 恒为 kebab：codewiki-setup 由技能市场独立发布，
+    # name 须与目录名一致（ADR-0019 修订 2026-12-01）；
+    # 「zh 用中文标题」条款仅适用于 _PROMPT_REGISTRY 编译产物。
+    assert content.startswith("---\nname: codewiki-setup\n")
     assert "disable-model-invocation: true" in content
     assert "pip install --upgrade codewiki-plus" in content
     assert "codewiki setup" in content

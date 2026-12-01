@@ -164,3 +164,7 @@ upstream 合并后 OCR 评审完成并修复：#3 cache.py candidate_limit=None 
 ### 2026-12-01 13:14 #acio
 
 升级链路 5 项实施完成（86 测试全过 + okf 127/127 + ruff/mypy 变更文件干净）：①setup.py 加 _run_agents_md_segment（module_tree.json 存在才刷新主段，拦手改+--force）；②close_session.py 注入时读盘传 module_tree（修清单抹空 bug）；③prompts.py 工作流正文补 update_agents_md=true 说明；④skill_sync.py+agents_md.py 拦截文案给下一步指引；⑤README 中英双语升级小节。测试：test_setup.py 新增 3 场景（无 wiki 跳过/有 wiki 刷新/手改拦截）。未提交，待用户验收。
+
+### 2026-12-01 13:52 #n6of
+
+「日常维护」任务已归档（complete_task，2026-12-01）：status=completed，不再出现在新会话任务选择框；task.md 与 memories/ 保留在 repowiki/tasks/日常维护/ 可回溯。后续日常维护类工作并入「产品维护」任务。
