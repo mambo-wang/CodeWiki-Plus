@@ -39,6 +39,9 @@ metadata:
   - notes/2026-09-20-提交前清理暂存区测试残留并排除-scratch-与-codebuddyteams-临时目录.md
   - notes/2026-09-18-模拟-sessionend-验证会触发真实采集副作用telemetry-写入自动-commit-与自动-push.md
   - notes/2026-09-18-验证-hook-采集成功不能看-systemmessage-文案实现已改后台派发判定依据是-raw-落盘.md
+  - notes/2026-09-10-设计文档落盘分工docs-存正在想的事方案adrrepowiki-存想明白的结论notequerycomparison.md
+  - notes/2026-09-11-repowikimetatelemetryjsonl-只记-wiki-检索命中不含-mcp-工具调用数据.md
+  - notes/2026-09-12-重写-frontmatter-文件时闭合栅栏后必须保留换行lenient-正则会静默吞掉正文且测试可能侥幸通过.md
 ---
 ## 工作场景
 wiki 页面生成的 OKF/frontmatter 约定、数据结构消费与知识资产治理（模板分发、聚合可审计性、文档质量审计）。适用于撰写/修补 wiki 页面、开发实体概念提取、排查 frontmatter 与模块树、配置聚合与模板分发、执行 consolidate_notes 与 lint_wiki 审计。
@@ -75,6 +78,9 @@ wiki 页面生成的 OKF/frontmatter 约定、数据结构消费与知识资产�
 26. **模拟 SessionEnd 验证会触发真实采集副作用**：写 telemetry、自动 commit、自动 push（把仓库里原本未推送的其他提交一并推上去）——验证前先知晓。
 27. **验证 hook 采集成功不能看 systemMessage 文案**：实现已改后台派发，判定依据是 raw/ 落盘。
 28. **文档质量审计的处置分流**：stale_evidence 哈希漂移 → stamp_evidence 重盖章；正常态不处理；工具侧根因 flag_issue。实测 18 条 warning 全部属哈希漂移。
+29. **设计文档落盘分工**：docs/ 存「正在想的事」（方案/ADR，git 版本化可评审），repowiki/ 存「想明白的结论」（note/query/comparison）——不要二选一，方案正文放 docs/、结论回流 repowiki/。
+30. **遥测范围**：repowiki/.meta/telemetry/*.jsonl 只记 wiki 检索命中（hit/by_file/adopted 三类），不含 MCP 工具调用数据。
+31. **重写 frontmatter 文件时闭合栅栏后必须保留换行**：lenient 正则会静默吞掉正文且测试可能侥幸通过。
 
 ## 判断逻辑
 - 去重三条件：同一真实事物 / 名称变体 / 类型兼容；核心原则 related ≠ same。

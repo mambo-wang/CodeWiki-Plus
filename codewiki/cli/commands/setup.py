@@ -10,8 +10,8 @@ from typing import Any, Optional
 
 import click
 
-from codewiki.cli.commands.sync_skills import sync_repo
 from codewiki.cli.utils.ide_config import IDE_SPECS, detect_ide_dirs, install_for_ide
+from codewiki.cli.utils.skill_sync import SkillSyncError, SkillSyncOptions, sync_repo
 from codewiki.mcp import i18n
 from codewiki.mcp.tools.workspace_bootstrap import (
     handle_add_workspace_repo,
@@ -134,7 +134,14 @@ def _run_skill_segment(
     if ide and not IDE_SPECS[ide].get("dir"):
         click.echo(f"  SKIP: IDE {ide!r} 无仓库配置目录，不支持技能文件")
         return
-    sync_repo(repo_path, lang, ide, dry_run, force=force, prune=False)
+    try:
+        result = sync_repo(
+            repo_path,
+            SkillSyncOptions(lang=lang, ide=ide, dry_run=dry_run, force=force, prune=False),
+        )
+    except SkillSyncError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"  [skills] {result.skill_count} skills -> {result.host_count} host(s)")
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:

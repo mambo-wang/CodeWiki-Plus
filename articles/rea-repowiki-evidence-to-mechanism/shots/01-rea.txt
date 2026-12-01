@@ -1,0 +1,7 @@
+$ REA_BIN="$(npm prefix -g)/bin/rea"; printf "REA "; "$REA_BIN" --version; printf "Qoder CN "; plutil -extract CFBundleShortVersionString raw "/Applications/Qoder CN.app/Contents/Info.plist"; printf "app.asar "; shasum -a 256 "/Applications/Qoder CN.app/Contents/Resources/app.asar" | cut -d" " -f1
+# cwd: /Users/kirito/repos/CodeWiki-Plus
+# exit: 0  duration_ms: 3044  codec: utf-8
+
+REA 6.5.0
+Qoder CN 0.5.18
+app.asar d0a4794ba1876ea5cfc9f7ea2c801538989324fe8be3bf1fe50f6ed18528f9eb

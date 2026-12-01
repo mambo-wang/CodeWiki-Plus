@@ -26,6 +26,7 @@ from codewiki.src.evidence import (
     resource_for,
     verify_entry,
 )
+from codewiki.src.frontmatter import find_frontmatter_end
 
 _CALC = "def add(a, b):\n    return a + b\n\ndef sub(a, b):\n    return a - b\n"
 
@@ -177,6 +178,38 @@ def test_stamp_evidence_rejects_bad_resource(tmp_path):
     assert res["skipped"][0]["reason"].startswith("file not found")
 
 
+def test_stamp_evidence_handles_delimiters_inside_yaml_scalars(tmp_path):
+    repo, od = _mk_repo(tmp_path)
+    page = _write_page(od)
+    page.write_text(
+        '---\ntype: Architecture\ntitle: "Calc --- evidence"\nstatus: stable\n'
+        "---\n\nbody --- preserved\n",
+        encoding="utf-8",
+    )
+    store = SessionStore()
+    args = {
+        "page": "wiki/modules/Calc.md",
+        "evidence": [{"resource": "repo://src/calc.py#L1-L2"}],
+        "output_dir": str(od),
+        "repo_path": str(repo),
+    }
+
+    result = json.loads(handle_stamp_evidence(args, store))
+
+    assert result["stamped"] == {"new": 1, "updated": 0}
+    stamped = page.read_text(encoding="utf-8")
+    end = find_frontmatter_end(stamped)
+    fm = yaml.safe_load(stamped[3:end])
+    assert fm["title"] == "Calc --- evidence"
+    assert fm["sources"][0]["resource"] == "repo://src/calc.py#L1-L2"
+    assert stamped[end + 3 :] == "\n\nbody --- preserved\n"
+    assert _check_stale_evidence(od) == []
+
+    (repo / "src" / "calc.py").write_text("changed\n", encoding="utf-8")
+    issues = _check_stale_evidence(od)
+    assert len(issues) == 1 and "drifted" in issues[0]["message"]
+
+
 # --------------------------------------------------------------------------- #
 # stale_evidence lint
 # --------------------------------------------------------------------------- #
@@ -290,6 +323,59 @@ def test_append_evidence_block():
         append_evidence_block("no fm\n", [{"id": "y", "resource": "y", "content_hash": "z"}])
         == "no fm\n"
     )
+    # 不完整的起始 fence 保持原样，不抛异常。
+    assert (
+        append_evidence_block("---", [{"id": "y", "resource": "y", "content_hash": "z"}]) == "---"
+    )
+
+
+def test_append_evidence_block_preserves_delimiters_inside_yaml_scalars():
+    body = "\n# Calc\n\n正文保留。\n\n---\n\n分隔线之后的正文也保留。\n"
+    content = (
+        "---\n"
+        "type: Module\n"
+        'title: "Calc --- evidence"\n'
+        "description: '描述中的 --- 不是闭合 fence'\n"
+        "status: stable\n"
+        "---" + body
+    )
+    entries = [
+        {
+            "id": "repo://src/calc.py#L1-L2",
+            "resource": "repo://src/calc.py#L1-L2",
+            "content_hash": "sha256:abc",
+        }
+    ]
+
+    out = append_evidence_block(content, entries)
+
+    end = find_frontmatter_end(out)
+    assert end >= 0
+    fm = yaml.safe_load(out[3:end])
+    assert fm["title"] == "Calc --- evidence"
+    assert fm["description"] == "描述中的 --- 不是闭合 fence"
+    assert fm["sources"] == entries
+    assert out[end + 3 :] == body
+
+
+def test_append_evidence_block_preserves_indented_delimiter_in_block_scalar():
+    body = "\n# Calc\n\n正文保留。\n"
+    content = "---\ntype: Module\ntitle: Calc\ndescription: |\n  first\n  ---\n  second\n---" + body
+    entries = [
+        {
+            "id": "e1",
+            "resource": "repo://src/calc.py#L1-L2",
+            "content_hash": "sha256:abc",
+        }
+    ]
+
+    out = append_evidence_block(content, entries)
+
+    end = find_frontmatter_end(out)
+    fm = yaml.safe_load(out[3:end])
+    assert fm["description"] == "first\n---\nsecond\n"
+    assert fm["sources"] == entries
+    assert out[end + 3 :] == body
 
 
 def test_inject_evidence_auto_stamp(tmp_path):
@@ -313,6 +399,42 @@ def test_inject_evidence_auto_stamp(tmp_path):
     )
     issues = _check_stale_evidence(od)
     assert len(issues) == 1 and "drifted" in issues[0]["message"]
+
+
+def test_inject_evidence_rejects_malformed_original_frontmatter(tmp_path):
+    session, repo, od = _session_for_evidence(tmp_path, auto_evidence=True)
+    page = od / "wiki" / "modules" / "Calc.md"
+    original = "---\ntype: Module\ntitle: [unterminated\n---\n\nbody\n"
+    page.write_text(original, encoding="utf-8")
+
+    result = _inject_evidence(session, "Calc.md", page)
+
+    assert result is not None
+    assert result["evidence_stamped"] == 0
+    assert "原始文档" in result["error"]
+    assert "YAML" in result["error"]
+    assert page.read_text(encoding="utf-8") == original
+
+
+def test_inject_evidence_rejects_invalid_yaml_from_appender(tmp_path, monkeypatch):
+    session, repo, od = _session_for_evidence(tmp_path, auto_evidence=True)
+    page = od / "wiki" / "modules" / "Calc.md"
+    original = "---\ntype: Module\ntitle: Calc\n---\n\nbody\n"
+    page.write_text(original, encoding="utf-8")
+
+    def _malformed_append(content, entries):
+        return "---\ntype: Module\ntitle: [unterminated\n---\n\nbody\n"
+
+    monkeypatch.setattr("codewiki.mcp.tools.evidence.append_evidence_block", _malformed_append)
+
+    result = _inject_evidence(session, "Calc.md", page)
+
+    assert result is not None
+    assert result["evidence_stamped"] == 0
+    assert "注入证据后的文档" in result["error"]
+    assert "YAML" in result["error"]
+    assert "Traceback" not in result["error"]
+    assert page.read_text(encoding="utf-8") == original
 
 
 def test_inject_evidence_opt_in(tmp_path):

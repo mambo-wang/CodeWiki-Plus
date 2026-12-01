@@ -31,6 +31,7 @@ metadata:
   - notes/2026-09-18-笔记合并语义update-替换正文会把-stable-笔记降回-draft-需重新确认merge-追加章节保持-stab.md
   - notes/2026-09-19-confirm-note-必须用实际落盘文件名中文长标题截断会导致文件名不匹配报错.md
   - notes/2026-09-18-蒸馏笔记-sessionid-溯源链补全note-session-task-三级可查ingest-note-新增-sou.md
+  - notes/2026-09-11-对话采集会把密钥写进随代码版本化的-repowiki脱敏收口在-tool-digestdigest-blocks-与-c.md
 ---
 ## 工作场景
 `distill_conversation` 蒸馏管线与 `repowiki/raw/` 暂存区生命周期，含委托 subagent 补蒸馏的结果验收。适用于改蒸馏逻辑、排查 raw 去向、宿主 agent 执行 Mode C 批量蒸馏、对话归档与溯源设计。
@@ -55,6 +56,7 @@ metadata:
 14. **蒸馏提取纪律（ADR-0012）**：每条 note 必带 rationale；NEVER compute——只记对话中明说的数字与结论。
 15. **采集层信息丢失不可重放**：capture 落盘前先 digest_blocks，成功结果早已被丢弃——改 tool_digest 只对未来对话有效。
 16. **编辑类工具调用整块丢弃（Tier 1b）**：replace_in_file 等进 `_LOW_SIGNAL_TOOL_NAMES`，调用行+结果行整块丢弃；仅丢结果行（Tier 2）会让结果块丢失工具归属。
+17. **采集脱敏收口**：密钥可能被原样采进随代码版本化的 repowiki（uv publish 命令带 token 原文），脱敏统一收口在 tool_digest.digest_blocks 与 capture_conversation._extract_transcript 两条采集路径调用 stdlib-only 的 secret_redact。
 
 ## 判断逻辑
 - 借鉴外部记忆管线：借分层不借 LLM、借模式不借 hook、借粒度不借无闸门。

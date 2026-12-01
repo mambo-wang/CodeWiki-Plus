@@ -79,6 +79,8 @@ def handle_wiki_stats(
             _conf = _confidence_distribution(output_dir, {})
         except Exception:
             _conf = None
+        # Slice 2: MCP 调用遥测汇总，同样不依赖检索统计（fail-open，零事件 → 不带该段）。
+        _tc = telemetry.tool_call_summary(output_dir)
         return json.dumps(
             {
                 "error": "No retrieval stats found. Run query_wiki first to generate stats.",
@@ -86,6 +88,7 @@ def handle_wiki_stats(
                 **({"aggregation": _agg} if _agg else {}),
                 **({"freshness": _fresh} if _fresh else {}),
                 **({"confidence": _conf} if _conf else {}),
+                **({"tool_calls": _tc} if _tc else {}),
             }
         )
 
@@ -199,6 +202,13 @@ def handle_wiki_stats(
     except Exception:
         outcome = None
 
+    # Slice 2: MCP 调用遥测汇总（成本/健康可见性）。零事件或读失败 → 不带该段。
+    tool_calls = None
+    try:
+        tool_calls = telemetry.tool_call_summary(output_dir)
+    except Exception:
+        tool_calls = None
+
     return json.dumps(
         {
             "total_distinct_queries": total_queries,
@@ -213,6 +223,7 @@ def handle_wiki_stats(
             **({"promotion_candidates": promotion} if promotion else {}),
             **({"confidence": confidence} if confidence else {}),
             **({"outcome": outcome} if outcome else {}),
+            **({"tool_calls": tool_calls} if tool_calls else {}),
         },
         indent=2,
         ensure_ascii=False,

@@ -1,18 +1,20 @@
 """Tests for the `sync-skills` CLI command (ADR-0019)."""
 
-import click
 import pytest
 from click.testing import CliRunner
 
-from codewiki.cli.commands.sync_skills import (
+from codewiki.cli.commands.sync_skills import sync_skills
+from codewiki.cli.utils.skill_sync import (
     _STATIC_SKILL_NAMES,
+    SkillSyncError,
+    SkillSyncOptions,
     _default_arguments,
-    _host_skills_dir,
     _prune_stale_skills,
-    _render_all,
     _render_skill,
-    _resolve_targets,
-    sync_skills,
+    host_skills_dir as _host_skills_dir,
+    render_all as _render_all,
+    resolve_targets as _resolve_targets,
+    sync_repo,
 )
 from codewiki.mcp import i18n
 from codewiki.mcp.prompts import _PROMPT_REGISTRY
@@ -291,9 +293,9 @@ def test_resolve_targets_explicit_ide(tmp_path):
     assert _resolve_targets(str(tmp_path), "qoder") == ["qoder"]
     # codebuddy 是合法显式目标（IDE 只自动映射 prompt→command，无 prompt→skill 通道）
     assert _resolve_targets(str(tmp_path), "codebuddy") == ["codebuddy"]
-    with pytest.raises(click.UsageError):
+    with pytest.raises(SkillSyncError):
         _resolve_targets(str(tmp_path), "unknown-ide")
-    with pytest.raises(click.UsageError):
+    with pytest.raises(SkillSyncError):
         _resolve_targets(str(tmp_path), "qwenwork")  # 无仓库配置目录
 
 
@@ -322,7 +324,7 @@ def test_sync_creates_trae_fallback(tmp_path):
 def test_host_skills_dir(tmp_path):
     assert _host_skills_dir(str(tmp_path), "qoder") == (tmp_path / ".qoder" / "skills")
     assert _host_skills_dir(str(tmp_path), "codebuddy") == (tmp_path / ".codebuddy" / "skills")
-    with pytest.raises(click.UsageError):
+    with pytest.raises(SkillSyncError):
         _host_skills_dir(str(tmp_path), "qwenwork")  # 无仓库配置目录
 
 
@@ -467,3 +469,55 @@ def test_all_descriptions_meet_min_chars(lang):
     for meta in _PROMPT_REGISTRY:
         description = i18n.t(f"prompts.{meta['name']}.description")
         assert len(description) >= 10, f"{meta['name']} description too short"
+
+
+# ---------------------------------------------------------------------------
+# 深模块接口：结构化结果、幂等与错误契约
+# ---------------------------------------------------------------------------
+
+
+def test_sync_repo_returns_structured_result_and_is_idempotent(tmp_path):
+    (tmp_path / ".qoder").mkdir()
+    options = SkillSyncOptions(lang="zh", ide="qoder")
+
+    first = sync_repo(tmp_path, options)
+    second = sync_repo(tmp_path, options)
+
+    assert first.skill_count == COUNT
+    assert first.host_count == 1
+    assert first.hosts[0].host == "qoder"
+    assert "codewiki-setup" in first.hosts[0].written
+    assert second.hosts[0].written == ()
+    assert set(second.hosts[0].unchanged) == {dir_name for dir_name, _, _ in _render_all("zh")}
+
+
+def test_sync_repo_dry_run_does_not_write(tmp_path):
+    (tmp_path / ".qoder").mkdir()
+
+    result = sync_repo(tmp_path, SkillSyncOptions(lang="zh", ide="qoder", dry_run=True))
+
+    assert result.hosts[0].planned
+    assert not (tmp_path / ".qoder" / "skills").exists()
+
+
+def test_sync_repo_prune_false_preserves_stale_skills(tmp_path):
+    skills_dir = tmp_path / ".qoder" / "skills"
+    stale = skills_dir / "codewiki-obsolete"
+    stale.mkdir(parents=True)
+    (stale / "SKILL.md").write_text("stale", encoding="utf-8")
+
+    sync_repo(tmp_path, SkillSyncOptions(lang="zh", ide="qoder", prune=False))
+
+    assert (stale / "SKILL.md").read_text(encoding="utf-8") == "stale"
+
+
+def test_sync_repo_rejects_modified_skill_without_force(tmp_path):
+    skills_dir = tmp_path / ".qoder" / "skills"
+    skill_path = skills_dir / "codewiki-setup" / "SKILL.md"
+    skill_path.parent.mkdir(parents=True)
+    skill_path.write_text("user modified\n", encoding="utf-8")
+
+    with pytest.raises(SkillSyncError, match="managed skill"):
+        sync_repo(tmp_path, SkillSyncOptions(lang="zh", ide="qoder", force=False))
+
+    assert skill_path.read_text(encoding="utf-8") == "user modified\n"

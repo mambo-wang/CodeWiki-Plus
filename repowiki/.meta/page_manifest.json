@@ -110,22 +110,22 @@
       "written_at": "2026-09-08T05:54:02Z"
     },
     "wiki/scenarios/发布与依赖治理方法.md": {
-      "git_head": "986caeb196f057617a9988f33a204373d83e5698",
+      "git_head": "dbb0bab005dd185c19d1822ea95ad06243090268",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
       "producer": "codewiki/5.17.0",
-      "written_at": "2026-12-01T02:31:08Z"
+      "written_at": "2026-12-01T02:48:02Z"
     },
     "wiki/scenarios/对话蒸馏管线与raw暂存区.md": {
-      "git_head": "986caeb196f057617a9988f33a204373d83e5698",
+      "git_head": "dbb0bab005dd185c19d1822ea95ad06243090268",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
       "producer": "codewiki/5.17.0",
-      "written_at": "2026-12-01T02:28:43Z"
+      "written_at": "2026-12-01T02:47:37Z"
     },
     "wiki/scenarios/MCP-Server薄壳架构与参数约定.md": {
       "git_head": "6e552c9c8e6ff32c9b39f0e1d49d79412f1dcd5b",
@@ -137,22 +137,22 @@
       "written_at": "2026-09-20T02:02:23Z"
     },
     "wiki/scenarios/IDE-Hook采集链路方法.md": {
-      "git_head": "986caeb196f057617a9988f33a204373d83e5698",
+      "git_head": "dbb0bab005dd185c19d1822ea95ad06243090268",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
       "producer": "codewiki/5.17.0",
-      "written_at": "2026-12-01T02:31:02Z"
+      "written_at": "2026-12-01T02:47:07Z"
     },
     "wiki/scenarios/Wiki页面生成约定与数据结构.md": {
-      "git_head": "986caeb196f057617a9988f33a204373d83e5698",
+      "git_head": "dbb0bab005dd185c19d1822ea95ad06243090268",
       "components": [],
       "files": [],
       "source_fingerprint": null,
       "repo": "CodeWiki-Plus",
       "producer": "codewiki/5.17.0",
-      "written_at": "2026-12-01T02:35:10Z"
+      "written_at": "2026-12-01T02:47:51Z"
     },
     "wiki/scenarios/多仓工作区初始化与增量分析.md": {
       "git_head": "92de166f314f7c98c5bd638282f3e9569482d8bd",

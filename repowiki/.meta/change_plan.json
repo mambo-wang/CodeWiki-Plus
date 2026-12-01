@@ -1,0 +1,475 @@
+{
+  "schema_version": 1,
+  "surface": "mcp",
+  "job_id": "252c8e6eadbb4e1db4b915855d2d61d5",
+  "base_commit": "484b775ab2ece236b1e66b0581bf9f081e25cdd9",
+  "basis": {
+    "tree": "diff",
+    "changed_files": 242,
+    "stale_pages": 0,
+    "page_manifest_pages": 29
+  },
+  "summary": {
+    "total": 38,
+    "delete_subtree": 5,
+    "add_subtree": 30,
+    "replan_subtree": 2,
+    "update_page": 1
+  },
+  "ops": [
+    {
+      "op_id": "delete_subtree:MCP_Core",
+      "op": "delete_subtree",
+      "page": "MCP_Core",
+      "path": [
+        "MCP_Core"
+      ],
+      "page_key": "wiki/modules/MCP_Core.md",
+      "reason": "module_removed",
+      "status": "done"
+    },
+    {
+      "op_id": "delete_subtree:MCP_Prompts",
+      "op": "delete_subtree",
+      "page": "MCP_Prompts",
+      "path": [
+        "MCP_Prompts"
+      ],
+      "page_key": "wiki/modules/MCP_Prompts.md",
+      "reason": "module_removed",
+      "status": "done"
+    },
+    {
+      "op_id": "delete_subtree:MCP_Tools_DocWriter",
+      "op": "delete_subtree",
+      "page": "MCP_Tools_DocWriter",
+      "path": [
+        "MCP_Tools_DocWriter"
+      ],
+      "page_key": "wiki/modules/MCP_Tools_DocWriter.md",
+      "reason": "module_removed",
+      "status": "done"
+    },
+    {
+      "op_id": "delete_subtree:MCP_Tools_Knowledge",
+      "op": "delete_subtree",
+      "page": "MCP_Tools_Knowledge",
+      "path": [
+        "MCP_Tools_Knowledge"
+      ],
+      "page_key": "wiki/modules/MCP_Tools_Knowledge.md",
+      "reason": "module_removed",
+      "status": "done"
+    },
+    {
+      "op_id": "delete_subtree:MCP_Tools_Quality",
+      "op": "delete_subtree",
+      "page": "MCP_Tools_Quality",
+      "path": [
+        "MCP_Tools_Quality"
+      ],
+      "page_key": "wiki/modules/MCP_Tools_Quality.md",
+      "reason": "module_removed",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:CLI",
+      "op": "add_subtree",
+      "page": "CLI",
+      "path": [
+        "CLI"
+      ],
+      "parent": null,
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:DependencyAnalyzer",
+      "op": "add_subtree",
+      "page": "DependencyAnalyzer",
+      "path": [
+        "DependencyAnalyzer"
+      ],
+      "parent": null,
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:Frontend",
+      "op": "add_subtree",
+      "page": "Frontend",
+      "path": [
+        "Frontend"
+      ],
+      "parent": null,
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server",
+      "op": "add_subtree",
+      "page": "MCP_Server",
+      "path": [
+        "MCP_Server"
+      ],
+      "parent": null,
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:CLI/CLI_Adapter",
+      "op": "add_subtree",
+      "page": "CLI_Adapter",
+      "path": [
+        "CLI",
+        "CLI_Adapter"
+      ],
+      "parent": "CLI",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:CLI/CLI_Commands",
+      "op": "add_subtree",
+      "page": "CLI_Commands",
+      "path": [
+        "CLI",
+        "CLI_Commands"
+      ],
+      "parent": "CLI",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:CLI/CLI_Config",
+      "op": "add_subtree",
+      "page": "CLI_Config",
+      "path": [
+        "CLI",
+        "CLI_Config"
+      ],
+      "parent": "CLI",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:CLI/CLI_Utils",
+      "op": "add_subtree",
+      "page": "CLI_Utils",
+      "path": [
+        "CLI",
+        "CLI_Utils"
+      ],
+      "parent": "CLI",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:CLI/MaintenanceScripts",
+      "op": "add_subtree",
+      "page": "MaintenanceScripts",
+      "path": [
+        "CLI",
+        "MaintenanceScripts"
+      ],
+      "parent": "CLI",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:DependencyAnalyzer/AnalysisPipeline",
+      "op": "add_subtree",
+      "page": "AnalysisPipeline",
+      "path": [
+        "DependencyAnalyzer",
+        "AnalysisPipeline"
+      ],
+      "parent": "DependencyAnalyzer",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:DependencyAnalyzer/AnalyzerModels",
+      "op": "add_subtree",
+      "page": "AnalyzerModels",
+      "path": [
+        "DependencyAnalyzer",
+        "AnalyzerModels"
+      ],
+      "parent": "DependencyAnalyzer",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:DependencyAnalyzer/AnalyzerUtils",
+      "op": "add_subtree",
+      "page": "AnalyzerUtils",
+      "path": [
+        "DependencyAnalyzer",
+        "AnalyzerUtils"
+      ],
+      "parent": "DependencyAnalyzer",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:DependencyAnalyzer/GraphAndSort",
+      "op": "add_subtree",
+      "page": "GraphAndSort",
+      "path": [
+        "DependencyAnalyzer",
+        "GraphAndSort"
+      ],
+      "parent": "DependencyAnalyzer",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:DependencyAnalyzer/LanguageAnalyzers",
+      "op": "add_subtree",
+      "page": "LanguageAnalyzers",
+      "path": [
+        "DependencyAnalyzer",
+        "LanguageAnalyzers"
+      ],
+      "parent": "DependencyAnalyzer",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:DependencyAnalyzer/RouteExtractors",
+      "op": "add_subtree",
+      "page": "RouteExtractors",
+      "path": [
+        "DependencyAnalyzer",
+        "RouteExtractors"
+      ],
+      "parent": "DependencyAnalyzer",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:Frontend/DocVisualizer",
+      "op": "add_subtree",
+      "page": "DocVisualizer",
+      "path": [
+        "Frontend",
+        "DocVisualizer"
+      ],
+      "parent": "Frontend",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:Frontend/WebApp",
+      "op": "add_subtree",
+      "page": "WebApp",
+      "path": [
+        "Frontend",
+        "WebApp"
+      ],
+      "parent": "Frontend",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/ConversationMemory",
+      "op": "add_subtree",
+      "page": "ConversationMemory",
+      "path": [
+        "MCP_Server",
+        "ConversationMemory"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/IDEHooks",
+      "op": "add_subtree",
+      "page": "IDEHooks",
+      "path": [
+        "MCP_Server",
+        "IDEHooks"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/KnowledgeStore",
+      "op": "add_subtree",
+      "page": "KnowledgeStore",
+      "path": [
+        "MCP_Server",
+        "KnowledgeStore"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Cache",
+      "op": "add_subtree",
+      "page": "MCP_Cache",
+      "path": [
+        "MCP_Server",
+        "MCP_Cache"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Core",
+      "op": "add_subtree",
+      "page": "MCP_Core",
+      "path": [
+        "MCP_Server",
+        "MCP_Core"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Prompts",
+      "op": "add_subtree",
+      "page": "MCP_Prompts",
+      "path": [
+        "MCP_Server",
+        "MCP_Prompts"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Tools_Analysis",
+      "op": "add_subtree",
+      "page": "MCP_Tools_Analysis",
+      "path": [
+        "MCP_Server",
+        "MCP_Tools_Analysis"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Tools_Dependency",
+      "op": "add_subtree",
+      "page": "MCP_Tools_Dependency",
+      "path": [
+        "MCP_Server",
+        "MCP_Tools_Dependency"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Tools_DocWriter",
+      "op": "add_subtree",
+      "page": "MCP_Tools_DocWriter",
+      "path": [
+        "MCP_Server",
+        "MCP_Tools_DocWriter"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Tools_Knowledge",
+      "op": "add_subtree",
+      "page": "MCP_Tools_Knowledge",
+      "path": [
+        "MCP_Server",
+        "MCP_Tools_Knowledge"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Tools_Quality",
+      "op": "add_subtree",
+      "page": "MCP_Tools_Quality",
+      "path": [
+        "MCP_Server",
+        "MCP_Tools_Quality"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/MCP_Tools_Workspace",
+      "op": "add_subtree",
+      "page": "MCP_Tools_Workspace",
+      "path": [
+        "MCP_Server",
+        "MCP_Tools_Workspace"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "add_subtree:MCP_Server/SkillCreator",
+      "op": "add_subtree",
+      "page": "SkillCreator",
+      "path": [
+        "MCP_Server",
+        "SkillCreator"
+      ],
+      "parent": "MCP_Server",
+      "reason": "new_module",
+      "status": "done"
+    },
+    {
+      "op_id": "replan_subtree:LLM_Backend",
+      "op": "replan_subtree",
+      "page": "LLM_Backend",
+      "path": [
+        "LLM_Backend"
+      ],
+      "page_key": null,
+      "reason": "changed_files",
+      "changed_files": [
+        "codewiki/src/be/backend.py",
+        "codewiki/src/be/cluster_modules.py",
+        "codewiki/src/be/documentation_generator.py",
+        "codewiki/src/be/prompt_template.py",
+        "codewiki/src/be/pydantic_ai_backend.py",
+        "codewiki/src/be/utils.py"
+      ],
+      "status": "done"
+    },
+    {
+      "op_id": "replan_subtree:SharedConfig",
+      "op": "replan_subtree",
+      "page": "SharedConfig",
+      "path": [
+        "SharedConfig"
+      ],
+      "page_key": null,
+      "reason": "changed_files",
+      "changed_files": [
+        "codewiki/src/config.py"
+      ],
+      "status": "done"
+    },
+    {
+      "op_id": "update_page:overview",
+      "op": "update_page",
+      "page": "overview",
+      "path": [],
+      "page_key": null,
+      "reason": "overview_stale",
+      "status": "done"
+    }
+  ],
+  "plan_hash": "sha256:0456b43c281f7217d2c546d28c121de0644c4964d5772fbcf7c2782694351043"
+}

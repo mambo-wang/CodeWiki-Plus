@@ -232,20 +232,17 @@ _FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)",
 
 
 def find_frontmatter_end(text: str) -> int:
-    """Return the offset of the closing frontmatter fence, or -1.
+    """返回闭合 frontmatter fence 的偏移；不存在时返回 -1。
 
-    Convergence point for the ``text.find("---", 3)`` idiom: that naive
-    substring probe hits ``---`` inside frontmatter *values* (e.g. note
-    titles quoting filenames like ``...commit---amend-....md``), truncating
-    the YAML block mid-value and silently corrupting round-trips. The
-    closing fence is a whole line (``---`` alone, optional trailing
-    whitespace), so scan line by line after the opening fence line.
+    闭合 fence 必须是位于第 0 列、仅包含 ``---`` 和可选尾随空白的整行。
+    YAML 块标量中的缩进 ``---`` 只是内容，不能提前截断 frontmatter。
     """
-    if not text.startswith("---"):
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].rstrip("\r\n").rstrip(" \t") != "---":
         return -1
-    offset = text.index("\n") + 1  # skip the opening "---" line
-    for line in text.splitlines(keepends=True)[1:]:
-        if line.strip() == "---":
+    offset = len(lines[0])
+    for line in lines[1:]:
+        if line.rstrip("\r\n").rstrip(" \t") == "---":
             return offset
         offset += len(line)
     return -1

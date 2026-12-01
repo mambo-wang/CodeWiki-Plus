@@ -1,0 +1,67 @@
+{"t": "tool_call", "ts": "2026-11-30T10:00:16", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 9758}
+{"t": "tool_call", "ts": "2026-11-30T10:04:24", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 11, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T10:04:25", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 12, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T10:04:25", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 21}
+{"t": "tool_call", "ts": "2026-11-30T10:04:25", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-11-30T10:04:25", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 4, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-11-30T10:05:10", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 2, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-11-30T10:05:26", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 40}
+{"t": "tool_call", "ts": "2026-11-30T10:07:01", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 9851}
+{"t": "tool_call", "ts": "2026-11-30T10:08:48", "tool": "ingest_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 19870}
+{"t": "tool_call", "ts": "2026-11-30T10:09:05", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 142}
+{"t": "tool_call", "ts": "2026-11-30T10:12:12", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "mode": "check", "duration_ms": 11423}
+{"t": "tool_call", "ts": "2026-11-30T10:13:11", "tool": "get_prompt", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 12}
+{"t": "tool_call", "ts": "2026-11-30T10:13:35", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 12443}
+{"t": "tool_call", "ts": "2026-11-30T10:13:51", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 11320}
+{"t": "tool_call", "ts": "2026-11-30T10:27:51", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 248}
+{"t": "tool_call", "ts": "2026-11-30T10:30:17", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 12, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T10:30:17", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 12, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T10:30:17", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 21}
+{"t": "tool_call", "ts": "2026-11-30T10:30:17", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-11-30T10:30:17", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 4, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-11-30T10:31:02", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 1, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-11-30T10:31:19", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 41}
+{"t": "tool_call", "ts": "2026-11-30T10:31:51", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "mode": "check", "duration_ms": 10664}
+{"t": "tool_call", "ts": "2026-11-30T10:31:55", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 267}
+{"t": "tool_call", "ts": "2026-11-30T10:33:55", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 138}
+{"t": "tool_call", "ts": "2026-11-30T10:34:18", "tool": "ingest_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 18494}
+{"t": "tool_call", "ts": "2026-11-30T10:34:36", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 247}
+{"t": "tool_call", "ts": "2026-11-30T10:35:14", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 19}
+{"t": "tool_call", "ts": "2026-11-30T10:37:52", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 129}
+{"t": "tool_call", "ts": "2026-11-30T10:38:16", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 258}
+{"t": "tool_call", "ts": "2026-11-30T11:01:17", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 122}
+{"t": "tool_call", "ts": "2026-11-30T11:11:02", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 9666}
+{"t": "tool_call", "ts": "2026-11-30T11:14:19", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 8981}
+{"t": "tool_call", "ts": "2026-11-30T11:23:12", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 8687}
+{"t": "tool_call", "ts": "2026-11-30T11:28:30", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 9877}
+{"t": "tool_call", "ts": "2026-11-30T11:29:14", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 12, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T11:29:14", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 11, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T11:29:15", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 20}
+{"t": "tool_call", "ts": "2026-11-30T11:29:15", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-11-30T11:29:15", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 3, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-11-30T11:29:52", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 11, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T11:29:52", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 11, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T11:29:52", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 21}
+{"t": "tool_call", "ts": "2026-11-30T11:29:52", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-11-30T11:29:52", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 2, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-11-30T11:30:23", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 0, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-11-30T11:30:34", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 28}
+{"t": "tool_call", "ts": "2026-11-30T14:53:05", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 13, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T14:53:05", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 12, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T14:53:05", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 20}
+{"t": "tool_call", "ts": "2026-11-30T14:53:05", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-11-30T14:53:05", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 4, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-11-30T14:53:51", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 2, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-11-30T14:54:04", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 32}
+{"t": "tool_call", "ts": "2026-11-30T15:04:27", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 13, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T15:04:27", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 10, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T15:04:27", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 20}
+{"t": "tool_call", "ts": "2026-11-30T15:04:27", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-11-30T15:04:27", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 3, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-11-30T15:05:14", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 2, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-11-30T15:05:28", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 33}
+{"t": "tool_call", "ts": "2026-11-30T22:17:15", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 11, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T22:17:16", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 11, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-11-30T22:17:16", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 22}
+{"t": "tool_call", "ts": "2026-11-30T22:17:16", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-11-30T22:17:16", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 3, "error_type": "handler_error"}

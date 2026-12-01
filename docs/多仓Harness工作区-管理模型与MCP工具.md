@@ -1,7 +1,7 @@
 # 多仓 Harness 工作区：管理模型与 CodeWiki 工具支持
 
-> 适用版本：CodeWiki-Plus v5.5.0+（新增 `init_workspace` / `add_workspace_repo` / `remove_workspace_repo` 工具）
-> 状态：设计落地说明
+> 适用版本：CodeWiki-Plus v5.5.0+（`init_workspace` / `add_workspace_repo` / `remove_workspace_repo`）
+> 状态：按当前 setup、bootstrap 模板与 MCP registry 实现同步
 
 ## 1. 背景与问题
 
@@ -40,16 +40,13 @@ submodule 在父仓里只存两样东西：指向子仓某个 commit 的 gitlink
 - 定位：本模型的**底座就是它**。当团队小（单人或两三人）、无产品级知识沉淀需求时，纯脚本工作区已够用，不必引入 harness 仓。
 - 升级路径：一旦出现"跨仓约定要有归属地""产品级知识要版本化共享""Agent 要有统一检索入口"这些诉求，就升级为本模型——harness 仓 ≈ 脚本工作区 + 产品级知识层 + Agent 约定层。升级是平滑叠加，不需要重构。
 
-**子仓 wiki 集中生成到 harness 仓 repowiki（集中式知识放置）**
+**子仓 Wiki 集中生成到 harness 仓 repowiki（集中式知识放置）**
 
-曾讨论过的变体：让业务仓的代码 wiki 统一生成在 harness 的 repowiki 下，换取业务仓"纯净"。
-
-- 落选根因：违反 **one .git = one repowiki** 原则，四笔代价都不便宜——
-  1. **漂移**：harness 描述的是生成那一刻的子仓快照，子仓天天前进，wiki 立刻过时；`analyze_repo` 的增量更新依赖 repo 与 output_dir 同仓绑定，跨仓后闭环断裂。
-  2. **分支错配**：子仓个人开发分支上生成的 wiki，会随 harness 的固定分支共享给全团队，描述别人拉不到的代码状态。
-  3. **检索分层稀释**：产品级 repowiki 索引混入上千组件级模块文档，第一跳检索噪音陡增，两跳路由的边界糊掉。
-  4. **lint 失配**：harness 的 `lint_wiki` 拿模块文档对照 harness 自己的代码检查，对着不存在的代码报警。
-- 适合的场景：仅当业务仓必须绝对纯净**且**接受文档不随代码演进（如一次性归档、交付快照文档）时才考虑；业务仓自己 `.gitignore` 掉 repowiki（wiki 留本地、不团队共享）是代价更小的折中。
+早期草案曾以“违反 one .git = one repowiki”为由落选该变体；当前实现已把它作为受支持的
+`centralized` 布局，与 `colocated` 并列。集中式不再追求“文档描述某一固定代码快照”，而是由
+工作区统一承载产品级与业务仓知识：模块知识按仓分区，共享知识标注来源，分析/检索以登记成员
+身份路由。代价是 Wiki 随 harness 仓而非业务仓提交，且跨仓产物必须显式区分来源；它适合要求
+业务仓保持纯代码、统一检索与共享领域词汇的团队。存量同仓布局不会自动迁移，布局切换须人工进行。
 
 **选型速查**：数两个数——上月跨仓需求占比、团队规模。联动开发不足一成或团队三五人，纯脚本工作区够用；占比超三成、团队十几人以上且用 Gerrit，考虑 repo；需要版本组合快照（发布锁定），submodule 补位；需要产品级知识分层与 Agent 检索入口，本模型。
 
@@ -58,24 +55,27 @@ submodule 在父仓里只存两样东西：指向子仓某个 commit 的 gitlink
 ### 2.1 结构
 
 ```
-CodeWiki-Plus-Harness/          ← harness 主仓库（独立 git，提交稳定）
-├── repowiki/                   ← 产品级 Wiki：产品概述、各业务仓业务概述、仓库导航
-│   └── wiki/repo-map.md        ← 仓库导航页（第二跳检索入口）
-├── AGENTS.md                   ← Agent 工作约定（两跳检索路由、提交纪律）
-├── bootstrap.ps1 / .sh         ← 一键初始化：克隆全部业务子仓
+CodeWiki-Plus-Harness/          ← workspace root / harness 主仓库（独立 git）
+├── repowiki/                   ← 产品级 Wiki：产品概述、仓库导航、跨仓分析产物
+│   ├── .meta/workspace.json    ← setup intent + 知识布局
+│   └── wiki/repo-map.md        ← 仓库导航页（登记表的派生视图）
+├── AGENTS.md                   ← Agent 工作约定（按布局路由、提交纪律）
+├── bootstrap.ps1 / .sh         ← 业务仓登记表与补克隆入口
 ├── README.md
-├── codewiki-plus/              ← 业务仓 1（独立 clone，harness 的 git 不追踪）
+├── codewiki-plus/              ← 业务仓 1（<workspace>/<repo>/，独立 clone）
 ├── webapp/                     ← 业务仓 2（独立 clone）
 └── ...
 ```
 
+`colocated` 下每个业务仓另有自己的 `repowiki/`；`centralized` 下不新建业务仓 repowiki，模块知识位于
+工作区的 `repowiki/wiki/modules/<repo>/`，共享知识按来源标注；已有仓内知识不自动删除或迁移。两种布局都保持业务仓目录与
+harness 的 Git 隔离。
+
 关键特征：
 
-- **目录上是父子，git 上是隔离**：每个业务仓带自己的 `.git`；harness 仓通过 `.gitignore` 显式排除所有业务仓目录，业务代码**物理上无法**被提交进 harness 仓。
-- **harness 仓只存"怎么干活"**：产品级知识（repowiki）、跨仓协作约定（AGENTS.md）、基础设施脚本（bootstrap）——不存放任何业务仓的内部实现细节。
-- **知识分层，两跳检索**：
-  1. 第一跳查 harness 的 `repowiki`，得到产品概述与仓库导航（`repo-map.md`）；
-  2. 命中业务仓后，下钻到该业务仓自己的 `repowiki` 获取模块/实体/笔记等深度知识。
+- **目录上是父子，git 上是隔离**：每个业务仓带自己的 `.git`；harness 仓通过 `.gitignore` 显式排除所有业务仓目录，业务代码不会被 harness 仓追踪。
+- **harness 仓只存“怎么干活”与产品级知识**：跨仓协作约定（AGENTS.md）、基础设施脚本（bootstrap）、产品级 repowiki；业务实现仍归各业务仓。
+- **知识按布局路由**：`colocated` 先查 harness 的 `repowiki`，再下钻业务仓自己的 `repowiki`；`centralized` 直接查工作区唯一 `repowiki`，可用 `repo=<名称>` 限定适用于该仓的知识。
 
 ### 2.2 三个结构性机制
 
@@ -87,65 +87,86 @@ CodeWiki-Plus-Harness/          ← harness 主仓库（独立 git，提交稳�
 
 | 好处 | 说明 |
 |------|------|
-| **不污染业务代码仓** | 业务仓保持"纯代码"状态：可干净地跟随上游（fetch/rebase/PR）、提交历史只含业务变更、CI/代码评审不受 harness 资产干扰 |
-| **一对多管理多个关联业务仓** | 一个 harness 仓 = 一个产品线的统一入口。`bootstrap.sh/ps1` 一键克隆全部业务子仓；新增业务仓只需一次登记（工具自动同步四处文件） |
-| **产品级知识与仓库级知识分层** | 产品概述、跨仓协作约定放 harness；模块文档、pitfall、decision 放各业务仓自己的 repowiki——wiki 与它描述的代码同仓演进，互不干扰 |
-| **Agent 协作约定有归属地** | skill、rule、command、AGENTS.md 等"怎么干活"的资产属于产品线而非某个业务仓，放在 harness 仓可跨仓复用、随产品线统一演进 |
-| **结构性防错** | `.gitignore` + 提交纪律让"误提交业务代码"在机制上不可能发生，而不是靠事后提醒 |
+| **不污染业务代码仓** | `centralized` 不新建业务仓 repowiki；`colocated` 下业务仓只携带自己的 repowiki。两种布局都不把 harness 资产塞进业务仓 |
+| **一对多管理多个关联业务仓** | 一个 harness 仓 = 一个产品线的统一入口；`bootstrap.sh/ps1` 按登记表补齐克隆；新增业务仓由工具同步登记与导航 |
+| **产品级知识与仓库级知识分层** | 产品概述、跨仓协作约定放 harness；`colocated` 的模块知识放各业务仓 repowiki，`centralized` 的模块知识按仓分区进工作区 repowiki |
+| **Agent 协作约定有归属地** | skill、rule、command、AGENTS.md 等“怎么干活”的资产属于产品线而非某个业务仓，放在 harness 仓可跨仓复用、随产品线统一演进 |
+| **结构性防错** | `.gitignore` + 提交纪律防止误把业务 clone 当作 harness 资产提交，而不是靠事后提醒 |
 | **跨仓分析有落点** | `analyze_workspace` 的工作区级总览与跨服务拓扑（overview.md + `.meta/`）直接写入 harness 的 `repowiki/`，与产品级知识同库、可被 `query_wiki`/`query_cross_service` 检索 |
-| **新仓接入成本极低** | 接新业务仓 = 一次 `add_workspace_repo` 调用（登记 + 克隆），无需手工改四个文件 |
+| **新仓接入成本极低** | 接新业务仓 = 一次 `add_workspace_repo` 调用（登记 + 克隆）；集中式另建模块分区骨架 |
 
-## 4. 新增 MCP 工具方法
+## 4. setup 与 MCP 工具
 
-CodeWiki v5.5.0 为这个模型提供了三个开箱即用的 MCP 工具与配套工作流 Prompt。
+CodeWiki 通过 `codewiki setup` 提供可续跑的 CLI 入口，并通过三个 MCP 工具提供细粒度工作区操作。
 
-### 4.1 `init_workspace` — 初始化（或重新同步）工作区
+### 4.1 `codewiki setup` — 首次选择与后续接管
 
-把**当前目录**初始化（或重新同步）为多仓 harness 工作区。**首次初始化必须先显式选择知识布局**：不传 `layout` 且尚无已持久化的布局配置时，工具**不写任何产物**，返回 `status="needs_layout_decision"` 与两个选项（`colocated`/`centralized`）——调用方 Agent 应把差异讲给用户、征询后带 `layout` 重新调用。**重跑零配置幂等**，按初始化痕迹分两种模式（返回的 `mode` / `mode_reason` / `traces` 字段标明走了哪条）：
+首次经 `codewiki-setup` 技能接入时，先由用户明确选择 `single` 或 `multi`，再据此执行 setup；不要依赖省略 `--mode` 时的推断：
 
-- **痕迹齐备 → clone-only 接管**：`bootstrap.sh` / `bootstrap.ps1`（登记表可解析）+ `.gitignore` + `repowiki/` 骨架（`wiki/` + `schema.yaml`）都在，就视为工作区已初始化——重跑**只克隆登记表中尚未克隆的业务仓**（顺带补齐缺失的 `.gitignore` 排除行、为无布局配置的存量工作区补写配置），不重新生成骨架、不改写 AGENTS.md。典型场景：harness 仓在新机器上克隆后直接重跑，只需把业务仓拉下来。该场景也可直接执行 bootstrap 脚本补克隆（脚本与工具读同一张登记表），无需经过本工具；clone-only 是误调用的兜底。
-- **骨架有缺失 → 完整同步修复**：自动沿用已保存的布局、补齐缺失产物、强制刷新约定块，并补克隆（克隆失败只警告，可稍后 `./bootstrap.sh` 或再次重跑补克隆）。
+```bash
+codewiki setup --mode single
+codewiki setup --mode multi --repo https://github.com/org/repo.git
+```
+
+选择会作为 **setup intent** 持久化到 `<workspace>/repowiki/.meta/workspace.json` 的 `setup` 对象
+（含 `version`、`mode`、`ide`、`lang`、`capture`）；多仓布局同时记录为顶层 `wiki_layout`。后续 setup
+自动沿用已保存模式与布局，拒绝原地切换 `single/multi` 或 `colocated/centralized`。
+
+- **新多仓工作区默认 `centralized`**：可用 `--layout colocated` 显式选择同仓布局。
+- **存量无配置多仓默认 `colocated`**：检测到完整 bootstrap/repowiki 痕迹时补写配置并接管现状，不原地迁移知识。
+- **目录形态固定为 `<workspace>/<repo>/`**：multi setup 只接受空工作区根或已有多仓工作区；空目录会初始化为 harness Git 仓库，业务仓仍是独立 clone，不是 submodule。
+- **幂等且可续跑**：已成功的步骤不回滚；某一阶段失败后保留产物与登记，修复问题后重跑同一命令即可。CLI 最终报告部分失败及失败阶段。
+- **登记表是业务仓事实源**：`bootstrap.sh` 的 `declare -A repos=(...)` 为权威读取入口，`bootstrap.ps1` 的 `$repos = [ordered]@{...}` 同步维护；`.gitignore` 与 `repo-map.md` 是派生视图，`workspace.json` 不保存仓清单。
+- **新成员补克隆**：新成员拉取 harness 根仓后运行 `codewiki setup --mode multi`，或执行 `bash bootstrap.sh` / `powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1`，都会按登记表自动补齐缺失克隆。bootstrap 脚本内部调用 `setup --mode multi --workspace-only`。
+- **默认不更新已有克隆**：只读取并校验 `origin` 与登记 URL（忽略末尾 `/` 与 `.git` 差异）；`--update` 仅对干净工作区执行 `git fetch origin` 和 `git merge --ff-only @{upstream}`，非快进或工作区不干净即失败，不 reset/rebase。
+- **`--force` 边界**：只覆盖被手工修改的 CodeWiki 托管 AGENTS/MCP/hook/skill 内容；不删除目录、不重置 Git、不切换布局、不 commit、不 push。CLI setup 默认 `force=false`；`init_workspace` MCP 工具默认 `force=true`，两者语义不同。
+- **安全与副边界**：不提供 token 配置项，也不应把 token 写入登记表；含密码或 `token/access_token/password/passwd/secret` 查询参数的 URL 会被拒绝，返回与 Git 错误日志对 userinfo 和敏感查询参数脱敏。认证交给 SSH agent 或 Git credential helper。setup/bootstrap 不自动执行代码分析或生成 Wiki，只创建骨架、导航与知识分区；`init_wiki`、`analyze_repo`、`analyze_workspace` 须显式调用。
+
+`--dry-run` 只预览，不写配置、不初始化 Git、不克隆；`--workspace-only` 仅执行多仓初始化与业务仓克隆。
+
+### 4.2 `init_workspace` — 初始化（或重新同步）工作区
+
+把**当前目录**初始化（或重新同步）为多仓 harness 工作区。若 `workspace.json` 已固定 `setup.mode=single`，工具拒绝原地升级并返回错误。直接调用 MCP 工具时，**首次初始化必须先显式选择知识布局**：不传 `layout` 且尚无已持久化的布局配置时，工具**不写任何产物**，返回 `status="needs_layout_decision"` 与两个选项（`colocated`/`centralized`）——调用方 Agent 应把差异讲给用户、征询后带 `layout` 重新调用。经 CLI setup 调用时，布局已由 setup 默认值或用户选择写入，不触发该问询。
+
+**重跑幂等**，按初始化痕迹分两种模式（返回的 `mode` / `mode_reason` / `traces` 字段标明）：
+
+- **痕迹齐备 → clone-only 接管**：`bootstrap.sh` / `bootstrap.ps1`（登记表可解析）+ `.gitignore` + `repowiki/` 骨架（`wiki/` + `schema.yaml`）都在，就视为工作区已初始化。重跑不重建骨架，补齐缺失克隆、`.gitignore` 排除行与布局配置，并内容感知刷新 AGENTS.md 的托管约定块和 CodeWiki 使用块；块外自定义内容保留，内容相同不写盘。
+- **骨架有缺失 → 完整同步修复**：沿用已保存布局、补齐缺失产物、按 `force` 刷新托管 AGENTS 块，并补克隆。bootstrap 脚本、repo-map、README、schema 只补缺不覆盖。
 
 | 参数 | 必填 | 默认 | 说明 |
 |------|------|------|------|
-| `layout` | 首次初始化必传 | — | `colocated`（各业务仓自带 repowiki，两跳检索）或 `centralized`（知识集中于工作区 repowiki，一跳检索）。首次初始化前须征询用户；重跑可省略（自动沿用持久化布局），传冲突值报错 |
+| `layout` | 直接首次初始化必传 | — | `colocated`（各业务仓自带 repowiki，两跳检索）或 `centralized`（知识集中于工作区 repowiki，一跳检索）。重跑可省略；传冲突值报错 |
+| `update` | 否 | `false` | 校验已有克隆的 origin 后，仅对干净工作区快进更新 |
+| `force` | 否 | `true` | 允许覆盖被手工修改的托管 AGENTS.md 块；不删目录、不重置 Git、不切换布局 |
 
-**产物**：
+`workspace_path` 是 handler 支持但 registry 未公开的兼容参数，省略时使用当前目录；知识输出目录固定为 `<workspace>/repowiki`。
 
-- `bootstrap.sh` / `bootstrap.ps1`：幂等克隆脚本（登记表，登记走 `add_workspace_repo`）
-- `.gitignore`：业务仓目录 + 通用忽略（**不忽略** `repowiki/`——产品级知识与跨仓分析产物入库）
-- `repowiki/.meta/workspace.json`：知识布局记录（**两种布局都写入**，布局决策显式可审计，也是集中式路由的探测锚点）
-- `repowiki/wiki/repo-map.md`：仓库导航骨架
-- `AGENTS.md`：工作区约定块（两跳检索路由、提交纪律、分支策略、知识写入路由、新仓接入清单）
-- 产品级 repowiki 目录结构与 `schema.yaml` 等模板（复用 `init_wiki` 能力）
+**产物**：`bootstrap.sh` / `bootstrap.ps1` 登记表、`.gitignore`、`repowiki/.meta/workspace.json`、`repowiki/wiki/repo-map.md`、AGENTS.md 托管块与产品级 repowiki 骨架。经 setup 初始化时，`workspace.json` 同时含 setup intent 与 `wiki_layout`；直接 MCP 初始化只写布局记录。
 
-**幂等语义**：
+登记表中已登记但未克隆的业务仓会自动逐个 `git clone`（单仓超时 600s）。clone/update 失败返回 `status="partial"` 与 `errors`，保留登记，后续重跑 setup 或 bootstrap 只补失败项；已成功克隆不回滚。
 
-- 知识布局（`colocated`/`centralized`）首次初始化时由用户显式选择并持久化到 `repowiki/.meta/workspace.json`（两种布局都写）；两种重跑模式都自动沿用，显式传入冲突值才报错（布局切换是手工迁移）。存量工作区（v5.6 之前初始化、无配置文件）按约定视为 `colocated`，重跑接管时补写配置。
-- clone-only 接管模式不触碰任何骨架文件与 AGENTS.md；完整同步修复模式下，bootstrap 脚本、repo-map、README、schema.yaml 也只补缺不覆盖，唯约定块**强制刷新**（该块由工具维护，自定义内容请写在标记块外）。
-- 登记表中已登记但未克隆的业务仓会被自动 `git clone`（两种模式均执行；逐个执行，单仓超时 600s；失败仅警告不中断）。
-
-### 4.2 `add_workspace_repo` — 登记并克隆业务仓
+### 4.3 `add_workspace_repo` — 登记并克隆业务仓
 
 只需传克隆 URL，**目录名自动取仓库名**（URL 最后一段，去 `.git` 后缀，兼容 SSH 式 `git@host:org/repo.git`）：
 
 | 参数 | 必填 | 默认 | 说明 |
 |------|------|------|------|
 | `workspace_path` | 否 | 当前目录 | 工作区根目录 |
-| `url` | 是 | — | 业务仓 git 克隆 URL |
+| `url` | 是 | — | 业务仓 git 克隆 URL；不得嵌入凭据 |
 | `clone` | 否 | `true` | 登记后立即克隆 |
 | `clone_timeout` | 否 | 600 | 克隆超时（秒） |
+| `update` | 否 | `false` | 已有克隆通过 origin 校验后，仅在工作区干净时快进更新 |
 
-**事务式同步四处**（预检全部通过才动笔，不会出现"改了一半"）：
+预检通过后同步维护：
 
-1. `bootstrap.sh` 登记表
-2. `bootstrap.ps1` 登记表
-3. `.gitignore` 增加 `/<name>/`
-4. `repowiki/wiki/repo-map.md` 增加导航行 + 小节骨架
+1. `bootstrap.sh` 与 `bootstrap.ps1` 登记表（业务仓事实源）
+2. `.gitignore` 增加 `/<name>/`
+3. `repowiki/wiki/repo-map.md` 增加导航行 + 小节骨架
+4. `centralized` 下创建 `repowiki/wiki/modules/<name>/` 分区骨架
 
-然后执行 `git clone`。**克隆失败只警告、不回滚登记**（可稍后 `./bootstrap.sh` 补克隆）。同名同 URL 重复登记是空操作；同名不同 URL 报错且不改动任何文件。
+然后执行 `git clone`。**clone/update 失败返回 `status="partial"` 与 `errors`，不回滚已写登记**；修复后重跑即可。同名同 URL 重复登记是空操作；同名不同 URL 报错且不改动任何文件。已有克隆默认只校验 origin，`update=true` 才执行干净工作区的快进更新。
 
-### 4.3 `remove_workspace_repo` — 移除业务仓
+### 4.4 `remove_workspace_repo` — 取消登记并清理引用
 
 按**子目录名**（登记时的目录名）移除：
 
@@ -154,58 +175,67 @@ CodeWiki v5.5.0 为这个模型提供了三个开箱即用的 MCP 工具与配�
 | `workspace_path` | 否 | 当前目录 | 工作区根目录 |
 | `name` | 是 | — | 业务仓子目录名 |
 
-同样事务式清理四处登记，并**删除本地 clone 目录**（不可恢复）——用户要求移除该仓即视为同意删除其本地克隆，工具不再单独确认。未登记的 name 是安全错误，不影响其他业务仓。
-
-登记之外还有两类清理：
+清理 bootstrap 两张登记表、`.gitignore` 的 `/<name>/`、repo-map 导航行与小节，并按布局清理知识与分析引用：
 
 - **集中模式知识清理**：删除该仓的 `wiki/modules/<name>/` 分区；共享池页面按来源标逐页处理——多来源页只移除该仓来源标，唯一来源页保留内容但解除标注，成为孤儿由 `lint_wiki` 的 layout_violations 报告、交人工裁决（工具不静默删知识）。
-- **分析产物清理**：`analyze_workspace` 落在 `repowiki/.meta/` 的缓存按仓归属过滤——`workspace_routes.json` 按 `repo_name`、`cross_service_links.json` 按 `client_repo`/`server_repo`、`infra_services.json` 按 `source_path`（compose 文件相对工作区路径，无该字段的旧缓存条目不动），生成的 `overview.md` 同步删除该仓服务行与链接。这些是可再生的缓存而非知识，过滤后 `query_cross_service` 不再返回已移除仓的幽灵路由。
+- **分析产物清理**：过滤 `repowiki/.meta/` 下的 `workspace_routes.json`、`cross_service_links.json`、`infra_services.json`，并同步清理生成的 `overview.md`，避免 `query_cross_service` 返回幽灵路由。
 
-### 4.4 配套工作流 Prompt
+**本地业务仓目录 `<workspace>/<name>/` 始终保留**，其中可能有未提交工作；是否删除由仓主手工决定。未登记的 name 返回错误，不影响其他业务仓。同仓布局下业务仓自己的 repowiki 也随本地目录保留，不做迁移或删除。
 
-MCP Server 内置三个 Prompt（IDE Prompt 面板可直接触发）：
+### 4.5 配套工作流 Prompt
 
 | Prompt | 场景 |
 |--------|------|
-| `init-workspace` | 初始化（或重跑同步：痕迹齐备时 clone-only 接管补克隆 / 骨架缺失时补齐产物）→ 逐个登记业务仓 → 逐仓建 Wiki → 跨仓分析 |
-| `add-workspace-repo` | 按 URL 登记 + 克隆业务仓 → 校验四处同步 → 建该仓 Wiki |
-| `remove-workspace-repo` | 移除登记并删除本地目录 → 校验清理结果 |
+| `init-workspace` | 初始化或重跑同步工作区 → 按登记表补克隆 → 逐个登记业务仓；分析/生成 Wiki 须另行显式执行 |
+| `add-workspace-repo` | 按 URL 登记 + 克隆业务仓 → 校验登记、导航与克隆结果 |
+| `remove-workspace-repo` | 取消登记、清理知识/分析引用，保留本地业务仓目录 |
 
 ## 5. 典型使用流程
 
 ```text
-1. 新建一个空目录（或空 git 仓库）作为 harness 仓
-2. 调用 init_workspace(layout=<colocated|centralized>)  # 先征询用户选布局，再建骨架
-3. 对每个业务仓调用 add_workspace_repo(url=...) # 登记 + 克隆
-4. 对每个业务仓调用 init_wiki / analyze_repo    # 建仓库级 Wiki
-5. 调用 analyze_workspace(workspace_path=...)   # 跨仓分析 → repowiki/overview.md
-6. 日常检索（输出目录由 `repo_path` 经布局自动推导，不再传 `output_dir`）：
-   - query_wiki(repo_path=<harness根>)                   # 第一跳：产品级（colocated：harness 根自带 repowiki）
-   - query_wiki(repo_path=<harness根>/<业务仓>)           # 第二跳：仓库级（colocated：各仓自有 repowiki；centralized：注册成员自动路由到工作区 repowiki）
-   - query_cross_service(workspace_path=<harness根>)      # 跨服务调用
-7. 移除业务仓时调用 remove_workspace_repo(name=...)
-8. 增量同步（代码变更后）：直接重跑 analyze_workspace，按返回的 per-repo `mode` 分派——
-   - `skipped`：未变更仓，不碰；
-   - `incremental` / `full`：对该仓按 `changes.affected_modules` 逐仓执行 `incremental-update`
-     prompt 流程增量改写（只改清单内模块页，未列出的不碰）；
-   - `deferred`：centralized 首跑未开 generate_repo_wikis 的仓（仅跨仓分析，现状闸门）。
-   详见《多仓Harness工作区-Wiki增量更新设计方案》。
+1. 新建一个空目录（或空 git 仓库）作为 workspace root
+2. 首次经 codewiki-setup 技能确认 single/multi；多仓执行：
+   codewiki setup --mode multi --repo <业务仓URL>
+   # 新工作区默认 centralized；--layout colocated 可显式选择同仓布局
+3. 新成员拉取 harness 根仓后执行 codewiki setup --mode multi，
+   或运行 bootstrap.sh/ps1，按登记表自动补齐 <workspace>/<repo>/ 克隆
+4. 需要新增业务仓时调用 add_workspace_repo(url=...)
+5. 只有用户显式要求时才生成知识：
+   - centralized：analyze_repo(repo_path=<workspace>/<repo>) → wiki/modules/<repo>/
+     analyze_workspace(workspace_path=<workspace>) → 跨仓总览与 .meta/
+   - colocated：各仓 init_wiki / analyze_repo → <repo>/repowiki/
+     analyze_workspace(workspace_path=<workspace>) → 产品级跨仓总览
+6. 日常检索：
+   - query_wiki(repo_path=<workspace>)                   # 产品级；centralized 为全库
+   - query_wiki(repo_path=<workspace>/<repo>)           # colocated 下钻；centralized 按成员路由
+   - query_wiki(repo_path=<workspace>, repo=<repo>)     # centralized 适用于该仓的知识
+   - query_cross_service(workspace_path=<workspace>)
+7. 取消业务仓登记：remove_workspace_repo(name=...)
+   # 清理登记、知识与分析引用；保留 <workspace>/<repo>/ 本地目录
+8. 需要更新已有克隆时显式传 --update；工作区不干净或非快进即拒绝更新
 ```
+
+setup/bootstrap 与 `add_workspace_repo` 都不会自动分析代码或生成 Wiki；第 5 步是独立、显式的动作。
 
 ## 6. 与既有能力的协同
 
-- **`init_wiki`**：单仓 Wiki 初始化，被 `init_workspace` 复用（产品级 repowiki 目录结构 + 模板）；每个业务仓各自跑自己的 `init_wiki`。
-- **`analyze_workspace`**：默认输出目录已统一为 `<workspace>/repowiki`，工作区总览（含 Mermaid 跨服务拓扑）与 `.meta/` 跨仓产物直接落入产品级 repowiki，随 harness 仓提交。默认增量：按 `metadata.json` 的 `generation_info.commit_id` 锚点三档分派（未变更跳过 / 变更增量 / 无锚点全量），centralized 下 per-repo 分析状态按仓命名空间存放（`<ws>/.codewiki/<仓名>/`），见《多仓Harness工作区-Wiki增量更新设计方案》。
-- **`query_cross_service`**：自动从 `<workspace>/repowiki/.meta/` 读取跨仓匹配结果（兼容旧的 `workspace-wiki/.meta/` 数据）。
-- **`query_wiki`**：两跳检索的检索层，产品级与仓库级 repowiki 均可搜。
+- **`init_wiki`**：用于单仓或 `colocated` 业务仓的 Wiki 初始化；`init_workspace` 复用它创建工作区产品级骨架。`centralized` 业务仓不建仓内 repowiki，代码知识由 `analyze_repo` 路由到 `wiki/modules/<repo>/`。
+- **`analyze_workspace`**：输出目录统一为 `<workspace>/repowiki`，工作区总览与 `.meta/` 跨仓产物直接落入产品级 repowiki。是否生成逐仓 Wiki 由其显式参数/工作流决定，不由 setup/bootstrap 顺带触发。
+- **`query_cross_service`**：从 `<workspace>/repowiki/.meta/` 读取跨仓匹配结果（兼容旧的 `workspace-wiki/.meta/`）。
+- **`query_wiki`**：按布局路由；`colocated` 是产品级 → 仓库级两跳，`centralized` 是工作区唯一知识库一跳检索。
 
 ## 7. 存量手工工作区接管
 
-此前手工搭建的 harness（如本仓库早期形态：手工 `bootstrap.sh/ps1`、`.gitignore`、`repo-map.md`、AGENTS.md）**可直接被工具接管**：工具以自然语法锚点定位登记表（`declare -A repos=(` / `$repos = [ordered]@{`），无需哨兵注释或迁移。直接调用 `add_workspace_repo(url=...)` 即可把手工登记的仓库补全/接管，后续维护统一走工具。
+此前手工搭建的 harness（如手工 `bootstrap.sh/ps1`、`.gitignore`、repo-map、AGENTS.md）可直接被工具接管：工具以自然语法锚点定位登记表（`declare -A repos=(` / `$repos = [ordered]@{`），无需哨兵注释或迁移。无 `workspace.json` 的存量多仓按 `colocated` 接管并补写布局配置，不移动各仓已有 repowiki；`add_workspace_repo` 可继续补全/接管登记。
 
 ## 8. FAQ
 
-- **harness 仓和 submodule 有什么区别？** submodule 把子仓指针纳入父仓 git 历史，提交、更新都要联动；本模型业务仓完全独立，父仓只通过 `.gitignore` 排除目录，子仓分支/历史/提交与父仓互不影响。
-- **为什么不让 `init_workspace` 一次性登记所有仓库？** 职责分离：`init_workspace` 只建骨架，登记与克隆统一走 `add_workspace_repo`（幂等、可重试、带 clone），两个动词一条职责，心智模型简单。
-- **业务仓目录名怎么来的？** 从克隆 URL 最后一段推导（`https://github.com/org/CodeWiki-Plus.git` → `CodeWiki-Plus`）；名字含非法字符（只允许字母、数字、`.`、`_`、`-`）时会报错。
-- **跨仓分析产物会不会污染 repowiki？** 不会：`overview.md` 与 `.meta/` 是工作区级资产，与各业务仓自己的 `repowiki/` 完全独立；且随 harness 仓提交，团队共享。
+- **harness 仓和 submodule 有什么区别？** submodule 把子仓指针纳入父仓 Git 历史；本模型业务仓完全独立，父仓通过 `.gitignore` 排除目录，子仓分支/历史/提交与父仓互不影响。
+- **为什么不让 `init_workspace` 一次性登记所有仓库？** 职责分离：`init_workspace` 建骨架并补克隆登记表中已有成员，新登记统一走 `add_workspace_repo`；CLI `setup --repo` 只是按顺序调用同一登记入口。
+- **业务仓目录名怎么来的？** 从克隆 URL 最后一段推导（`https://github.com/org/CodeWiki-Plus.git` → `CodeWiki-Plus`）；只允许字母、数字、`.`、`_`、`-`。
+- **已有克隆会自动 pull 吗？** 不会。默认只校验 origin；`--update` 仅对干净工作区执行 `fetch origin` + `merge --ff-only @{upstream}`。
+- **失败会回滚吗？** 不会。成功步骤与已写登记全部保留；clone/update 失败返回 `partial` 与 `errors`（CLI 报告部分失败），修复后续跑。
+- **`--force` 会删仓或改 Git 状态吗？** 不会。它只覆盖被修改的托管 AGENTS/MCP/hook/skill 内容，不删目录、不 reset/rebase、不切换布局、不 commit/push。
+- **移除业务仓会丢本地代码吗？** 不会。`remove_workspace_repo` 只取消登记并清理知识/分析引用，始终保留本地业务仓目录；是否删除由仓主手工决定。
+- **setup 会顺带生成 Wiki 吗？** 不会。只创建产品级骨架、导航与知识分区，不执行代码分析或生成模块文档；工作区骨架内部复用 `initialize_wiki_tree`，业务仓的 `init_wiki` / `analyze_repo` / `analyze_workspace` 仍须按用途显式调用。
+- **跨仓分析产物会不会污染 repowiki？** `overview.md` 与 `.meta/` 是工作区级资产；`centralized` 下与业务仓知识同库，`colocated` 下与各仓自己的 repowiki 分离，均随 harness 仓提交。

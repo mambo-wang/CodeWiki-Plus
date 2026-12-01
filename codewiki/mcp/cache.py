@@ -1357,7 +1357,10 @@ class AnalysisCache:
         apply_authority: bool = True,
         apply_usage: bool = True,
         chars_per_token: Optional[int] = None,
-    ) -> List[Dict[str, Any]]:
+        page_mode: bool = False,
+        candidate_filter=None,
+        candidate_limit: Optional[int] = None,
+    ) -> Any:
         """BM25 search with authority and usage-heat weighting.
 
         ``apply_authority=False`` / ``apply_usage=False`` exempt a call from
@@ -1369,11 +1372,29 @@ class AnalysisCache:
         ``chars_per_token`` (P0-1): when an int, every entry (BM25 hits and
         hop-expansion entries alike) gains ``est_tokens`` = ceil(len(full
         text) / chars_per_token). None = legacy (no field).
+
+        ``page_mode=True`` 返回 ``(candidates, meta)`` 而非完整条目：候选轻量且有序
+        （group 0 为 BM25 命中，group 1 为跳数扩展；组内分数降序、文件升序），供调用方无损分页。
+        ``candidate_filter`` 在截断前执行；``candidate_limit`` 限制候选数，超限时
+        meta 的 total_exact 变为 False、truncated 变为 True。
         """
+
+        def _empty_page(tokens=None):
+            return (
+                [],
+                {
+                    "total_matched": 0,
+                    "total_exact": True,
+                    "truncated": False,
+                    "query_tokens": tokens or [],
+                    "chars_per_token": chars_per_token,
+                },
+            )
+
         c = self.conn
         r = c.execute("SELECT value FROM search_stats WHERE key='total_docs'").fetchone()
         if not r or int(r["value"]) == 0:
-            return []
+            return _empty_page() if page_mode else []
         n = int(r["value"])
         r = c.execute("SELECT value FROM search_stats WHERE key='avg_doc_len'").fetchone()
         avg_dl = float(r["value"]) if r else 1.0
@@ -1393,7 +1414,7 @@ class AnalysisCache:
         if ontology:
             qts = expand_with_ontology(qts, ontology)
         if not qts:
-            return []
+            return _empty_page(qts) if page_mode else []
         max_results = min(20, max(1, max_results))
 
         # Determine allowed source types from type_filter
@@ -1423,7 +1444,7 @@ class AnalysisCache:
             )
         }
         if not cands:
-            return []
+            return _empty_page(qts) if page_mode else []
 
         # Pre-cache doc_freq for each query token (avoids N+1 per candidate)
         df_cache: Dict[str, int] = {}
@@ -1508,7 +1529,128 @@ class AnalysisCache:
             if score >= score_threshold:
                 scored.append((score, dk, auth, doc_matched))
 
-        scored.sort(key=lambda x: x[0], reverse=True)
+        # 全序（分数降序、文件升序）是无损分页的前提，同时让旧非分页路径的并列结果可复现。
+        scored.sort(key=lambda x: (-x[0], x[1]))
+
+        if page_mode:
+
+            def _keep(dk: str) -> bool:
+                if candidate_filter is None:
+                    return True
+                try:
+                    return bool(candidate_filter(dk))
+                except Exception as e:  # fail-open：读取失败时保留候选
+                    logger.warning("candidate_filter failed for %s (fail-open keep): %s", dk, e)
+                    return True
+
+            direct: List[Dict[str, Any]] = []
+            for s, dk, auth, doc_matched in scored:
+                if not _keep(dk):
+                    continue
+                u_hits, u_last, u_adopted = usage_map.get(dk, (0, None, 0))
+                direct.append(
+                    {
+                        "file": dk,
+                        "score": s,
+                        "authority": auth,
+                        "matched_tokens": doc_matched,
+                        "usage": {
+                            "hit_count": u_hits,
+                            "last_hit": u_last,
+                            "adopted_count": u_adopted,
+                        },
+                        "group": 0,
+                    }
+                )
+
+            page_candidates = direct
+            if hop > 0 and direct:
+                # 分页候选集不能依赖页大小：种子固定取候选上限内的直接命中。
+                seed_limit = candidate_limit if candidate_limit is not None else len(direct)
+                seed_docs = [(cd["file"], cd["score"]) for cd in direct[:seed_limit]]
+                try:
+                    expanded = self.graph_expand(seed_docs, hop=hop, decay=decay)
+                except Exception as e:
+                    logger.warning("graph expansion failed in page_mode: %s", e)
+                    expanded = []
+                seen = {cd["file"] for cd in direct}
+                hop_cands: List[Dict[str, Any]] = []
+                for ex in expanded:
+                    fk = ex["file"]
+                    if fk in seen:
+                        continue
+                    doc_row = c.execute(
+                        "SELECT title, source, authority FROM search_index WHERE doc_key=?",
+                        (fk,),
+                    ).fetchone()
+                    if not doc_row:
+                        continue
+                    if not include_notes and doc_row["source"] == "note":
+                        continue
+                    # 分页路径同样执行 T5 召回隔离。
+                    if doc_row["source"] == "skill":
+                        continue
+                    if not _keep(fk):
+                        continue
+                    seen.add(fk)
+                    ex_auth = float(doc_row["authority"] or 1.0) if apply_authority else 1.0
+                    ex_hits, ex_last, ex_adopted = usage_map.get(fk, (0, None, 0))
+                    ex_heat = (
+                        compute_usage_heat(ex_hits, ex_last, usage_cfg, adopted_count=ex_adopted)
+                        if heat_on
+                        else 1.0
+                    )
+                    hop_cands.append(
+                        {
+                            "file": fk,
+                            "title": doc_row["title"] or fk,
+                            "source": doc_row["source"] or "doc",
+                            "score": float(ex["score"]) * ex_auth * ex_heat,
+                            "authority": ex_auth,
+                            "usage": {
+                                "hit_count": ex_hits,
+                                "last_hit": ex_last,
+                                "adopted_count": ex_adopted,
+                            },
+                            "group": 1,
+                            "hop": ex["hop"],
+                            "via": ex["via"],
+                        }
+                    )
+                hop_cands.sort(key=lambda item: (-float(item["score"]), str(item["file"])))
+                page_candidates = direct + hop_cands
+
+            truncated = candidate_limit is not None and len(page_candidates) > candidate_limit
+            if truncated:
+                page_candidates = page_candidates[:candidate_limit]
+
+            # 直接命中的标题与来源批量查询（扩展候选已携带）；按 SQLite 变量上限分批。
+            missing = [cd["file"] for cd in page_candidates if "title" not in cd]
+            if missing:
+                title_map: Dict[str, Tuple[str, str]] = {}
+                for i in range(0, len(missing), 500):
+                    chunk = missing[i : i + 500]
+                    ph2 = ",".join("?" * len(chunk))
+                    for row in c.execute(
+                        f"SELECT doc_key, title, source FROM search_index WHERE doc_key IN ({ph2})",
+                        chunk,
+                    ):
+                        title_map[row["doc_key"]] = (row["title"], row["source"])
+                for cd in page_candidates:
+                    if "title" in cd:
+                        continue
+                    title_source = title_map.get(cd["file"], (cd["file"], "doc"))
+                    cd["title"] = title_source[0] or cd["file"]
+                    cd["source"] = title_source[1] or "doc"
+
+            meta = {
+                "total_matched": len(page_candidates),
+                "total_exact": not truncated,
+                "truncated": truncated,
+                "query_tokens": qts,
+                "chars_per_token": chars_per_token,
+            }
+            return page_candidates, meta
 
         results: List[Dict[str, Any]] = []
         for s, dk, auth, doc_matched in scored[:max_results]:

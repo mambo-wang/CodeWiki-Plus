@@ -30,6 +30,7 @@ metadata:
   - notes/2026-09-10-userpromptsubmit-技能提示-hook-已实现并接线但命中面窄只匹配-draft且真机通道未验证.md
   - notes/2026-09-18-agentsmd-三个-codewiki-管理块的权威源与再生成入口.md
   - notes/2026-09-20-竞品-hookagentsmd-机制盘点路由层极简化是共识多事件采集是反面教材.md
+  - notes/2026-09-16-修-subagenthook-定义只改已装副本会被-install-hooks-覆盖打回必须改随包源变体并加源变体守门测.md
 ---
 ## 工作场景
 IDE hook 采集链路（capture_session_end.py → _ide_hook.py → capture_conversation）、subagent 定义分发与跨 Agent 技能安装、AGENTS.md 托管块治理。适用于开发/排查 IDE 对话采集、hook 注入引导、多宿主 subagent 与技能分发、AGENTS.md 精简。

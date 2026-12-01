@@ -10,6 +10,7 @@ import json
 import logging
 import re
 from collections import defaultdict
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -35,6 +36,12 @@ _ALL_CHECKS = {
     "superseded_pages",
     "overview_stale",
     "unsupported_claims",
+    # 正文高度重复的页面；heading skeleton 只作为证据，不单独触发
+    "repetitive_content",
+    # 模块页深度契约：缺节/空节/实现与验证证据不足（默认 warning，不阻塞）
+    "documentation_depth",
+    # 同一页内的重复正文、无标点循环与异常膨胀
+    "page_degeneration",
     "isolated_components",
     "stale_notes",
     # P0 (openwiki 借鉴): content-hashed repo:// code evidence drift detection
@@ -1050,6 +1057,161 @@ def _check_unsupported_claims(
                     }
                 )
 
+    return issues
+
+
+def _check_repetitive_content(output_dir: Path) -> List[Dict[str, Any]]:
+    """检测正文高度重复的 wiki 页面，heading 骨架仅作为佐证。"""
+    from codewiki.src import doc_similarity
+    from codewiki.src.config import WIKI_DIR, WIKI_SYSTEM_FILES
+    from codewiki.src.frontmatter import find_frontmatter_end
+
+    issues: List[Dict[str, Any]] = []
+    wiki_dir = output_dir / WIKI_DIR
+    if not wiki_dir.is_dir():
+        return issues
+
+    pages: List[Tuple[str, Dict[str, Any]]] = []
+    for md_file in sorted(wiki_dir.rglob("*.md")):
+        rel_path = md_file.relative_to(output_dir)
+        if not md_file.is_file() or _NON_AUDIT_DIR_NAMES.intersection(rel_path.parts):
+            continue
+        # index/log（含月度分片）/overview 是派生页面；reading-guide 由
+        # close_session 生成，同样不参与正文重复审计。不能先做 set 并集，
+        # 否则会丢掉 WIKI_SYSTEM_FILES 对 log-YYYY-MM.md 的动态匹配语义。
+        if rel_path.parent == Path(WIKI_DIR) and (
+            md_file.name in WIKI_SYSTEM_FILES or md_file.name == "reading-guide.md"
+        ):
+            continue
+        try:
+            content = md_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            logger.debug("跳过无法读取的重复内容检查页面 %s: %s", rel_path, exc)
+            continue
+
+        # frontmatter 的标题/元数据不是正文，不能抬高 normalized char_count
+        # 或稀释正文相似度；统一走逐行识别闭合 fence 的收敛实现。
+        body = content
+        if body.startswith("---"):
+            try:
+                end = find_frontmatter_end(body)
+            except ValueError:
+                end = -1
+            if end >= 0:
+                body = body[end + 3 :]
+        fingerprint = doc_similarity.compute_fingerprint(body)
+        if fingerprint["char_count"] < 200:
+            continue
+        pages.append((rel_path.as_posix(), fingerprint))
+
+    for (left_path, left_fp), (right_path, right_fp) in combinations(pages, 2):
+        similarity = doc_similarity.body_similarity(left_fp, right_fp)
+        if similarity < doc_similarity.SIMILAR_HIGH:
+            continue
+        issues.append(
+            {
+                "check": "repetitive_content",
+                "severity": "warning",
+                "file": left_path,
+                "line": 1,
+                "message": (f"页面正文与 '{right_path}' 高度重复（相似度 {similarity:.4f}）"),
+                "suggestion": (
+                    "人工合并重复段落，或删掉无信息量的样板内容；保留代码、事实与各自特有的说明。"
+                ),
+                "similar_file": right_path,
+                "similarity": round(similarity, 4),
+                "shared_headings": doc_similarity.shared_headings(left_fp, right_fp),
+            }
+        )
+
+    return issues
+
+
+def _check_documentation_depth(output_dir: Path) -> List[Dict[str, Any]]:
+    """按“项目配置优先于内置默认”的契约检查模块页深度。"""
+    from codewiki.mcp.tools.page_router import get_page_type_dir, load_schema
+    from codewiki.src.doc_depth import documentation_depth_settings, inspect_document
+
+    issues: List[Dict[str, Any]] = []
+    schema = load_schema(str(output_dir))
+    enabled, severity = documentation_depth_settings(schema)
+    if not enabled:
+        return issues
+
+    module_dir = get_page_type_dir("module", output_dir, schema)
+    if not module_dir.is_dir():
+        return issues
+    for md_file in sorted(module_dir.rglob("*.md")):
+        if not md_file.is_file():
+            continue
+        try:
+            content = md_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            logger.debug("跳过无法读取的深度检查页面 %s: %s", md_file, exc)
+            continue
+        for warning in inspect_document(content, schema, page_type="module"):
+            issues.append(
+                {
+                    "check": "documentation_depth",
+                    "severity": severity,
+                    "message": warning["message"],
+                    "file": md_file.relative_to(output_dir).as_posix(),
+                    "line": warning.get("line", 1),
+                    "suggestion": warning["suggestion"],
+                }
+            )
+    return issues
+
+
+def _check_page_degeneration(output_dir: Path) -> List[Dict[str, Any]]:
+    """检查页面正文是否陷入重复循环或异常膨胀。"""
+    from codewiki.mcp.tools.page_router import get_page_type_dir, load_schema
+    from codewiki.src.config import WIKI_DIR, WIKI_SYSTEM_FILES
+    from codewiki.src.page_degeneration import inspect_page_degeneration
+
+    output_dir = output_dir.resolve()
+    issues: List[Dict[str, Any]] = []
+    schema = load_schema(str(output_dir))
+    scan_roots = {output_dir / WIKI_DIR, get_page_type_dir("module", output_dir, schema)}
+    files: Set[Path] = set()
+    for root in scan_roots:
+        if root.is_dir():
+            files.update(path for path in root.rglob("*.md") if path.is_file())
+
+    wiki_root = output_dir / WIKI_DIR
+    for md_file in sorted(files):
+        try:
+            rel_path = md_file.relative_to(output_dir)
+        except ValueError:
+            continue
+        if _NON_AUDIT_DIR_NAMES.intersection(rel_path.parts):
+            continue
+        if rel_path.parent == Path(WIKI_DIR) and md_file.name in WIKI_SYSTEM_FILES:
+            continue
+        if md_file.parent == wiki_root and md_file.name == "reading-guide.md":
+            continue
+        try:
+            content = md_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            logger.debug("跳过无法读取的页内退化检查页面 %s: %s", rel_path, exc)
+            continue
+        for warning in inspect_page_degeneration(content, schema):
+            issues.append(
+                {
+                    "check": "page_degeneration",
+                    "severity": warning["severity"],
+                    "file": rel_path.as_posix(),
+                    "line": warning.get("line", 1),
+                    "message": warning["message"],
+                    "suggestion": warning["suggestion"],
+                    "kind": warning["kind"],
+                    **{
+                        key: value
+                        for key, value in warning.items()
+                        if key not in {"kind", "severity", "line", "message", "suggestion"}
+                    },
+                }
+            )
     return issues
 
 
@@ -2859,6 +3021,24 @@ def _run_threshold_drift(ctx: "_LintContext") -> List[Dict[str, Any]]:
     return _check_threshold_drift(ctx.output_dir)
 
 
+def _run_repetitive_content(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_repetitive_content(ctx.output_dir)
+
+
+def _run_documentation_depth(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_documentation_depth(ctx.output_dir)
+
+
+def _run_page_degeneration(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_page_degeneration(ctx.output_dir)
+
+
 # 检查名 → runner。新增检查在此注册一行，handle_lint_wiki 零改动。
 _CHECK_RUNNERS: Dict[str, Any] = {
     "stale_refs": _run_stale_refs,
@@ -2888,6 +3068,9 @@ _CHECK_RUNNERS: Dict[str, Any] = {
     "team_layout_gitignore": _run_team_layout_gitignore,
     "open_conflicts": _run_open_conflicts,
     "threshold_drift": _run_threshold_drift,
+    "repetitive_content": _run_repetitive_content,
+    "documentation_depth": _run_documentation_depth,
+    "page_degeneration": _run_page_degeneration,
 }
 
 

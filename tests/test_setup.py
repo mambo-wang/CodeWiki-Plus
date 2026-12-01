@@ -9,7 +9,7 @@ import pytest
 from click.testing import CliRunner
 
 from codewiki.cli.commands.setup import setup
-from codewiki.cli.commands.sync_skills import _STATIC_SKILL_NAMES
+from codewiki.cli.utils.skill_sync import _STATIC_SKILL_NAMES
 from codewiki.mcp import i18n
 from codewiki.mcp.prompts import _PROMPT_REGISTRY
 from codewiki.mcp.tools import workspace_bootstrap as wb

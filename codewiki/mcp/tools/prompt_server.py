@@ -27,6 +27,11 @@ from codewiki.src.be.prompt_template import (
     format_leaf_system_prompt,
     format_cluster_prompt,
 )
+from codewiki.src.doc_depth import (
+    render_depth_contract,
+    render_overview_depth_contract,
+    render_required_section_constraints,
+)
 
 
 def _build_schema_constraints(output_dir: Optional[str]) -> str:
@@ -52,21 +57,11 @@ def _build_schema_constraints(output_dir: Optional[str]) -> str:
 
     parts = []
 
-    # Required sections
-    required = schema.get("required_sections", [])
-    if required:
-        lines = []
-        for section in required:
-            if isinstance(section, dict):
-                title = section.get("title", "")
-                mermaid = section.get("mermaid_diagram", False)
-                lines.append(
-                    f"  - {title}" + (" (must include Mermaid diagram)" if mermaid else "")
-                )
-            elif isinstance(section, str):
-                lines.append(f"  - {section}")
-        if lines:
-            parts.append("Required sections in every module doc:\n" + "\n".join(lines))
+    # 章节约束以 page_types.module 为权威配置，顶层 required_sections 仅作兼容回退。
+    # 系统提示只保留通用默认骨架，项目配置值仅进入用户提示。
+    section_constraints = render_required_section_constraints(schema)
+    if section_constraints:
+        parts.append(section_constraints)
 
     # Documentation dimensions
     dims = schema.get("documentation_dimensions", [])
@@ -74,17 +69,12 @@ def _build_schema_constraints(output_dir: Optional[str]) -> str:
         dim_str = ", ".join(str(d).replace("_", " ") for d in dims)
         parts.append(f"Cover these documentation dimensions: {dim_str}")
 
-    # Line constraints
+    # 行数约束只保留 overview 上限。旧键 min_leaf_doc_lines 仍在 schema 中
+    # 兼容保留，但不再注入提示词：行数指标会诱导生成无用样板。
     conventions = schema.get("conventions", {})
-    min_lines = conventions.get("min_leaf_doc_lines")
     max_lines = conventions.get("max_overview_doc_lines")
-    if min_lines or max_lines:
-        c = []
-        if min_lines:
-            c.append(f"min {min_lines} lines for leaf module docs")
-        if max_lines:
-            c.append(f"max {max_lines} lines for overview docs")
-        parts.append(f"Documentation length guidance: {', '.join(c)}")
+    if max_lines:
+        parts.append(f"Documentation length guidance: max {max_lines} lines for overview docs")
 
     # LLM Wiki: page_types routing table
     page_types = schema.get("page_types", {})
@@ -469,6 +459,7 @@ def handle_get_prompt(
     #                 enables workspace writes)
     #   session_id  → resolves via the active session's output_dir
     repo_path = arguments.get("repo_path")
+    output_dir: str | None
     if repo_path:
         from codewiki.mcp.tools.workspace_layout import default_output_dir
 
@@ -491,7 +482,9 @@ def handle_get_prompt(
             )()
     else:
         session = None
-        output_dir = None
+        output_dir = arguments.get("output_dir")
+        if output_dir:
+            output_dir = str(Path(output_dir).expanduser().resolve())
         # Session-based call: resolve output_dir so schema constraints
         # (incl. the OKF v0.2 compliance block) get injected as well.
         sid = arguments.get("session_id")
@@ -499,7 +492,7 @@ def handle_get_prompt(
             active = store.get(sid)
             if active is not None and getattr(active, "output_dir", None):
                 session = active
-                output_dir = active.output_dir
+                output_dir = str(active.output_dir)
         # Explicit output_dir locator (no session/repo_path): honor it
         # directly so schema constraints (incl. OKF) are injected too.
         if output_dir is None and arguments.get("output_dir"):
@@ -516,24 +509,20 @@ def handle_get_prompt(
 
     catalog_entry = _PROMPT_CATALOG[prompt_type]
 
-    # Inject schema constraints from schema.yaml into variables for _resolve_prompt
-    schema_constraints = _build_schema_constraints(output_dir)
-    variables["_has_caller_ci"] = (
-        "custom_instructions" in variables and variables["custom_instructions"]
-    )
-    if schema_constraints:
-        caller_ci = variables.get("custom_instructions")
-        if caller_ci:
-            variables["custom_instructions"] = caller_ci + "\n\n" + schema_constraints
-        else:
-            variables["custom_instructions"] = schema_constraints
+    # 调用方指令、项目 schema 约束和通用深度契约保持分离：系统提示持有稳定行为，
+    # 用户提示持有项目配置；调用方指令仍是最高优先级的显式覆盖。
+    variables["_caller_ci"] = variables.get("custom_instructions")
+    variables["_has_caller_ci"] = bool(variables.get("custom_instructions"))
+    variables["_schema_constraints"] = _build_schema_constraints(output_dir)
+    variables["_schema"] = {}
 
-    # Inject doc_types config from schema for doc_type hint resolution
+    # Inject doc_types config from schema for doc_type hint resolution.
     if output_dir:
         from codewiki.mcp.tools.page_router import load_schema
 
         try:
             schema = load_schema(output_dir)
+            variables["_schema"] = schema
             variables["_doc_types"] = schema.get("doc_types", {})
             variables["_schema_granularity"] = schema.get("extraction_granularity", "")
         except Exception:
@@ -555,12 +544,9 @@ def handle_get_prompt(
     }
 
     # Write to file when content is large and session is available
-    if (
-        session
-        and getattr(session, "workspace", None)
-        and len(content.encode("utf-8")) > _FILE_THRESHOLD
-    ):
-        file_path = session.workspace.write_text(f"prompt_{prompt_type}.txt", content)
+    workspace = getattr(session, "workspace", None) if session else None
+    if workspace and len(content.encode("utf-8")) > _FILE_THRESHOLD:
+        file_path = workspace.write_text(f"prompt_{prompt_type}.txt", content)
         return json.dumps(
             {
                 "prompt_type": prompt_type,
@@ -682,6 +668,36 @@ def _get_enhancement_hint(prompt_type: str) -> str:
     return _ENHANCEMENT_HINTS.get(prompt_type, "")
 
 
+def _project_constraints(variables: Dict[str, Any], context: str = "module") -> str:
+    """渲染项目自有 schema 值，供 user prompt 使用。"""
+    parts: list[str] = []
+    doc_type_hint = _resolve_doc_type_hint(variables, context)
+    if doc_type_hint:
+        parts.append(doc_type_hint)
+    schema_constraints = variables.get("_schema_constraints")
+    if schema_constraints:
+        parts.append(str(schema_constraints))
+    return "\n\n".join(parts)
+
+
+def _tagged_constraints(content: str, tag: str = "PROJECT_SCHEMA_CONSTRAINTS") -> str:
+    if not content:
+        return ""
+    return f"<{tag}>\n{content}\n</{tag}>"
+
+
+def _custom_instructions_section(variables: Dict[str, Any], context: str) -> str:
+    """合并项目约束与调用方指令，生成统一的 custom instructions 区块。"""
+    parts = [_project_constraints(variables, context)]
+    caller_instructions = variables.get("_caller_ci")
+    if caller_instructions:
+        parts.append(str(caller_instructions))
+    content = "\n\n".join(part for part in parts if part)
+    if not content:
+        return ""
+    return f"\n<CUSTOM_INSTRUCTIONS>\n{content}\n</CUSTOM_INSTRUCTIONS>"
+
+
 def _resolve_prompt(prompt_type: str, variables: Dict[str, Any]) -> str:
     """Resolve a prompt template with optional variable substitution."""
 
@@ -699,29 +715,28 @@ def _resolve_prompt(prompt_type: str, variables: Dict[str, Any]) -> str:
 
     elif prompt_type == "system_complex":
         module_name = variables.get("module_name", "MODULE_NAME")
-        custom_instructions = variables.get("custom_instructions", None)
-        doc_type_hint = _resolve_doc_type_hint(variables, "module")
-        if doc_type_hint:
-            if custom_instructions:
-                custom_instructions = doc_type_hint + "\n\n" + custom_instructions
-            else:
-                custom_instructions = doc_type_hint
-        return format_system_prompt(module_name, custom_instructions)
+        custom_instructions = variables.get("_caller_ci")
+        depth_contract = render_depth_contract()
+        return format_system_prompt(
+            module_name,
+            custom_instructions,
+            depth_contract=depth_contract,
+        )
 
     elif prompt_type == "system_leaf":
         module_name = variables.get("module_name", "MODULE_NAME")
-        custom_instructions = variables.get("custom_instructions", None)
-        doc_type_hint = _resolve_doc_type_hint(variables, "module")
-        if doc_type_hint:
-            if custom_instructions:
-                custom_instructions = doc_type_hint + "\n\n" + custom_instructions
-            else:
-                custom_instructions = doc_type_hint
-        return format_leaf_system_prompt(module_name, custom_instructions)
+        custom_instructions = variables.get("_caller_ci")
+        depth_contract = render_depth_contract()
+        return format_leaf_system_prompt(
+            module_name,
+            custom_instructions,
+            depth_contract=depth_contract,
+        )
 
     elif prompt_type == "user":
         module_name = variables.get("module_name", "MODULE_NAME")
         module_tree = variables.get("module_tree", {})
+        project_constraints = _tagged_constraints(_project_constraints(variables, "module"))
 
         # Return the template with placeholders filled as possible
         return USER_PROMPT.format(
@@ -733,52 +748,33 @@ def _resolve_prompt(prompt_type: str, variables: Dict[str, Any]) -> str:
                 "formatted_core_component_codes",
                 "<CORE_COMPONENT_CODES placeholder — use read_code_components to get source code>",
             ),
+            project_constraints=project_constraints,
         )
 
     elif prompt_type == "overview_module":
         module_name = variables.get("module_name", "MODULE_NAME")
         repo_structure = variables.get("repo_structure", "<REPO_STRUCTURE placeholder>")
-        custom_instructions = variables.get("custom_instructions", None)
-        doc_type_hint = _resolve_doc_type_hint(variables, "overview")
-        if doc_type_hint:
-            if custom_instructions:
-                custom_instructions = doc_type_hint + "\n\n" + custom_instructions
-            else:
-                custom_instructions = doc_type_hint
-        custom_section = ""
-        if custom_instructions:
-            custom_section = (
-                f"\n<CUSTOM_INSTRUCTIONS>\n{custom_instructions}\n</CUSTOM_INSTRUCTIONS>"
-            )
+        custom_instructions = _custom_instructions_section(variables, "overview")
         return MODULE_OVERVIEW_PROMPT.format(
             module_name=module_name,
             repo_structure=repo_structure
             if isinstance(repo_structure, str)
             else json.dumps(repo_structure, indent=4),
-            custom_instructions=custom_section,
+            depth_contract=render_overview_depth_contract(),
+            custom_instructions=custom_instructions,
         )
 
     elif prompt_type == "overview_repo":
         repo_name = variables.get("repo_name", "REPO_NAME")
         repo_structure = variables.get("repo_structure", "<REPO_STRUCTURE placeholder>")
-        custom_instructions = variables.get("custom_instructions", None)
-        doc_type_hint = _resolve_doc_type_hint(variables, "overview")
-        if doc_type_hint:
-            if custom_instructions:
-                custom_instructions = doc_type_hint + "\n\n" + custom_instructions
-            else:
-                custom_instructions = doc_type_hint
-        custom_section = ""
-        if custom_instructions:
-            custom_section = (
-                f"\n<CUSTOM_INSTRUCTIONS>\n{custom_instructions}\n</CUSTOM_INSTRUCTIONS>"
-            )
+        custom_instructions = _custom_instructions_section(variables, "overview")
         return REPO_OVERVIEW_PROMPT.format(
             repo_name=repo_name,
             repo_structure=repo_structure
             if isinstance(repo_structure, str)
             else json.dumps(repo_structure, indent=4),
-            custom_instructions=custom_section,
+            depth_contract=render_overview_depth_contract(),
+            custom_instructions=custom_instructions,
         )
 
     elif prompt_type == "overview_workspace":
@@ -792,23 +788,12 @@ def _resolve_prompt(prompt_type: str, variables: Dict[str, Any]) -> str:
             "cross_service_data",
             "<CROSS_SERVICE placeholder — paste the Service Topology + Cross-Service Summary from overview.md>",
         )
-        custom_instructions = variables.get("custom_instructions", None)
-        doc_type_hint = _resolve_doc_type_hint(variables, "overview")
-        if doc_type_hint:
-            if custom_instructions:
-                custom_instructions = doc_type_hint + "\n\n" + custom_instructions
-            else:
-                custom_instructions = doc_type_hint
-        custom_section = ""
-        if custom_instructions:
-            custom_section = (
-                f"\n<CUSTOM_INSTRUCTIONS>\n{custom_instructions}\n</CUSTOM_INSTRUCTIONS>"
-            )
+        custom_instructions = _custom_instructions_section(variables, "overview")
         return WORKSPACE_OVERVIEW_PROMPT.format(
             workspace_name=workspace_name,
             services_summary=services_summary,
             cross_service_data=cross_service_data,
-            custom_instructions=custom_section,
+            custom_instructions=custom_instructions,
         )
 
     # --- Code analysis prompts (standalone, no wiki generation) ---

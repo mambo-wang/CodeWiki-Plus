@@ -21,6 +21,7 @@ import importlib
 import json
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +50,7 @@ class ToolDef:
     schema: Tool  # mcp.types.Tool
     handler_path: str  # e.g. "codewiki.mcp.tools.analysis:handle_analyze_repo"
     mode: str  # "main_thread", "thread", or "async"
-    takes_store: bool = True  # whether the handler accepts a `store` parameter
+    takes_store: bool = True  # 是否向 handler 注入 SessionStore
 
 
 # ===================================================================
@@ -90,8 +91,13 @@ _PUSH_ON_WRITE = frozenset(
 )
 
 
-def _register(schema: Tool, handler_path: str, mode: str, takes_store: bool = True) -> None:
-    """Register a tool definition in the global REGISTRY."""
+def _register(
+    schema: Tool,
+    handler_path: str,
+    mode: str,
+    takes_store: bool = True,
+) -> None:
+    """将工具定义注册到全局 REGISTRY。"""
     REGISTRY[schema.name] = ToolDef(
         schema=schema,
         handler_path=handler_path,
@@ -171,7 +177,7 @@ _register(
         },
     ),
     handler_path="codewiki.mcp.tools.analysis:handle_analyze_repo",
-    mode="thread",  # was "main_thread" — blocked event loop, preventing ping responses
+    mode="thread",  # 避免阻塞事件循环导致 ping 无响应
 )
 
 _register(
@@ -213,6 +219,8 @@ _register(
             "The filename parameter specifies the plain file name (e.g., 'auth_module.md'). "
             "Automatically validates Mermaid diagrams after writing (node IDs must be alphanumeric, "
             "labels in square brackets, no interactive syntax like 'click'). "
+            "页面还会返回非阻断的 depth_warnings（缺失章节或证据），以及页内退化告警"
+            "（重复正文或异常膨胀）。"
             "Supports LLM Wiki page types with structured routing: "
             "module → wiki/modules/, entity → wiki/entities/, concept → wiki/concepts/, "
             "source → wiki/sources/, comparison → wiki/comparisons/, query → wiki/queries/. "
@@ -242,6 +250,11 @@ _register(
                 "content_file": {
                     "type": "string",
                     "description": "Alternative to content: absolute path to a text file. Use for large docs (>200 lines).",
+                },
+                "source_char_count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "用于页内异常膨胀检查的来源材料字符数；未知时省略，绝不猜测。",
                 },
                 "page_type": {
                     "type": "string",
@@ -333,6 +346,7 @@ _register(
             "'insert' (add text at a specific line, requires new_string + insert_line), "
             "'undo' (revert the last edit). "
             "Automatically validates Mermaid diagrams after editing. "
+            "编辑与撤销同样返回非阻断的深度及页内退化告警。"
             "For large replacements, use old_string_file/new_string_file instead of inline strings. "
             "IMPORTANT: After write_doc_file injects cross-links, the file content changes — "
             "always use view_repo_file to read the current content before editing."
@@ -385,6 +399,11 @@ _register(
                 "insert_line": {
                     "type": "integer",
                     "description": "Line number for insert (0-indexed)",
+                },
+                "source_char_count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "用于页内异常膨胀检查的来源材料字符数；未知时省略，绝不猜测。",
                 },
                 "write_guard_mode": {
                     "type": "string",
@@ -895,7 +914,7 @@ _register(
         name="lint_wiki",
         description=(
             "Check documentation-code consistency. Works with or without an active session. "
-            "Runs 27 available checks: stale_refs (docs reference deleted components), "
+            "Runs 30 available checks: stale_refs (docs reference deleted components), "
             "broken_links (markdown links to non-existent pages), "
             "undocumented (high-impact components without docs), "
             "cycles (circular module dependencies), coverage (documentation coverage gaps), "
@@ -927,6 +946,14 @@ _register(
             "sensitive strings / revisions audit trail; warnings for possibly-"
             "stale source materials and draft-vs-effect-zone drift after "
             "install), "
+            "repetitive_content (wiki pages with highly duplicated prose detected "
+            "by MinHash body similarity — merge repeated paragraphs or remove "
+            "boilerplate that adds no facts), "
+            "documentation_depth (module pages missing/empty required sections, "
+            "implementation claims without source ranges, or validation claims "
+            "without test evidence — warning-only and non-blocking by default), "
+            "page_degeneration（页内重复段落、长句或短行，无标点循环，以及已知来源长度时的"
+            "异常膨胀；默认仅告警、不阻断），"
             "open_conflicts (ADR-0007 conflict cases that are open beyond the "
             "adjudication window or whose claimant files went missing — "
             "adjudicate via adjudicate_conflict), "
@@ -980,6 +1007,9 @@ _register(
                             "scenario_orphan",
                             "skill_sections",
                             "skill_lint",
+                            "repetitive_content",
+                            "documentation_depth",
+                            "page_degeneration",
                             "layout_violations",
                             "team_layout_gitignore",
                             "open_conflicts",
@@ -1315,6 +1345,19 @@ _register(
                 "max_results": {
                     "type": "integer",
                     "description": "Maximum results to return (default: 10, max: 20)",
+                },
+                "cursor": {
+                    "type": "string",
+                    "description": (
+                        "不透明分页游标。请将上一次 query_wiki 响应中的 next_cursor 原样传回，"
+                        "用于读取同一查询/过滤组合的下一页。分页无损：候选按 "
+                        "(group asc, score desc, file asc) 全序排列，过滤在截断前执行，"
+                        "因此 total_matched 精确；只有超过 5000 个候选上限时才退化为下界并返回 "
+                        "total_exact=false。响应携带 has_more、next_cursor、total_matched、"
+                        "total_exact、truncated；索引重建或查询/过滤形状变化时返回 "
+                        "cursor_stale=true，并忽略游标回到第一页。格式错误的游标返回 error。"
+                        "仅默认 query/search 路径分页，overview/directory/detail/check/by_file 不分页。"
+                    ),
                 },
                 "expand_terms": {
                     "type": "array",
@@ -3399,6 +3442,139 @@ def _inject_repo_path_default(arguments: dict[str, Any]) -> None:
     arguments["repo_path"] = _SERVER_START_CWD
 
 
+class _ToolTimeout(Exception):
+    """响应截止时间已到，但底层 handler 仍在运行。"""
+
+    def __init__(self, tool_name: str, seconds: float):
+        super().__init__(f"Tool '{tool_name}' timed out after {seconds:g}s")
+        self.tool_name = tool_name
+        self.seconds = seconds
+
+
+# 只有 get_task_context 需要响应截止时间；其他接口保持原有等待语义。
+_GET_TASK_CONTEXT_TIMEOUT_SECONDS = 60.0
+
+# 超时 handler 会保留到执行结束。``wait_for`` 会取消它直接等待的协程；
+# ``shield`` 避免取消传到 handler，强引用则防止仍在写缓存/状态的任务被 GC。
+_BACKGROUND_TASKS: set[asyncio.Task[Any]] = set()
+
+
+def _consume_background_result(task: asyncio.Task[Any]) -> None:
+    _BACKGROUND_TASKS.discard(task)
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.warning("Background tool task failed after its response deadline: %s", exc)
+
+
+async def _await_with_timeout(name: str, awaitable: Any, seconds: float | None) -> Any:
+    if seconds is None:
+        return await awaitable
+    task = asyncio.ensure_future(awaitable)
+    _BACKGROUND_TASKS.add(task)
+    task.add_done_callback(_consume_background_result)
+    try:
+        return await asyncio.wait_for(asyncio.shield(task), timeout=seconds)
+    except TimeoutError as exc:
+        # handler 自己抛出的 TimeoutError 不是响应截止时间；任务已完成时
+        # 重新抛出原异常，避免把业务错误误报成超时。
+        if task.done():
+            return task.result()
+        raise _ToolTimeout(name, seconds) from exc
+
+
+def _timeout_hint(name: str) -> str:
+    hints = {
+        "query_wiki": "Retry with mode='check' or a smaller max_chars/max_results.",
+        "get_task_context": "Retry with a narrower task/query after the background work finishes.",
+        "lint_wiki": "Retry with a smaller checks subset; the full lint may still be running.",
+    }
+    return hints.get(
+        name,
+        "The underlying work may still be running; inspect its state before retrying.",
+    )
+
+
+def _telemetry_output_dir(arguments: dict[str, Any]):
+    """返回工具调用应归属的知识库目录；无法确定时返回 None。
+
+    只接受显式 output_dir，或经布局解析器推导的 repo_path；无法归属时跳过事件，不做猜测。
+    """
+    try:
+        od = arguments.get("output_dir")
+        if od:
+            return Path(str(od)).expanduser().resolve()
+        rp = arguments.get("repo_path")
+        if rp:
+            from codewiki.mcp.tools.workspace_layout import default_output_dir
+
+            return default_output_dir(Path(str(rp)).expanduser().resolve())
+    except Exception as e:
+        logger.debug("telemetry output_dir resolution skipped: %s", e)
+    return None
+
+
+def _record_tool_call(
+    name: str,
+    arguments: dict[str, Any],
+    outcome: str,
+    started: float,
+    error_type: str | None = None,
+) -> None:
+    """追加一条工具调用遥测事件；任何失败都不会向上传播。
+
+    只记录封闭枚举元数据：工具名、已知 mode、结果、耗时与错误类别；参数和响应不会下传。
+    """
+    try:
+        output_dir = _telemetry_output_dir(arguments or {})
+        if output_dir is None:
+            return
+        from codewiki.mcp.tools.telemetry import record_tool_call
+
+        record_tool_call(
+            output_dir,
+            tool=name,
+            mode=(arguments or {}).get("mode"),
+            outcome=outcome,
+            duration_ms=int((time.perf_counter() - started) * 1000),
+            error_type=error_type,
+        )
+    except Exception as e:
+        logger.debug("tool-call telemetry skipped: %s", e)
+
+
+def _tool_result_error_type(result: Any) -> str | None:
+    """识别 handler 以 JSON 错误载荷返回的失败，不读取或记录错误正文。"""
+    payload = result
+    if isinstance(result, TextContent):
+        payload = result.text
+    elif isinstance(result, list) and len(result) == 1 and isinstance(result[0], TextContent):
+        payload = result[0].text
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except (TypeError, ValueError):
+            return None
+    if not isinstance(payload, dict) or "error" not in payload:
+        return None
+    error_type = payload.get("error_type")
+    if error_type in {"timeout", "validation", "handler_error", "unknown"}:
+        return str(error_type)
+    return "handler_error"
+
+
+def _serialize_tool_result(result: Any) -> list[TextContent]:
+    """把 handler 结果包装为 MCP 文本内容；序列化失败由调用方记录一次。"""
+    if isinstance(result, list) and result and isinstance(result[0], TextContent):
+        return result
+    if isinstance(result, TextContent):
+        return [result]
+    return [
+        TextContent(type="text", text=result if isinstance(result, str) else json.dumps(result))
+    ]
+
+
 async def dispatch(name: str, arguments: dict[str, Any], store: Any) -> list[TextContent]:
     """Look up a tool by name, dynamically import its handler, and invoke it.
 
@@ -3414,12 +3590,14 @@ async def dispatch(name: str, arguments: dict[str, Any], store: Any) -> list[Tex
         No exceptions propagate — errors are caught and returned as JSON error payloads,
         matching the behavior of the original call_tool in server.py.
     """
+    _started = time.perf_counter()
     try:
         # B: fallback target anchor for calls that omit repo_path
         _inject_repo_path_default(arguments)
 
         tool_def = REGISTRY.get(name)
         if tool_def is None:
+            _record_tool_call(name, arguments, "error", _started, error_type="validation")
             return [TextContent(type="text", text=json.dumps({"error": f"Unknown tool: {name}"}))]
 
         # Dynamically import the handler function
@@ -3429,7 +3607,8 @@ async def dispatch(name: str, arguments: dict[str, Any], store: Any) -> list[Tex
 
         # Invoke according to execution mode
         if tool_def.mode == "main_thread":
-            # Called directly on the event loop thread (Tree-sitter is not thread-safe)
+            # 直接在当前事件循环线程调用（Tree-sitter 非线程安全）。
+            # 同线程的阻塞调用无法被异步截止时间打断，因此 main_thread 天然豁免。
             if tool_def.takes_store:
                 result = handler(arguments, store)
             else:
@@ -3438,18 +3617,27 @@ async def dispatch(name: str, arguments: dict[str, Any], store: Any) -> list[Tex
         elif tool_def.mode == "thread":
             # Wrapped in asyncio.to_thread to avoid blocking the event loop
             if tool_def.takes_store:
-                result = await asyncio.to_thread(handler, arguments, store)
+                awaitable = asyncio.to_thread(handler, arguments, store)
             else:
-                result = await asyncio.to_thread(handler, arguments)
+                awaitable = asyncio.to_thread(handler, arguments)
+            timeout_seconds = (
+                _GET_TASK_CONTEXT_TIMEOUT_SECONDS if name == "get_task_context" else None
+            )
+            result = await _await_with_timeout(name, awaitable, timeout_seconds)
 
         elif tool_def.mode == "async":
             # Handler is an async coroutine — await directly
             if tool_def.takes_store:
-                result = await handler(arguments, store)
+                awaitable = handler(arguments, store)
             else:
-                result = await handler(arguments)
+                awaitable = handler(arguments)
+            timeout_seconds = (
+                _GET_TASK_CONTEXT_TIMEOUT_SECONDS if name == "get_task_context" else None
+            )
+            result = await _await_with_timeout(name, awaitable, timeout_seconds)
 
         else:
+            _record_tool_call(name, arguments, "error", _started, error_type="validation")
             return [
                 TextContent(
                     type="text",
@@ -3479,18 +3667,60 @@ async def dispatch(name: str, arguments: dict[str, Any], store: Any) -> list[Tex
         # --- CBM enrichment (best-effort, async) ---
         result = await _try_cbm_enrichment(name, arguments, result)
 
-        # Wrap result in TextContent
-        if isinstance(result, list) and result and isinstance(result[0], TextContent):
-            # Handler already returned list[TextContent] (e.g. legacy tools)
-            return result
-        if isinstance(result, TextContent):
-            return [result]
-        return [
-            TextContent(type="text", text=result if isinstance(result, str) else json.dumps(result))
-        ]
+        try:
+            content = _serialize_tool_result(result)
+        except (TypeError, ValueError) as e:
+            _record_tool_call(name, arguments, "error", _started, error_type="handler_error")
+            return [
+                TextContent(
+                    type="text",
+                    text=json.dumps(
+                        {
+                            "error": f"工具结果序列化失败：{e}",
+                            "error_type": "handler_error",
+                        },
+                        ensure_ascii=False,
+                    ),
+                )
+            ]
 
+        error_type = _tool_result_error_type(result)
+        if error_type:
+            _record_tool_call(name, arguments, "error", _started, error_type=error_type)
+        else:
+            _record_tool_call(name, arguments, "success", _started)
+        return content
+
+    except _ToolTimeout as exc:
+        logger.warning("Tool %s exceeded its %ss response deadline", exc.tool_name, exc.seconds)
+        _record_tool_call(name, arguments, "timeout", _started, error_type="timeout")
+        return [
+            TextContent(
+                type="text",
+                text=json.dumps(
+                    {
+                        "error": str(exc),
+                        "error_type": "timeout",
+                        "tool": exc.tool_name,
+                        "timeout_seconds": exc.seconds,
+                        "hint": _timeout_hint(exc.tool_name),
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+        ]
     except Exception as e:
         logger.error("Tool %s failed: %s", name, e, exc_info=True)
+        # 调用方输入错误与 handler 故障分开归类；两者都只记录错误类别，不把消息写入遥测。
+        _record_tool_call(
+            name,
+            arguments,
+            "error",
+            _started,
+            error_type="validation"
+            if isinstance(e, (ValueError, KeyError, TypeError))
+            else "handler_error",
+        )
         msg = str(e)
         if isinstance(e, ValueError) and "repo_path" in msg:
             # C: actionable error — tell the caller exactly how to fix the call

@@ -45,3 +45,23 @@ Grilling 第 1 轮 9 项决策全部按推荐落定（用户「按推荐」）�
 ### 2026-11-26 19:30 #uwyb
 
 【收尾：代码与知识提交推送（2026-11-26）】代码提交 a546780 已推送到 origin/develop，本地与远端同步；用户随后明确要求把笔记和任务记忆也一起提交推送。本轮知识提交限定 repowiki/notes 与本任务 wanderingbug.md，排除 telemetry、原始会话及并行工作树改动；临时 rebase stash 已清理。
+
+### 2026-11-26 19:33 #1j1u
+
+【交付：知识与后续 backlog（2026-11-26）】笔记与任务记忆提交 bb0880b 已推送 origin/develop，本地与远端同步；用户要求把尚未落地但值得借鉴的上游机制整理成仓库清单并提交。清单只收 MCP 主线可薄适配项，按优先级、触发条件、边界和验收组织；provider/CLI/交付形态等 standalone 条件项不作为当前 backlog。
+
+### 2026-11-26 19:39 #27wt
+
+【排序建议：后续 backlog（2026-11-26）】后续借鉴清单已提交 2087bd1，尚未推送。建议不是全部立即做：先 B1 反向引用索引，再 B2 ownership closure，随后 B3 tree repair；B5 聚类 validator 与 B4 write guard 独立但优先级较低，等出现实际质量或计划外写入痛点再做。C1 UsageLedger、C2 语言分析器、C3 artifact facts 分别由 CodeWiki 自有 LLM 调用、目标仓库语言需求、部署密集 monorepo 触发。下一步建议只立项 B1。
+
+### 2026-11-26 20:31 #04hm
+
+2026-11-26 B1 反向引用索引已实现：analyze_repo 的 changes 稳定返回 component_changes/referencing_pages；索引位于 .meta/reference_index.json，可重建且不 auto-stage。rename 仅认同跨度一对一，符号引用只取唯一代码标识符，历史符号基线存入 SQLite repo_meta.reference_symbols。全量 1434 passed/2 skipped，MCP 契约 121 passed/5 failed（无新增失败）。下一步等待用户指示是否提交推送，之后按清单推进 B2 ownership closure。
+
+### 2026-11-26 21:14 #w1nb
+
+B2 ownership closure 已完成并接入 analyze_repo.changes：owner 取 module tree 完整路径，支持 enclosing class 回溯；规则按同文件→同目录严格多数→一跳正反依赖邻居，平局保留全部，唯一相对多数不采纳。删除项用旧图，SQLite incremental 与 legacy/full 均在覆盖缓存前快照；无法归属删除进入 unresolved_deletions。ownership_tree_status/warning 区分 loaded/missing/invalid，未分配项不丢失。工具只返回候选，不改树/正文，不进入 change_plan/job_state。最终验证：专项 9、相邻 47、全量 1444 passed/2 skipped，MCP 契约 121/5 无新增，ruff 通过，ownership.py mypy 无错误。下一步 B3 tree repair；本轮未提交推送。
+
+### 2026-11-26 22:51 #ycml
+
+B3 tree repair 已完成并接入 analyze_repo.changes.tree_repair 与 save_module_tree：默认 observe 返回计划且保存宿主原树，显式 apply 才应用 rename→delete→后序剪空→add；add 按同文件严格多数→同目录唯一 leaf→一跳正反依赖邻居严格多数，orphan/untracked/冲突显式保留，growth 阈值 0.33 只告警。复用 B1 component_changes 与 B2 owner 逻辑；重复归属报错，rename 源缺失时目标回到 add，同仓重分析取最新创建会话，缓存恢复会话无 diff 拒绝 apply。验证：B3 专项 21、相邻 43、提示词 19、最终会话/watch/清理 40；全量 1465 passed/2 skipped；MCP 契约 121/5 与基线一致；stdio schema/prompt 通过；ruff、核心 mypy、diff check 通过。backlog 已标记 B1/B2/B3 完成，下一步 B4 write guard 与 B5 validator；本轮未提交推送。

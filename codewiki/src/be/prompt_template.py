@@ -10,6 +10,10 @@ Create documentation that helps developers and maintainers understand:
 3. How the module fits into the overall system
 </OBJECTIVES>
 
+<DOCUMENT_DEPTH_CONTRACT>
+{depth_contract}
+</DOCUMENT_DEPTH_CONTRACT>
+
 <DOCUMENTATION_STRUCTURE>
 Generate documentation following this structure:
 
@@ -111,6 +115,10 @@ Create a comprehensive documentation that helps developers and maintainers under
 3. How the module fits into the overall system
 </OBJECTIVES>
 
+<DOCUMENT_DEPTH_CONTRACT>
+{depth_contract}
+</DOCUMENT_DEPTH_CONTRACT>
+
 <DOCUMENTATION_REQUIREMENTS>
 Generate documentation following the following requirements:
 1. Structure: Brief introduction → comprehensive documentation with Mermaid diagrams
@@ -196,6 +204,8 @@ Generate comprehensive documentation for the {module_name} module using the prov
 <CORE_COMPONENT_CODES>
 {formatted_core_component_codes}
 </CORE_COMPONENT_CODES>
+
+{project_constraints}
 """.strip()
 
 REPO_OVERVIEW_PROMPT = """
@@ -210,6 +220,7 @@ Provide `{repo_name}` repo structure and its core modules documentation:
 <REPO_STRUCTURE>
 {repo_structure}
 </REPO_STRUCTURE>
+{depth_contract}
 {custom_instructions}
 Please generate the overview of the `{repo_name}` repository in markdown format with the following structure:
 <OVERVIEW>
@@ -229,6 +240,7 @@ Provide repo structure and core components documentation of the `{module_name}` 
 <REPO_STRUCTURE>
 {repo_structure}
 </REPO_STRUCTURE>
+{depth_contract}
 {custom_instructions}
 Please generate the overview of the `{module_name}` module in markdown format with the following structure:
 <OVERVIEW>
@@ -528,6 +540,7 @@ def format_user_prompt(
     core_component_ids: list[str],
     components: Dict[str, Any],
     module_tree: dict[str, any],
+    project_constraints: str = "",
 ) -> str:
     """
     Format the user prompt with module name and organized core component codes.
@@ -665,10 +678,17 @@ def format_user_prompt(
             + "\n</CALL_CONTEXT>"
         )
 
+    constraints_block = ""
+    if project_constraints:
+        constraints_block = (
+            "\n<PROJECT_SCHEMA_CONSTRAINTS>\n"
+            f"{project_constraints}\n</PROJECT_SCHEMA_CONSTRAINTS>\n"
+        )
     prompt = USER_PROMPT.format(
         module_name=module_name,
         formatted_core_component_codes=core_component_codes,
         module_tree=formatted_module_tree,
+        project_constraints=constraints_block,
     )
     return prompt + call_context
 
@@ -729,13 +749,18 @@ def format_cluster_prompt(
         )
 
 
-def format_system_prompt(module_name: str, custom_instructions: str = None) -> str:
+def format_system_prompt(
+    module_name: str,
+    custom_instructions: str | None = None,
+    depth_contract: str | None = None,
+) -> str:
     """
     Format the system prompt with module name and optional custom instructions.
 
     Args:
         module_name: Name of the module to document
-        custom_instructions: Optional custom instructions to append
+        custom_instructions: Optional caller-specific instructions to append
+        depth_contract: Generic documentation depth contract
 
     Returns:
         Formatted system prompt string
@@ -743,17 +768,27 @@ def format_system_prompt(module_name: str, custom_instructions: str = None) -> s
     custom_section = ""
     if custom_instructions:
         custom_section = f"\n\n<CUSTOM_INSTRUCTIONS>\n{custom_instructions}\n</CUSTOM_INSTRUCTIONS>"
+    from codewiki.src.doc_depth import render_depth_contract
 
-    return SYSTEM_PROMPT.format(module_name=module_name, custom_instructions=custom_section).strip()
+    return SYSTEM_PROMPT.format(
+        module_name=module_name,
+        custom_instructions=custom_section,
+        depth_contract=depth_contract or render_depth_contract(),
+    ).strip()
 
 
-def format_leaf_system_prompt(module_name: str, custom_instructions: str = None) -> str:
+def format_leaf_system_prompt(
+    module_name: str,
+    custom_instructions: str | None = None,
+    depth_contract: str | None = None,
+) -> str:
     """
     Format the leaf system prompt with module name and optional custom instructions.
 
     Args:
         module_name: Name of the module to document
-        custom_instructions: Optional custom instructions to append
+        custom_instructions: Optional caller-specific instructions to append
+        depth_contract: Generic documentation depth contract
 
     Returns:
         Formatted leaf system prompt string
@@ -762,6 +797,10 @@ def format_leaf_system_prompt(module_name: str, custom_instructions: str = None)
     if custom_instructions:
         custom_section = f"\n\n<CUSTOM_INSTRUCTIONS>\n{custom_instructions}\n</CUSTOM_INSTRUCTIONS>"
 
+    from codewiki.src.doc_depth import render_depth_contract
+
     return LEAF_SYSTEM_PROMPT.format(
-        module_name=module_name, custom_instructions=custom_section
+        module_name=module_name,
+        custom_instructions=custom_section,
+        depth_contract=depth_contract or render_depth_contract(),
     ).strip()
