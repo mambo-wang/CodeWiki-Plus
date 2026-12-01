@@ -11,7 +11,7 @@ from typing import Callable, Dict, List, Optional
 from codewiki.src.be.dependency_analyzer.models.cross_service import RouteNode
 
 # Type alias for an extractor function
-RouteExtractor = Callable[[str, str, str], List[RouteNode]]
+RouteExtractor = Callable[[str, str, str, str], List[RouteNode]]
 
 EXTRACTORS: Dict[str, RouteExtractor] = {}
 

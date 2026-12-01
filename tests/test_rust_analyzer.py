@@ -6,6 +6,7 @@ import pytest
 
 from codewiki.src.be.dependency_analyzer.analysis.analysis_service import AnalysisService
 from codewiki.src.be.dependency_analyzer.analysis.call_graph_analyzer import CallGraphAnalyzer
+from codewiki.src.be.dependency_analyzer.analyzers.registry import get_language_analyzer
 from codewiki.src.be.dependency_analyzer.analyzers.rust import analyze_rust_file
 from codewiki.src.be.dependency_analyzer.ast_parser import DependencyParser
 from codewiki.src.be.dependency_analyzer.utils import grammars
@@ -135,7 +136,7 @@ fn execute() {
 
     graph = CallGraphAnalyzer()
     file_path = tmp_path / "execute.rs"
-    graph._analyze_rust_file(str(file_path), source, str(tmp_path))
+    graph._analyze_with(get_language_analyzer("rust"), str(file_path), source, str(tmp_path))
     graph._resolve_call_relationships()
     global_callees = {rel.callee for rel in graph.call_relationships}
     assert "execute.rs::spawn" in global_callees

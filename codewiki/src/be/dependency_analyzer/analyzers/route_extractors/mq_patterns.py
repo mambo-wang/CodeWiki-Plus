@@ -7,7 +7,6 @@ creating Route nodes with ``RouteProtocol.MQ``.
 from __future__ import annotations
 
 import logging
-import os
 import re
 from typing import List, Optional
 
@@ -17,19 +16,13 @@ from codewiki.src.be.dependency_analyzer.models.cross_service import (
     RouteRole,
 )
 from codewiki.src.be.dependency_analyzer.utils.path_canonicalizer import make_mq_route_key
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
 
-def _get_relative_path(file_path: str) -> str:
-    try:
-        return os.path.relpath(file_path)
-    except (ValueError, TypeError):
-        return str(file_path)
-
-
-def _component_id(file_path: str, func_name: str, class_name: str = "") -> str:
-    rel = _get_relative_path(file_path)
+def _component_id(file_path: str, repo_path: str, func_name: str, class_name: str = "") -> str:
+    rel = repo_relative_path(file_path, repo_path)
     if class_name:
         return f"{rel}::{class_name}.{func_name}"
     return f"{rel}::{func_name}"
@@ -168,11 +161,9 @@ ALL_PATTERNS = [
 ]
 
 
-def extract_mq_routes(file_path: str, content: str, repo_name: str) -> List[RouteNode]:
+def extract_mq_routes(file_path: str, content: str, repo_name: str, repo_path: str = "") -> List[RouteNode]:
     """Extract MQ producer/consumer routes from any language source file."""
     routes: List[RouteNode] = []
-    _get_relative_path(file_path)
-
     for pat in ALL_PATTERNS:
         for m in pat.pattern.finditer(content):
             topic = (
@@ -201,7 +192,7 @@ def extract_mq_routes(file_path: str, content: str, repo_name: str) -> List[Rout
                     method=None,
                     path=topic,
                     role=pat.role,
-                    component_id=_component_id(file_path, func_name, class_name),
+                    component_id=_component_id(file_path, repo_path, func_name, class_name),
                     repo_name=repo_name,
                     file_path=file_path,
                     line_number=lineno,

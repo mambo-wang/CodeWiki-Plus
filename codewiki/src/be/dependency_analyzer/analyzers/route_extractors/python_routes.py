@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import ast
 import logging
-import os
 from typing import List, Optional
 
 from codewiki.src.be.dependency_analyzer.models.cross_service import (
@@ -21,6 +20,7 @@ from codewiki.src.be.dependency_analyzer.utils.path_canonicalizer import (
     canonicalize_path,
     make_route_key,
 )
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -69,16 +69,10 @@ _CLIENT_LIBRARIES = {
 _HTTP_METHODS_UPPER = {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}
 
 
-def _get_relative_path(file_path: str, repo_name: str) -> str:
-    """Best-effort relative path computation."""
-    try:
-        return os.path.relpath(file_path)
-    except (ValueError, TypeError):
-        return str(file_path)
-
-
-def _component_id_from_context(file_path: str, func_name: str, class_name: str = "") -> str:
-    rel = _get_relative_path(file_path, "")
+def _component_id_from_context(
+    file_path: str, repo_path: str, func_name: str, class_name: str = ""
+) -> str:
+    rel = repo_relative_path(file_path, repo_path)
     if class_name:
         return f"{rel}::{class_name}.{func_name}"
     return f"{rel}::{func_name}"
@@ -97,9 +91,10 @@ class _RouteVisitor(ast.NodeVisitor):
 
     _CLIENT_INSTANCE_METHODS = {"get", "post", "put", "delete", "patch", "head", "options"}
 
-    def __init__(self, file_path: str, repo_name: str):
+    def __init__(self, file_path: str, repo_name: str, repo_path: str = ""):
         self.file_path = file_path
         self.repo_name = repo_name
+        self.repo_path = repo_path
         self.routes: List[RouteNode] = []
         self._current_func: Optional[str] = None
         self._current_class: Optional[str] = None
@@ -109,7 +104,9 @@ class _RouteVisitor(ast.NodeVisitor):
     # ---- helpers ----
 
     def _make_component_id(self, name: str) -> str:
-        return _component_id_from_context(self.file_path, name, self._current_class or "")
+        return _component_id_from_context(
+            self.file_path, self.repo_path, name, self._current_class or ""
+        )
 
     def _extract_string_arg(self, node: ast.expr) -> Optional[str]:
         """Extract a string literal from an AST expression."""
@@ -391,13 +388,15 @@ def _strip_url_to_path(url: str) -> str:
     return "/" + url
 
 
-def extract_python_routes(file_path: str, content: str, repo_name: str) -> List[RouteNode]:
+def extract_python_routes(
+    file_path: str, content: str, repo_name: str, repo_path: str = ""
+) -> List[RouteNode]:
     """Extract HTTP route nodes from a Python source file."""
     try:
         tree = ast.parse(content)
     except SyntaxError:
         return []
 
-    visitor = _RouteVisitor(file_path, repo_name)
+    visitor = _RouteVisitor(file_path, repo_name, repo_path)
     visitor.visit(tree)
     return visitor.routes

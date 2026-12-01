@@ -22,6 +22,7 @@ from typing import Any, Optional
 
 from codewiki.src.be.dependency_analyzer.models.core import CallRelationship, Node
 from codewiki.src.be.dependency_analyzer.utils.grammars import get_parser
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -178,14 +179,7 @@ class TreeSitterZigAnalyzer:
         self._analyze()
 
     def _get_relative_path(self) -> str:
-        if self.repo_path:
-            try:
-                return os.path.relpath(
-                    os.path.realpath(str(self.file_path)), os.path.realpath(self.repo_path)
-                ).replace(os.sep, "/")
-            except ValueError:
-                pass
-        return str(self.file_path)
+        return repo_relative_path(self.file_path, self.repo_path)
 
     def _get_component_id(self, logical: str) -> str:
         return f"{self.relative_path}::{logical}"

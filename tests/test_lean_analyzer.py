@@ -1010,7 +1010,9 @@ def test_lean_runtime_failure_is_not_swallowed(
     def fail(*args, **kwargs):
         raise RuntimeError("lean parser failed")
 
-    monkeypatch.setattr(CallGraphAnalyzer, "_analyze_lean_file", fail)
+    import codewiki.src.be.dependency_analyzer.analyzers.registry as analyzer_registry
+
+    monkeypatch.setitem(analyzer_registry._REGISTRY, "lean", fail)
     with pytest.raises(RuntimeError, match="lean parser failed"):
         _graph(tmp_path)
 

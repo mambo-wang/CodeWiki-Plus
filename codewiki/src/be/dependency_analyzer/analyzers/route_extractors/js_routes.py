@@ -7,7 +7,6 @@ already use tree-sitter; route extraction is a lightweight post-pass).
 from __future__ import annotations
 
 import logging
-import os
 import re
 from typing import List, Optional
 
@@ -20,6 +19,7 @@ from codewiki.src.be.dependency_analyzer.utils.path_canonicalizer import (
     canonicalize_path,
     make_route_key,
 )
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -47,13 +47,6 @@ _CLIENT_PATTERNS = [
 ]
 
 
-def _get_relative_path(file_path: str) -> str:
-    try:
-        return os.path.relpath(file_path)
-    except (ValueError, TypeError):
-        return str(file_path)
-
-
 def _strip_url_to_path(url: str) -> str:
     if url.startswith("/"):
         return url
@@ -66,14 +59,22 @@ def _strip_url_to_path(url: str) -> str:
 
 
 class _JsRouteParser:
-    def __init__(self, file_path: str, content: str, repo_name: str, language: str = "javascript"):
+    def __init__(
+        self,
+        file_path: str,
+        content: str,
+        repo_name: str,
+        language: str = "javascript",
+        repo_path: str = "",
+    ):
         self.file_path = file_path
         self.content = content
         self.lines = content.splitlines()
         self.repo_name = repo_name
         self.language = language
+        self.repo_path = repo_path
         self.routes: List[RouteNode] = []
-        self._rel_path = _get_relative_path(file_path)
+        self._rel_path = repo_relative_path(file_path, repo_path)
 
     def _make_component_id(self, func_name: str) -> str:
         return f"{self._rel_path}::{func_name}"
@@ -272,15 +273,19 @@ class _JsRouteParser:
 _HTTP_METHODS_LOWER = {m.lower() for m in _HTTP_METHODS_UPPER}
 
 
-def extract_js_routes(file_path: str, content: str, repo_name: str) -> List[RouteNode]:
+def extract_js_routes(
+    file_path: str, content: str, repo_name: str, repo_path: str = ""
+) -> List[RouteNode]:
     """Extract HTTP route nodes from a JavaScript source file."""
-    parser = _JsRouteParser(file_path, content, repo_name, "javascript")
+    parser = _JsRouteParser(file_path, content, repo_name, "javascript", repo_path)
     parser.parse()
     return parser.routes
 
 
-def extract_ts_routes(file_path: str, content: str, repo_name: str) -> List[RouteNode]:
+def extract_ts_routes(
+    file_path: str, content: str, repo_name: str, repo_path: str = ""
+) -> List[RouteNode]:
     """Extract HTTP route nodes from a TypeScript source file."""
-    parser = _JsRouteParser(file_path, content, repo_name, "typescript")
+    parser = _JsRouteParser(file_path, content, repo_name, "typescript", repo_path)
     parser.parse()
     return parser.routes
