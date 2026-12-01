@@ -6,7 +6,7 @@ tags:
 - codewiki
 metadata:
   date: 2026-09-18
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 产品维护
   source_session: 21b7dedf054c44bfbec90d72f16ba0b4
   related_modules:
@@ -16,7 +16,7 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-2-e83954.md
   scene: 产品维护-AGENTS.md 精简
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -26,6 +26,7 @@ origin: conversation
 verified:
 - by: human:wangbao
   at: '2026-09-18T06:42:11Z'
+reject_reason: consolidated into IDE-Hook采集链路方法
 ---
 
 ## 背景

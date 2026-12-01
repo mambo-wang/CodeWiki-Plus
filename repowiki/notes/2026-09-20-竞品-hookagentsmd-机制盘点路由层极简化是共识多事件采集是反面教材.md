@@ -6,7 +6,7 @@ tags:
 - lesson
 metadata:
   date: 2026-09-20
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 他山之石
   source_session: 1b5f06c022ab4dcd9dfabc02661535f2
   related_modules:
@@ -16,7 +16,7 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-848ca6.md
   scene: hook/AGENTS.md 提示词优化调研
-status: stable
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -26,6 +26,7 @@ origin: conversation
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-10-21T04:00:20Z'
+reject_reason: consolidated into IDE-Hook采集链路方法
 ---
 
 ## Background
