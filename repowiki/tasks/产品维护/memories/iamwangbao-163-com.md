@@ -154,3 +154,7 @@ upstream 合并后 OCR 评审完成并修复：#3 cache.py candidate_limit=None 
 ### 2026-12-01 15:45 #4mrz
 
 reject/retire 语义拆分已实现并全量验证通过（2065 passed）：reject_note 改为软删除（移入 .trash/，status=deleted，副本保留 reject_reason 供审计）；新增 retire_note 工具承接退役语义（保留 deprecated 供溯源）。聚合 prompt/技能/locales/schema 模板的退役指引已全部切换到 retire_note。本会话早先拒绝的 4 条笔记已按新语义移入 .trash/。决策笔记已落草稿待确认：《reject_note 与 retire_note 语义拆分》。注意：MCP server 进程需重启才加载新代码。
+
+### 2026-12-01 15:54 #vfj5
+
+reject/retire 语义拆分已提交推送（4 commits on develop）：b5b46fae feat(mcp) 语义拆分代码+测试；51b75769 chore repowiki 自动产物（蒸馏/压缩/归档/被拒笔记删除）；a5624c27 docs(skills) windows-python-release v5.17.1 经验；ec0e66cb chore 清理临时产物（articles/work/.workbuddy）。工作区干净，develop 与 origin 同步。
