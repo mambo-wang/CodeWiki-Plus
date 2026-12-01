@@ -12,6 +12,7 @@ sources:
   - {id: grammars, resource: "repo://codewiki/src/be/dependency_analyzer/utils/grammars.py", title: Grammar registry and preflight, last_modified: null}
   - {id: security, resource: "repo://codewiki/src/be/dependency_analyzer/utils/security.py", title: Safe file access, last_modified: null}
   - {id: paths, resource: "repo://codewiki/src/be/dependency_analyzer/utils/path_canonicalizer.py", title: Route path canonicalization, last_modified: null}
+  - {id: repo-paths, resource: "repo://codewiki/src/be/dependency_analyzer/utils/repo_paths.py", title: Repo-relative path seam, last_modified: null}
   - {id: patterns, resource: "repo://codewiki/src/be/dependency_analyzer/utils/patterns.py", title: File patterns and graph heuristics, last_modified: null}
   - {id: external, resource: "repo://codewiki/src/be/dependency_analyzer/utils/external_symbols.py", title: External symbol classification, last_modified: null}
   - {id: logging, resource: "repo://codewiki/src/be/dependency_analyzer/utils/logging_config.py", title: Logging configuration, last_modified: null}
@@ -26,6 +27,7 @@ sources:
 | Component | Constraints | Risks | Summary |
 |---|---:|---:|---|
 | `safe_open_text` | 4 | 2 | 拒绝符号链接并限制单文件读取大小 |
+| `repo_relative_path` | 4 | 1 | 组件 ID 路径的唯一计算入口（posix 归一化） |
 | `canonicalize_path` | 4 | 2 | 统一动态路由段的表示 |
 | `ensure_grammars` | 3 | 2 | 在零节点结果前暴露 grammar 缺失 |
 | `is_external_symbol` | 4 | 3 | 分层过滤外部符号，避免简单名误杀 |
@@ -52,6 +54,12 @@ flowchart TD
 ```
 
 文件过滤、读取安全和 grammar 预检发生在语言分析之前；外部符号过滤发生在跨文件调用解析之后；路径规范化只服务于路由键，不负责判断两个路由是否业务等价。
+
+### `utils/repo_paths.py`（路径归一化 seam）
+
+- `repo_relative_path(file_path, repo_path)` 是组件 ID 路径部分的**唯一计算入口**：统一 `os.path.realpath` 解析符号链接（BUG-21 契约）+ `os.path.relpath` + posix 归一化（Windows 反斜杠 → 正斜杠）。
+- 行为契约：`repo_path` 为空 → 返回 posix 化的文件路径本身；跨盘符等 `ValueError` → fallback 返回 posix 化的文件绝对路径。
+- 所有语言分析器与 route extractor 的组件 ID 必须经由此函数计算，禁止各自调用 `os.path.relpath`——route extractor 的签名因此统一携带 `repo_path` 参数（组件 ID 与主分析器对齐，跨服务路由边不再悬空）。
 
 ## Component Responsibilities
 

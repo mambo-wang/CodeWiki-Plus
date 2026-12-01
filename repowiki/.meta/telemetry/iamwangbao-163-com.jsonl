@@ -2642,3 +2642,13 @@
 {"t": "hit", "doc": "notes/2026-10-28-windows-260-字符-max-path-限制致-codebuddy-transcript-采集静默失败能枚举不能.md", "at": "2026-11-30", "n": 2}
 {"t": "hit", "doc": "notes/2026-09-29-中间产物落盘时机必须在所有拦截门通过之后否则门拦截时残留孤儿文件.md", "at": "2026-11-30", "n": 1}
 {"t": "hit", "doc": "notes/2026-11-26-可重建反向索引需要独立于索引文件的历史符号基线.md", "at": "2026-11-30", "n": 1}
+{"t": "hit", "doc": "notes/2026-12-01-仓库相对路径统一收敛到-repo-pathspy-的-repo-relative-path六项接口决策已定.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-12-01-route-extractors-的-get-relative-path-曾相对-cwd-计算组件-id-与主分析器永远.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-11-28-测试断言写死-posix-分隔符在-windows-必失败产品-strrelative-path-是既有行为修测试不修产.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-10-21-qoder-sessionend-采集静默失败transcript-的-role-嵌在-message-下导致-0-tu.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "wiki/modules/AnalysisPipeline.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-11-26-可重建反向索引需要独立于索引文件的历史符号基线.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "wiki/modules/AnalyzerModels.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "wiki/modules/MCP_Tools_Dependency.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-11-29-write-guard-enforce-下更新既有页必须走-view-repo-file-加-edit-doc-file.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-10-21-codewiki-mcp-工具必须显式传-repo-path缺省时-list-tasks-返回空set-session.md", "at": "2026-12-01", "n": 1}

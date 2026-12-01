@@ -75,7 +75,8 @@ flowchart TD
 
 - `extract_code_files()` 按 `CODE_EXTENSIONS` 从文件树提取代码文件；不在此方法内排除测试文件。
 - `_route_contextual_headers()` 根据 C++ 信号和仓库 C/C++ 组成，把歧义 `.h` 路由为 C 或 C++。
-- `_analyze_code_file()` 在安全读取后跳过疑似压缩文件，分派到 17 个语言分析器，再执行 HTTP/MQ 路由提取。
+- `_analyze_code_file()` 在安全读取后跳过疑似压缩文件，经 `analyzers/registry.py` 的语言注册表分派（`get_language_analyzer(language)` 返回工厂，未注册语言静默跳过），再执行 HTTP/MQ 路由提取。
+- `_analyze_with(analyzer, file_path, content, repo_dir, language)` 是统一执行入口：调用工厂、收集组件与调用边；`AnalyzerContext` dataclass 承载跨文件状态（Python 项目模块、Go 可见域、Lean 仓库级解析状态、Rust impl 索引）。
 - `analyze_code_files()` 汇总节点和关系，执行语言专用的跨文件解析、缓存合并、去重和 Cytoscape 可视化数据生成。
 - `_resolve_call_relationships()` 先保留已解析且目标存在的边，再解析剩余引用，最后过滤已判定为外部符号的未解析边。
 
@@ -112,8 +113,8 @@ flowchart TD
    > Evidence: `skipped_paths = {p for p in skipped_paths if Path(p).suffix.lower() not in {".zig", ".lean"}}` — 这两种扩展名从跳过集合移除。
 2. 缺少 `dart_raw_dependencies` 的旧 Dart 缓存必须重解析，避免按目标名复活失效边（confidence: 0.98）。
    > Evidence: `and "dart_raw_dependencies" not in node.metadata` — 旧缓存路径被移出 `skip_file_paths`。
-3. Lean 单文件异常直接中止仓库分析；其他语言的单文件异常被记录后继续（confidence: 0.99）。
-   > Evidence: `if file_info.get("language") == "lean": raise` — Lean 位于通用 `except Exception` 的继续分支之前。
+3. Lean 单文件异常直接中止仓库分析；其他语言的单文件异常在 `_analyze_with` 内记日志后继续，不计入 files_failed 统计（confidence: 0.99）。
+   > Evidence: `_analyze_with` 的 `except Exception` 分支 `if language == "lean": raise`；其余语言 `logger.error` 后 return——原 c/cpp/zig 分支异常上抛计 files_failed 的行为已废弃，统一吞掉保证部分失败不阻断全仓分析。
 4. grammar 预检发生在逐文件循环之前，请求的受支持 grammar 无法加载时不得退化为零节点（confidence: 0.98）。
    > Evidence: `ensure_grammars(f["language"] for f in code_files)` 位于 `for idx, file_info in enumerate(code_files, 1)` 之前。
 5. 最终调用边按 `(caller, callee)` 去重，只保留第一次出现的关系（confidence: 0.98）。

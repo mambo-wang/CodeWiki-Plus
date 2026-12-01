@@ -60,7 +60,7 @@ sources:
 
 `LLM_Backend` 把依赖分析输出变成模块树和 Markdown 页面。主流程先判断组件代码是否超过模块 token 阈值，超过时调用 LLM 递归聚类；随后按叶子到父节点的顺序运行模块 Agent 或单次补全，生成模块页、父模块页和仓库总览，并在结束时写元数据。
 
-模块树包含 100 个已登记组件，覆盖 `DocumentationGenerator`、`LLMBackend`/`PydanticAIBackend`、模型服务、提示词、聚类、三个 Agent 工具及 Mermaid 校验。它不实现源码解析；上游组件、叶节点和路由由 `DependencyGraphBuilder` 提供。
+模块树包含 30 个已登记组件，覆盖 `DocumentationGenerator`、`LLMBackend`/`PydanticAIBackend`、模型服务、提示词、聚类、三个 Agent 工具及 Mermaid 校验。它不实现源码解析；上游组件、叶节点和路由由 `DependencyGraphBuilder` 提供。`cache.py` 的缓存组件（`AnalysisCache` 等）归属 [MCP_Cache](./MCP_Cache.md)，不在本模块——历史上曾误归此处，2026-12-01 归属修复后移出。
 
 ## Architecture Overview
 

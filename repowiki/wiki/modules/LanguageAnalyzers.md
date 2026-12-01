@@ -9,6 +9,7 @@ generated: {by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z}
 status: stable
 stale_after: 2027-02-28
 sources:
+  - {id: registry, resource: "repo://codewiki/src/be/dependency_analyzer/analyzers/registry.py", title: Language analyzer registry, last_modified: null}
   - {id: python, resource: "repo://codewiki/src/be/dependency_analyzer/analyzers/python.py", title: PythonASTAnalyzer, last_modified: null}
   - {id: c, resource: "repo://codewiki/src/be/dependency_analyzer/analyzers/c.py", title: TreeSitterCAnalyzer, last_modified: null}
   - {id: cpp, resource: "repo://codewiki/src/be/dependency_analyzer/analyzers/cpp.py", title: TreeSitterCppAnalyzer, last_modified: null}
@@ -36,6 +37,9 @@ sources:
 
 | Component | Constraints | Risks | Summary |
 |---|---:|---:|---|
+| `registry.get_language_analyzer` | 3 | 1 | 语言 → 工厂注册表，新增语言零改分发 |
+| `registry.AnalyzerContext` | 4 | 2 | 跨文件状态显式载体（Python/Go/Lean/Rust） |
+| `repo_relative_path` | 4 | 1 | 组件 ID 路径唯一入口（posix 归一化） |
 | `PythonASTAnalyzer` | 5 | 3 | 类/函数组件与 receiver/import 解析 |
 | `TreeSitterCAnalyzer` | 4 | 2 | C 声明器与跨文件 unresolved 调用 |
 | `TreeSitterCppAnalyzer` | 4 | 3 | 多类组件与归一化重解析 |
@@ -54,10 +58,11 @@ sources:
 ```mermaid
 flowchart TD
     Source[safe source text] --> Dispatch[CallGraphAnalyzer dispatch]
-    Dispatch --> Py[Python ast visitor]
-    Dispatch --> TS[tree-sitter analyzers]
-    Dispatch --> Lean[Lean header scanner plus references]
-    Dispatch --> Vue[Vue SFC block scanner]
+    Dispatch --> Registry[registry.get_language_analyzer]
+    Registry -->|factory| Py[Python ast visitor]
+    Registry --> TS[tree-sitter analyzers]
+    Registry --> Lean[Lean header scanner plus references]
+    Registry --> Vue[Vue SFC block scanner]
     Vue --> JS[JavaScript or TypeScript analyzer]
     TS --> Raw[raw nodes edges and imports]
     Py --> Raw
@@ -76,6 +81,13 @@ flowchart TD
 ```
 
 单文件分析器负责语法局部事实；包级、文件级和可见域问题由调用图层或辅助索引收口。这样，单个文件即使不知道另一个文件的声明，也可以保留可解析引用。
+
+### 注册表：`registry.py`
+
+- `get_language_analyzer(language)` 返回 `(file_path, content, repo_dir, ctx) -> (functions, relationships)` 工厂；未注册语言返回 `None`，`CallGraphAnalyzer` 静默跳过。
+- `AnalyzerContext` dataclass 显式承载跨文件状态：`python_project_modules`/`python_external_import_roots`、`go_visible`、`lean_files/scopes/aliases/private/protected`、`rust_impls`。语言特有副作用（Go 可见域、Lean 文件域、Python 外部 import 根）由各工厂写回 ctx，不藏在闭包里。
+- 新增语言支持 = 在 `_REGISTRY` 注册一行工厂，`CallGraphAnalyzer` 分发逻辑零改动（2026-12-01 重构：17 分支 elif 链与 17 个样板方法收敛为 `_analyze_with()` 单入口）。
+- 所有分析器的组件 ID 路径部分统一经 `utils/repo_paths.py::repo_relative_path()` 计算（realpath + posix 归一化），禁止各自调用 `os.path.relpath`。
 
 ## Component Responsibilities
 

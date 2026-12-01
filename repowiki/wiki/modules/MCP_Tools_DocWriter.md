@@ -63,6 +63,11 @@ flowchart TD
 | `doc_writer._patch_existing_frontmatter` | 只补缺失键，保留已有值和无法解析的原始 frontmatter |
 | `doc_writer._save_history` | 将编辑前快照追加到 `.meta/edit_history.json`，每文件最多 20 条 |
 | `doc_writer._validate_mermaid` / `_auto_fix_mermaid` | 确定性语法检查与可自动修复错误处理 |
+| `doc_writer._guard_page_write` / `_attach_write_guard` | 写入前评估 write guard，enforce 模式可阻断计划外写入 |
+| `doc_writer._document_quality_warnings` | 文档质量警告（重复内容、深度不足等），observe-only |
+| `doc_writer._find_doc_by_basename` | 按文件名定位文档，支持编辑入口的宽松解析 |
+| `doc_writer._change_plan_info` | 读取 change plan 状态供写入响应回显 |
+| `doc_writer.load_schema` | 严格/宽松加载 schema.yaml，strict 模式校验结构 |
 | `doc_description.ensure_description` | 从正文导语补 description，供目录和检索摘要使用 |
 | `change_plan.build_plan` | 对比新旧模块树、manifest 和 changed files，生成四类 operator |
 | `change_plan.execute_deletions` | 安全执行计划内删除，阻止路径逃逸与跨 repo 分区误删 |
@@ -204,6 +209,8 @@ Job ledger 记录分析到收尾的阶段：`analyzing → analyzed → planned 
 
 `module_tree.handle_save_module_tree` 先校验未知 component id 和未分配 component，再保存 first snapshot 与 working copy。`_get_processing_order()` 产生 leaf-first 顺序。存在 change plan 时只把 pending page 记为 owed；无计划时记录全部模块与 overview。clustering validation 是 observe-only，不会因质量评分拒绝保存。
 
+ADR-0020（决策 3）后，`save_module_tree` 读取被替换的旧树并与新树对比，把组件 diff 保存到会话（`component_changes`），后续 `write_doc_file`/`edit_doc_file` 的 write guard 与页面归因直接消费该 diff，无需保留第二份完整旧图。`_change_plan_info` 在保存时记录计划页面集，供 job ledger 与写入响应回显。
+
 ### Business Constraints
 
 - 页面是否过期必须由源码或证据指纹驱动，不能只看页面文件 mtime。 (confidence: 0.96)
@@ -214,6 +221,8 @@ Job ledger 记录分析到收尾的阶段：`analyzing → analyzed → planned 
   > Evidence: `_get_processing_order()` 产生 leaf-first 顺序 — overview 需要消费已生成的叶模块结果。
 - clustering 质量信号不得阻断保存。 (confidence: 0.93)
   > Evidence: clustering validation 为 observe-only — 诊断与正确性校验分离。
+- 保存模块树时必须读取被替换的旧树来计算组件 diff。 (confidence: 0.96)
+  > Evidence: ADR-0020 决策 3 — save 读取旧树对比新树，write guard 与页面归因消费该 diff，无需第二份完整旧图。
 - [candidate] manifest 缺失时应自动全量重建而不是忽略过期。 (confidence: 0.5)
   > Evidence: 读取与保存逻辑存在，但缺失 manifest 的产品恢复策略需结合调用方确认。
 

@@ -54,11 +54,11 @@ flowchart TD
 
 | 组件 | 职责与边界 |
 |---|---|
-| `server.main` | 初始化语言、注册 prompts/resources/tools、建立 stdio server；仅在 `__main__` 路径安装诊断钩子 |
+| `server.main` | 初始化语言、注册 prompts/resources/tools、建立 stdio server；启动时 fail-open 调用 `maybe_self_update`（只读本地状态文件+派生子进程，零网络零阻塞）；仅在 `__main__` 路径安装诊断钩子 |
 | `registry.ToolDef` | 保存 MCP schema、`module:function` 路径、执行模式、是否注入 store |
 | `registry.dispatch` | 注入默认 `repo_path`、动态导入、模式化调用、自动推送、CBM 增强、异常包装 |
-| `SessionState` | 承载单次分析的组件存储、叶节点、模块树、缓存、工作区、watch 和变更状态 |
-| `SessionStore` | 线程安全地创建/查找/恢复/淘汰会话，每仓库共享 `AnalysisCache` |
+| `SessionState` | 承载单次分析的组件存储、叶节点、模块树、缓存、工作区、watch 和变更状态；`component_changes` 保存本轮分析 diff（B3，供 save_module_tree 直接消费，无需第二份完整旧图）；`clustering_file_cache` 是会话内文件 token 测量缓存（B5，仅跳过未变文件重复读取） |
+| `SessionStore` | 线程安全地创建/查找/恢复/淘汰会话，每仓库共享 `AnalysisCache`；`find_active`/`find_or_restore` 取**最新创建**的活跃会话（`_latest_active_locked` 反向遍历），同仓库多会话时不再命中旧会话 |
 | `SessionWorkspace` | 固定每仓库工作区路径，写 JSON、组件源码和查询结果，只清理 `sources/` |
 | `resources.register` | 暴露静态 capabilities/catalog/page-types，以及目录、模块树、索引状态模板 |
 | `i18n` | 解析一次语言并加载目录，缺失键返回哨兵而非切换语言 |

@@ -192,7 +192,7 @@ flowchart LR
 
 `WIKI_SYSTEM_FILES` 默认包含 `index.md`、`log.md`、`overview.md`、`schema.yaml`；其自定义 `__contains__()` 还匹配所有 `log-\d{4}-\d{2}.md` 月度日志（`config.py:105-120`）。
 
-`TEAM_LAYOUT_REBUILDABLE_FILES` 列出不应提交的派生或运行时文件，包括 wiki index、`.meta` 树/索引/job/change_plan、用户 pin、任务绑定、锁和 distill jobs（`config.py:47-71`）。该列表本身只声明分类，不执行删除或 Git ignore。
+`TEAM_LAYOUT_REBUILDABLE_FILES` 列出不应提交的派生或运行时文件，包括 wiki index、`.meta` 树/索引/job/change_plan、reference_index、artifact_facts、用户 pin、任务绑定、锁和 distill jobs（`config.py:47-71`）。该列表本身只声明分类，不执行删除或 Git ignore。
 
 ## Identity Resolution Detail
 
