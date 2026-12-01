@@ -344,8 +344,9 @@ def handle_adjudicate_conflict(arguments: Dict[str, Any], store: SessionStore) -
 
     deprecated: List[str] = []
     if action in ("keep_a", "keep_b"):
-        # Reuse the reject_note primitive: the loser is deprecated with the
-        # adjudication as its reason — no new state machine (ADR-0007).
+        # Reuse the retire_note primitive: the loser is deprecated with the
+        # adjudication as its reason — no new state machine (ADR-0007). The
+        # file stays on disk (retirement semantics, not review rejection).
         loser_rel = claimants[1] if action == "keep_a" else claimants[0]
         loser_path = _resolve_within(output_dir, loser_rel)
         if loser_path is None or not loser_path.is_file():

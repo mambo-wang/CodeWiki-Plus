@@ -213,7 +213,7 @@ prompts:
 
   consolidate-knowledge:
     title: "知识聚合（L2 场景块）"
-    description: "lint_wiki 或 wiki_stats 提示 notes_since_last_consolidation 超阈值、出现 aggregation_hint，或用户要求「聚合笔记」时使用（执行前须先询问用户确认）。把已确认笔记聚合为 L2 工作方法场景块（wiki/scenarios/）：prepare 获取待聚合笔记与容量预警 → 撰写/更新场景块 → reject_note 退役被吸收笔记 → submit 记录溯源并归零计数器。"
+    description: "lint_wiki 或 wiki_stats 提示 notes_since_last_consolidation 超阈值、出现 aggregation_hint，或用户要求「聚合笔记」时使用（执行前须先询问用户确认）。把已确认笔记聚合为 L2 工作方法场景块（wiki/scenarios/）：prepare 获取待聚合笔记与容量预警 → 撰写/更新场景块 → retire_note 退役被吸收笔记 → submit 记录溯源并归零计数器。"
     args:
       repo_path: "仓库根目录路径（相对路径基于当前工作目录，默认当前目录）"
 
@@ -478,7 +478,7 @@ tools:
   review_changes:
     no_spec_note: "未找到 SPEC——仅能评审通用正确性，无法查缺失/超范围"
   wiki_lint:
-    stale_note_suggestion: "超过 {overdue_days} 天未验证。确认仍然准确用 confirm_note(note_file=\"{rel_path}\") 续期（将按类型窗口刷新 stale_after），已过时用 reject_note 退役。"
+    stale_note_suggestion: "超过 {overdue_days} 天未验证。确认仍然准确用 confirm_note(note_file=\"{rel_path}\") 续期（将按类型窗口刷新 stale_after），已过时用 retire_note 退役。"
     low_adoption_suggestion: "高频召回但零采纳：内容相关但可能不够 actionable。建议重写为更可执行的形式（补充具体步骤/命令/预期结果），可用 distill_conversation 产出草稿后 confirm_note，或用 edit_doc_file 直接更新 {rel_path}。"
     check_done: "检查完成: {count} 个问题"
     provenance_missing: "溯源目标缺失：{ref} 不存在（文件名截断、改名或误删）。"

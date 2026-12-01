@@ -632,8 +632,19 @@ def main():
             store,
         )
     )
-    check("reject_note", "标记deprecated", r.get("status") == "deprecated", str(r)[:200])
-    fm = read_fm(note4)
+    check(
+        "reject_note",
+        "软删除（status=deleted）",
+        r.get("status") == "deleted",
+        str(r)[:200],
+    )
+    check(
+        "reject_note",
+        "文件已移入 .trash/",
+        not note4.exists() and (output_dir / ".trash" / note4.name).exists(),
+        str(r)[:200],
+    )
+    fm = read_fm(output_dir / ".trash" / note4.name)
     check("reject_note", "保留否决原因", "回归测试否决" in fm, fm[:400])
 
     # ================================================================

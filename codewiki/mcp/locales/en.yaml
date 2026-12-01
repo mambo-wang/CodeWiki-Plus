@@ -207,7 +207,7 @@ prompts:
 
   consolidate-knowledge:
     title: "Knowledge consolidation (L2 scenario blocks)"
-    description: "Use when lint_wiki or wiki_stats reports notes_since_last_consolidation over threshold, an aggregation_hint appears, or the user asks to consolidate notes (ask the user for confirmation before running). Consolidates confirmed notes into L2 working-method scenario blocks (wiki/scenarios/): prepare fetches pending notes and capacity warnings → write/update the scenario block → reject_note retires absorbed notes → submit records provenance and resets counters."
+    description: "Use when lint_wiki or wiki_stats reports notes_since_last_consolidation over threshold, an aggregation_hint appears, or the user asks to consolidate notes (ask the user for confirmation before running). Consolidates confirmed notes into L2 working-method scenario blocks (wiki/scenarios/): prepare fetches pending notes and capacity warnings → write/update the scenario block → retire_note retires absorbed notes → submit records provenance and resets counters."
     args:
       repo_path: "Repo root path (relative paths resolve against the current working directory; defaults to cwd)"
 
@@ -474,7 +474,7 @@ tools:
   review_changes:
     no_spec_note: "No SPEC found — only general correctness can be reviewed; missing or out-of-scope work cannot be detected"
   wiki_lint:
-    stale_note_suggestion: "Unverified for {overdue_days} days. If it is still accurate, renew it with confirm_note(note_file=\"{rel_path}\") (refreshes stale_after per the type window); if it is outdated, retire it with reject_note."
+    stale_note_suggestion: "Unverified for {overdue_days} days. If it is still accurate, renew it with confirm_note(note_file=\"{rel_path}\") (refreshes stale_after per the type window); if it is outdated, retire it with retire_note."
     low_adoption_suggestion: "Recalled often but adopted zero times: content is likely relevant but not actionable enough. Consider rewriting it in a more executable form (concrete steps / commands / expected results) — draft it via distill_conversation then confirm_note, or update it directly with edit_doc_file on {rel_path}."
     check_done: "Lint complete: {count} issue(s)"
     provenance_missing: "Provenance target missing: {ref} does not exist (truncated filename, renamed or deleted)."

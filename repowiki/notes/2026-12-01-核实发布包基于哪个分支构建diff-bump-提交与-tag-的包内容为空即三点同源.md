@@ -1,22 +1,30 @@
 ---
 type: procedure
-title: "核实发布包基于哪个分支构建：diff bump 提交与 tag 的包内容为空即三点同源"
-tags: ["52", "codewiki", "procedure"]
+title: 核实发布包基于哪个分支构建：diff bump 提交与 tag 的包内容为空即三点同源
+tags:
+- '52'
+- codewiki
+- procedure
 metadata:
   date: 2026-12-01
   confidence_level: weak
   task_id: 发版本
-  source_session: "8629f2a0032a43dab57de557aad69f7b"
-  related_modules: ["release"]
+  source_session: 8629f2a0032a43dab57de557aad69f7b
+  related_modules:
+  - release
   severity: medium
-  source_ref: "conversations/conv-@command-windows-python-release-发布小版本5.17.1-bed4a8.md"
-  scene: "发版"
-status: draft
+  source_ref: conversations/conv-@command-windows-python-release-发布小版本5.17.1-bed4a8.md
+  scene: 发版
+status: stable
 author: iamwangbao-163-com
-generated: { by: codewiki/5.17.1, at: 2026-12-01T05:53:53Z }
-stale_after: 2027-05-30
+generated:
+  by: codewiki/5.17.1
+  at: 2026-12-01 05:53:53+00:00
+stale_after: '2027-05-30'
 origin: conversation
-
+verified:
+- by: codewiki/5.17.1
+  at: '2026-12-01T06:30:33Z'
 ---
 
 ## Background

@@ -544,7 +544,7 @@ def handle_ingest_note(
         conflict_hint = (
             f"{len(similar_notes)} existing note(s) look like the same knowledge. "
             "If this note CORRECTS or supersedes one, retire it explicitly — "
-            "reject_note(note_file=..., reason=...) or batch_set_status("
+            "retire_note(note_file=..., reason=...) or batch_set_status("
             "status='deprecated') with a reason pointing at this note — or merge "
             "them via the 'consolidate' prompt. Leaving both live keeps the "
             "refuted conclusion in the corpus where it can still out-rank this "
@@ -567,5 +567,5 @@ def handle_ingest_note(
 
 
 # ---------------------------------------------------------------------------
-#  confirm_note / reject_note (Roadmap 2.2 — knowledge flywheel)
+#  confirm_note / reject_note / retire_note (Roadmap 2.2 — knowledge flywheel)
 # ---------------------------------------------------------------------------

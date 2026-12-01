@@ -1,6 +1,6 @@
 ---
 name: repowiki-conclusion-update
-description: 已落库 repowiki 结论发生变化时，按「结论方向 vs 表述」分流：方向变则新写 decision 笔记+reject_note 旧+confirm 并回源 ADR，仅表述/证据变则 edit_doc_file 原地改
+description: 已落库 repowiki 结论发生变化时，按「结论方向 vs 表述」分流：方向变则新写 decision 笔记+retire_note 旧+confirm 并回源 ADR，仅表述/证据变则 edit_doc_file 原地改
 ---
 
 ## 工作场景
@@ -22,19 +22,19 @@ description: 已落库 repowiki 结论发生变化时，按「结论方向 vs �
    - ⚠️ 页面带 `sources`(content_hash) 时，改完 `lint_wiki` 的 `stale_evidence` 只报复核提醒、不自动改写。
 2. **笔记结论**（notes/）→ 新写 + 显式退役旧的：
    - `ingest_note(note_type="decision", ...)` 写新结论，正文点明「修正/取代哪条、为什么」；
-   - `reject_note(note_file="notes/旧结论.md", reason="被 <新> 取代：…")` → 置 `deprecated` 并从检索剔除（note_lifecycle.py:93-116）；superseded 归一成 deprecated；
+   - `retire_note(note_file="notes/旧结论.md", reason="被 <新> 取代：…")` → 置 `deprecated` 并从检索剔除，文件保留供溯源（note_lifecycle.py）；superseded 归一成 deprecated；
    - `confirm_note(note_file=新)` → 转 stable、续期 stale_after。
    - 同主题多条合成一条用 `note_merge`（标题 replace/正文 append/tags union，产物仍 draft）。
-3. **仅到期复核（未变）→ 续期或退役**：decision/architecture 365 天、pitfall/lesson 180、workaround 45 窗口；仍成立 `confirm_note` 续期，不成立 `reject_note`。
+3. **仅到期复核（未变）→ 续期或退役**：decision/architecture 365 天、pitfall/lesson 180、workaround 45 窗口；仍成立 `confirm_note` 续期，不成立 `retire_note`。
 4. **回源**：结论变化源头通常在 `docs/`，先改 `docs/adr/NNNN-*.md`（冲突写 `Contradicts ADR-000X`），再更新 repowiki，避免二次漂移。
 
 ## 判断逻辑
 - 改「同一结论的表述/证据」→ `edit_doc_file` 原地改（路径 1）。
-- 改「结论方向」→ 新写 decision 笔记 + `reject_note` 旧 + `confirm` 新 + 同步 ADR（路径 2）。
+- 改「结论方向」→ 新写 decision 笔记 + `retire_note` 旧 + `confirm` 新 + 同步 ADR（路径 2）。
 - 仅过期未变 → 路径 3 续期/退役。
 
 ## 禁忌与反模式
-- 勿用 `ingest_note` 想「覆盖」同名旧结论：同 slug 同正文返回 `already_exists`，不同正文只追加新文件，旧结论仍 stable 占坑 → 必须显式 `reject_note` 旧的。
-- 勿直接物理删除 notes 文件：用 `reject_note` 标记 deprecated，保持溯源链与检索剔除可审计。
+- 勿用 `ingest_note` 想「覆盖」同名旧结论：同 slug 同正文返回 `already_exists`，不同正文只追加新文件，旧结论仍 stable 占坑 → 必须显式 `retire_note` 旧的。
+- 勿直接物理删除 notes 文件：退役用 `retire_note` 标记 deprecated（文件保留、溯源可审计）；评审拒绝才用 `reject_note`（移入 `.trash/` 软删除）。
 - 勿只改 repowiki 不回源 `docs/adr`：会造成二次漂移（docs 与 wiki 结论打架）。
 - 页面带 `sources` 时改完别指望 lint 自动改写证据，只报提醒。

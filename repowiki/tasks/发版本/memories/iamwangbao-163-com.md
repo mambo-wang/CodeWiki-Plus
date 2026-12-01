@@ -1,25 +1,23 @@
 ## 早期记忆（摘要）
 
-「发版本」任务早期进展（2026-09-07 至 2026-09-10）：v5.7.0 与 v5.9.0 已完整发布，中间另有 v5.8.0（tag 指向 c0111c7，即 release pr #31）。
+「发版本」任务早期进展（2026-09-07 至 2026-09-10）：v5.7.0、v5.8.0、v5.9.0 已完整发布（v5.8.0 tag 指向 c0111c7，即 release PR #31）。
 
-**v5.7.0（2026-09-07）**：版本 bump 37a31ba（三处版本引用 5.6.1→5.7.0，pyproject 初始为 5.6.0，HEAD 曾有 v5.6.0 之后的提交 111d206、53cb6bf，确认后随本次发布）；develop→main PR #30（merge commit b7d899c）；lightweight tag v5.7.0 已推送；GitHub Release v5.7.0 创建（正文显式 UTF-8 防乱码，风格为分类条目+特性名说明+compare 链接）；PyPI uv publish 上传 2 文件成功（whl 903,347 B + tar.gz 9,392,620 B），JSON API 核对 urls=2。发布内容：skill-creator 技能创建工具链（T1-T6）、技能自动触发提示、工具调用两级消化、consolidate dispositions、stale_evidence 漂移回灌、output_dir→repo_path 收敛、3 项修复。
+**v5.7.0（2026-09-07）**：bump 37a31ba；develop→main PR #30（merge b7d899c）；lightweight tag 已推送；Release 正文显式 UTF-8 防乱码；PyPI 双产物上传成功，JSON API 核对 urls=2。发布内容：skill-creator 技能创建工具链（T1-T6）、技能自动触发提示、工具调用两级消化、consolidate dispositions、stale_evidence 漂移回灌、output_dir→repo_path 收敛、3 项修复。
 
-**v5.9.0（2026-09-10）**：发布前 PyPI latest=5.8.0、tag v5.8.0 已存在，HEAD 领先 4 提交且含新 feat → minor bump 到 5.9.0。四处版本引用同步：pyproject.toml:7、codewiki/__init__.py:8、uv.lock:588（codewiki-plus 块）、server.py（由 __version__ 注入，未写常量）。闸门：全量 pytest 912 passed / 2 skipped（约 16 分 44 秒）；uv build 通过；dist/ 旧产物（5.7.0/5.8.0 四个文件）先清理再 build，仅留 5.9.0 两个产物。GitHub：bump 提交 9c93815 推 develop；PR #32 develop→main 合入（merge commit 0b49984）；lightweight tag v5.9.0 指向该 merge commit；Release v5.9.0 创建成功（id 385972227，正文经 %TEMP% 脚本走 API + JSON ensure_ascii=False，无乱码）。PyPI：uv publish 精确指定 dist/codewiki_plus-5.9.0* 双产物；JSON API 核对 latest_version=5.9.0、urls=2（whl 938,465 B + tar.gz 9,635,445 B）。发布内容：git_sync auto_stage（codewiki 写入文件自动 git add，d295fdb）、blog-writing-specialist 与 to-spec 技能（38265d4）、L2 知识聚合批次（bbc10f9）、repowiki 文档更新（1375b18）。
+**v5.9.0（2026-09-10）**：发布前 PyPI latest=5.8.0、HEAD 领先 4 提交且含新 feat → minor bump 到 5.9.0。四处版本引用同步（pyproject.toml、codewiki/__init__.py、uv.lock、server.py 经 __version__ 注入）。闸门：全量 pytest 912 passed/2 skipped（约 16 分 44 秒）；dist/ 旧产物先清再 build。GitHub：bump 9c93815 推 develop；PR #32 合入（merge 0b49984）；lightweight tag 指向 merge commit；Release id 385972227（正文走 API + JSON ensure_ascii=False，无乱码）。PyPI：uv publish 精确指定 dist/codewiki_plus-5.9.0* 双产物，JSON API 核对 latest=5.9.0、urls=2。发布内容：git_sync auto_stage、blog-writing-specialist 与 to-spec 技能、L2 知识聚合批次、repowiki 文档更新。
 
 **可复用经验与约定**
 - uv publish 必须精确指定 dist/codewiki_plus-<版本>*，避免旧产物混入；发布前先清空 dist/ 旧产物再 build。
 - 版本引用共四处需同步：pyproject.toml、codewiki/__init__.py、uv.lock、server.py（后者由 __version__ 自动注入）。
-- 本机无 gh CLI：PR / Release 走 GitHub REST API + git credential fill 取 token，临时脚本放 %TEMP%（用后无需保留）。
+- 本机无 gh CLI：PR/Release 走 GitHub REST API + git credential fill 取 token，临时脚本放 %TEMP%（用后无需保留）。
 - Release 正文防乱码：走 API + JSON ensure_ascii=False（或显式 UTF-8 编码）。
 - PowerShell 的 Remove-Item 被安全包装器拦截 -Exclude 与管道输入，删文件改用 delete_file 工具逐个删。
-- PyPI token 由用户临时提供、经 UV_PUBLISH_TOKEN 环境变量传入后立即清除未落盘，但 token 已出现在会话记录中，建议轮换。
+- PyPI token 经 UV_PUBLISH_TOKEN 环境变量传入后立即清除未落盘，但 token 已出现在会话记录中，建议轮换。
 - 全量 pytest 约 16-17 分钟；test_locked_rmw_across_processes 在 Windows 为环境性 flaky（多进程锁），单独重跑可通过。
 
 **遗留事项**：v5.9.0 的 bump 提交因 auto_stage 特性连带合入 telemetry jsonl 与一条自动生成 note（属该新特性预期行为，已随包入库）；工作区未提交的 repowiki 任务产物（telemetry jsonl、conversation/task 记忆）属正常产物不入库。
 
 > 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-12-01，共 1 条。
-
-### 2026-09-10 10:56
 
 ### 2026-09-10 11:07
 
@@ -112,3 +110,7 @@ v5.17.1 发布完成（2026-11-30）。版本判定：v5.17.0 后 3 个提交（
 ### 2026-12-01 10:04 #mrds
 
 v5.17.1 发布后收尾（2026-12-01）：① 构建分支核实——包在 develop@986caeb1（bump 提交）上 uv build，tag v5.17.1 指向 main merge commit 748bc340，git diff 986caeb1 v5.17.1 -- codewiki pyproject.toml uv.lock 为空，三点同源无漂移。② 蒸馏竞态教训：同一会话内对同一任务重复派发蒸馏 worker（我误判「新积压」worker 已关停而重派「积压重派」），两个 worker 并行蒸馏同一条 v5.17.1 对话，产出重复草稿——处置：保留合并版笔记（发版合并 feature→develop 时 --ff-only 失败的三步排查）+ workaround 笔记（repowiki 产物冲突定向 stash），reject 内容被完全覆盖的第三条；教训：派发后台 worker 前先确认旧 worker 真实状态（shutdown_response 到达才算关停），同任务同积压只派一个 worker。③ AGENTS.md 已修正：OKF 回归描述从「126 项断言 / 120 通过 6 失败」更新为「127 项断言 / 127 通过 0 失败，continue-on-error 可考虑移除」（实测验证）。
+
+### 2026-12-01 14:26 #jua9
+
+v5.17.2 发布完成（2026-12-01）。版本判定：v5.17.1 后 11 个提交（1 feat 检索分页/工具遥测/文档质量治理 + 2 fix + 3 refactor）+ 工作区未提交改动 → 用户指定 patch bump。四处版本同步。闸门：聚焦测试 31+85+43 passed；ruff 全过；全量 pytest 2064 passed/13 skipped（12:31）。GitHub 侧：fix 提交 5b57dead（codewiki-setup 静态资产 name 恒为 kebab，配合技能市场独立发布；同步测试断言与 ADR-0019 修订记录 2026-12-01 例外条款）+ bump 4968cdcf 推 develop；PR #53 首跑 CI Test 失败——test_analyzer_correctness.py monkeypatch 的 _analyze_javascript_file 已被 e7c4adc0 注册表重构移除（Windows 无 SIGALRM skip 未暴露，CI Linux 才执行），改为 patch registry._REGISTRY["javascript"] 工厂（提交 df4142be），复跑全绿合并（merge commit 9fbe4a7d）；Release id 464362701 经 target_commitish=完整 40 位 sha 创建，tag v5.17.2 远端自动打上。PyPI 侧：uv publish 直接成功（TLS 未被干扰），token 从 keyring 取经 UV_PUBLISH_TOKEN 传入；JSON API 核对 latest=5.17.2（whl 4,505,903 B + sdist 18,677,023 B）。三点同源核实：tag v5.17.2 = origin/main = 9fbe4a7d。教训：①发布期间并行会话抢先提交了工作区 fix 改动（d24ed356），重查 git log 后确认内容一致无需重做；②CI-only 测试（依赖 SIGALRM 等 Linux 特性）在 Windows 本地永远 skip，重构删除被 patch 的方法名时本地闸门无法暴露，须留意测试对内部方法名的耦合。

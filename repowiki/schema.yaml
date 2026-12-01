@@ -126,7 +126,7 @@ conventions:
 
   # confirm 之后，该类知识在窗口内视为新鲜；超窗后进入 lint 的 stale_notes
 
-  # 复核提醒（confirm_note 续期 或 reject_note 退役），而不是自动作废。
+  # 复核提醒（confirm_note 续期 或 retire_note 退役），而不是自动作废。
 
   # 回退链：by_type[type] → default_window_days → default_stale_days → 90。
 

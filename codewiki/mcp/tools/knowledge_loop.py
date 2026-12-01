@@ -4,7 +4,7 @@ This module previously held six tool families in one 2,947-line file. They
 now live in their own modules (locality: one tool family, one file):
 
 - note_ingest    — handle_ingest_note and note-creation helpers
-- note_lifecycle — handle_confirm_note / handle_reject_note / handle_batch_set_status
+- note_lifecycle — handle_confirm_note / handle_reject_note / handle_retire_note / handle_batch_set_status
 - note_query     — handle_query_wiki, five query modes, legacy keyword fallback
 - wiki_stats     — handle_wiki_stats, cold + promotion candidates
 - note_freshness — evaluate_note_freshness and the freshness engine
@@ -44,6 +44,7 @@ from codewiki.mcp.tools.note_lifecycle import (  # noqa: F401
     _maybe_attach_aggregation_hint,
     handle_confirm_note,
     handle_reject_note,
+    handle_retire_note,
     _iter_wiki_docs,
     _iter_note_docs,
     _read_doc_status,

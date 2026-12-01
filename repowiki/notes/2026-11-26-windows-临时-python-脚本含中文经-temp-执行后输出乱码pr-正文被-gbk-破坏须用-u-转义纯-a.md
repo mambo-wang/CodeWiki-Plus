@@ -1,22 +1,32 @@
 ---
 type: pitfall
-title: "Windows 临时 Python 脚本含中文经 %TEMP% 执行后输出乱码：PR 正文被 GBK 破坏，须用 \\u 转义纯 ASCII 源码"
-tags: ["49", "appdata", "github", "pitfall", "powershell"]
+title: Windows 临时 Python 脚本含中文经 %TEMP% 执行后输出乱码：PR 正文被 GBK 破坏，须用 \u 转义纯 ASCII 源码
+tags:
+- '49'
+- appdata
+- github
+- pitfall
+- powershell
 metadata:
   date: 2026-11-26
   confidence_level: weak
   task_id: 发版本
-  source_session: "2ab7a61e2f8a4461bcac02b382a185a5"
-  related_modules: ["release-workflow"]
+  source_session: 2ab7a61e2f8a4461bcac02b382a185a5
+  related_modules:
+  - release-workflow
   severity: medium
-  source_ref: "conversations/conv-@command-windows-python-release-发布小版本5.16.7.md"
-  scene: "发版本"
-status: draft
+  source_ref: conversations/conv-@command-windows-python-release-发布小版本5.16.7.md
+  scene: 发版本
+status: stable
 author: iamwangbao-163-com
-generated: { by: codewiki/5.16.7, at: 2026-11-26T03:21:18Z }
-stale_after: 2027-05-25
+generated:
+  by: codewiki/5.16.7
+  at: 2026-11-26 03:21:18+00:00
+stale_after: '2027-05-30'
 origin: conversation
-
+verified:
+- by: codewiki/5.17.1
+  at: '2026-12-01T06:30:49Z'
 ---
 
 ## Background

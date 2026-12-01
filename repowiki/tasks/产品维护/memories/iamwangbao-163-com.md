@@ -150,3 +150,11 @@ upstream 合并后 OCR 评审完成并修复：#3 cache.py candidate_limit=None 
 - 结果：6 条 store + 2 条 skip（与 2026-08-25 已有 stable 笔记重复）+ 2 条无知识（SessionEnd 信封、命令重复），均已清理/归档
 - 6 条确认 stable 笔记：query_wiki 全量重建索引、type-filter 单值精确匹配、analyze-repo 并行时序竞态、load-project-checklist 静默回退、changed-components 行区间近似、read-versioned-lines untracked 空列表
 - 待办：aggregation_hint 提示 consolidate_notes（58 条确认、阈值 10）与 refresh_doctrine（阈值 25）到期，已询问用户，待用户决定是否执行
+
+### 2026-12-01 15:45 #4mrz
+
+reject/retire 语义拆分已实现并全量验证通过（2065 passed）：reject_note 改为软删除（移入 .trash/，status=deleted，副本保留 reject_reason 供审计）；新增 retire_note 工具承接退役语义（保留 deprecated 供溯源）。聚合 prompt/技能/locales/schema 模板的退役指引已全部切换到 retire_note。本会话早先拒绝的 4 条笔记已按新语义移入 .trash/。决策笔记已落草稿待确认：《reject_note 与 retire_note 语义拆分》。注意：MCP server 进程需重启才加载新代码。
+
+### 2026-12-01 15:54 #vfj5
+
+reject/retire 语义拆分已提交推送（4 commits on develop）：b5b46fae feat(mcp) 语义拆分代码+测试；51b75769 chore repowiki 自动产物（蒸馏/压缩/归档/被拒笔记删除）；a5624c27 docs(skills) windows-python-release v5.17.1 经验；ec0e66cb chore 清理临时产物（articles/work/.workbuddy）。工作区干净，develop 与 origin 同步。

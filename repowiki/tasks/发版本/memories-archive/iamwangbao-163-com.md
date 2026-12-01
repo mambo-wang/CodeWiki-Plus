@@ -51,3 +51,5 @@ v5.9.0 发布完成（2026-09-10）。
 **环境坑记录**：本机无 gh CLI，PR/Release 走 GitHub REST API + `git credential fill` 取 token（脚本 %TEMP%/gh_rel_590.py、gh_release_590.py）；PowerShell 的 Remove-Item 被安全包装器拦截 -Exclude 与管道输入，删 dist 旧产物改用 delete_file 工具逐个删。
 
 **注意**：本次 bump 提交因 auto_stage 特性连带合入了 telemetry jsonl 与一条自动生成的 note（属该新特性预期行为，已随包入库）。PyPI token 出现在会话记录中，建议轮换。
+
+### 2026-09-10 10:56

@@ -29,7 +29,7 @@ Mode C protocol (agent is the LLM, tool does deterministic bookkeeping):
 
 Constraints honoured: never consolidates automatically (explicit calls only),
 never writes knowledge itself (the agent does), confirmation gates untouched
-(source notes are retired by the agent via reject_note, not by this tool).
+(source notes are retired by the agent via retire_note, not by this tool).
 """
 
 from __future__ import annotations
@@ -101,8 +101,8 @@ _CONSOLIDATE_SYSTEM = (
     "(3) Write scene blocks with write_doc_file(page_type='scenario', ...) — "
     "filenames: letters/digits/CJK/-/_ only, .md suffix, no spaces or "
     "punctuation.\n"
-    "(4) For notes fully absorbed by a scene, call reject_note with "
-    "reason='consolidated into <scene title>' so they retire from search.\n"
+"(4) For notes fully absorbed by a scene, call retire_note with "
+"reason='consolidated into <scene title>' so they retire from search.\n"
     "(5) Call consolidate_notes(mode='submit', report=...) listing every scene "
     "you created/updated/merged/deleted with its absorbed source notes, plus "
     "a 30-40-word summary and the heat value per scene.\n"
@@ -451,7 +451,7 @@ def handle_consolidate_notes(arguments: Dict[str, Any], store: Any) -> str:
                 "related ones; (2) read the scene files you plan to UPDATE/MERGE; "
                 "(3) write blocks with write_doc_file(page_type='scenario'); obey "
                 "the capacity warning (red=merge first, orange=update only); "
-                "(4) reject_note fully-absorbed source notes with "
+                "(4) retire_note fully-absorbed source notes with "
                 "reason='consolidated into <scene title>'; (5) submit the report "
                 "— every candidate needs a destination: source_notes for absorbed "
                 "ones, otherwise report.dispositions=[{file, verdict: deferred|"
@@ -779,7 +779,7 @@ def handle_consolidate_notes(arguments: Dict[str, Any], store: Any) -> str:
             "message": (
                 f"Consolidation recorded: {len(processed)} scene operation(s). "
                 "Counter reset. Confirm the new/updated scene blocks are reviewed; "
-                "source notes absorbed into scenes should be retired via reject_note."
+                "source notes absorbed into scenes should be retired via retire_note."
             ),
         },
         indent=2,
