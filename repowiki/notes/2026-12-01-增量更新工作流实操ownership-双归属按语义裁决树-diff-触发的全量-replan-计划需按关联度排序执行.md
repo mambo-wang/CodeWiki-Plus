@@ -16,6 +16,7 @@ author: iamwangbao-163-com
 generated: { by: codewiki/5.17.1, at: 2026-12-01T05:04:34Z }
 stale_after: 2027-05-30
 origin: conversation
+source_conversations: ['conversations/conv-@command-improve-codebase-architecture-257195.md']
 
 ---
 
@@ -34,3 +35,13 @@ origin: conversation
 ## Rationale
 
 修复归属冲突是正确动作（invalid 状态必须解决），但要预见到树修复本身会触发大面积 replan 计划；增量更新的成本控制点在于区分「树 diff 连带」与「代码变更真正受影响」的页面。若不修复树而用 observe 保存原始树，计划会回到按代码变更的口径，但 invalid 归属会持续告警——两难时优先修复数据正确性，用排序控制执行成本。与《算子计划的四条不显然约束》互补：那条讲计划机制的内部约束，本条讲实操中树修复与计划成本的权衡裁决。
+
+## 增量 Wiki 更新实证流程与直接编辑页面绕过 job 账本的偏差
+
+> 合并自蒸馏候选：增量 Wiki 更新实证流程与直接编辑页面绕过 job 账本的偏差
+
+## 执行阶段实证与 job 账本偏差
+
+23 个算子的执行流程：① 读 repowiki/.meta/change_plan.json 取算子清单（replan_subtree/update_page）；② 用 module_tree_fixed.json 确认变更文件归属哪个模块页；③ git diff <base>..HEAD 逐文件核对变更要点（--stat 先看规模，grep '^[+-].*def' 抽签名）；④ 重写页面保持既有 frontmatter 约定（code_fingerprint 等）；⑤ 零代码变更仅组件 ID 重排触发的 pending 直接跳过内容更新；⑥ lint_wiki(checks=['all']) 验证 + close_session(force) 重建 BM25 索引与 wikilink 图。
+
+踩坑：页面用编辑工具直接改而不经 write_doc_file，job 账本（ADR-0020）显示 degraded/23 missing——账本口径与实际状态不符。不影响检索与 lint，下次全量重分析自然重置，但会误导依赖账本判断状态的后续会话。要么走 write_doc_file 入账，要么接受偏差并在汇报中显式说明。

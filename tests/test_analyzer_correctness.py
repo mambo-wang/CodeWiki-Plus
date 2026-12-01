@@ -5,6 +5,7 @@ import signal
 import pytest
 
 from codewiki.src.be.dependency_analyzer.analysis.call_graph_analyzer import CallGraphAnalyzer
+from codewiki.src.be.dependency_analyzer.analyzers import registry
 from codewiki.src.be.dependency_analyzer.analyzers.c import analyze_c_file
 from codewiki.src.be.dependency_analyzer.analyzers.cpp import analyze_cpp_file
 from codewiki.src.be.dependency_analyzer.analyzers.javascript import (
@@ -25,7 +26,7 @@ def test_parse_timeout_is_not_swallowed_by_analyzer(tmp_path, monkeypatch):
         handlers.append(handler)
         return signal.SIG_DFL
 
-    def swallowing_analyzer(self, file_path, content, repo_dir):
+    def swallowing_analyzer(file_path, content, repo_dir, ctx):
         try:
             handlers[0](signal.SIGALRM, None)
         except Exception:
@@ -36,7 +37,9 @@ def test_parse_timeout_is_not_swallowed_by_analyzer(tmp_path, monkeypatch):
 
     monkeypatch.setattr(signal, "signal", capture_handler)
     monkeypatch.setattr(signal, "alarm", lambda seconds: None)
-    monkeypatch.setattr(CallGraphAnalyzer, "_analyze_javascript_file", swallowing_analyzer)
+    # 注册表重构后语言分发走 _REGISTRY 工厂，patch 工厂而非已删除的
+    # CallGraphAnalyzer._analyze_javascript_file 实例方法。
+    monkeypatch.setitem(registry._REGISTRY, "javascript", swallowing_analyzer)
 
     CallGraphAnalyzer()._analyze_code_file(
         str(tmp_path), {"path": "slow.js", "language": "javascript"}
@@ -84,8 +87,7 @@ def test_constructor_is_a_component_and_call_source(
     assert by_name[constructor].component_type in ("method", "function")
     assert by_name[constructor].id == f"{filename}::{constructor}"
     assert any(
-        edge.caller == f"{filename}::{constructor}"
-        and edge.callee.split("::")[-1] == callee
+        edge.caller == f"{filename}::{constructor}" and edge.callee.split("::")[-1] == callee
         for edge in edges
     )
 
@@ -165,9 +167,7 @@ def test_cpp_functions_with_wrapped_declarators_keep_nodes_and_calls():
         "tree.cpp::wrapped",
     } <= ids
     assert not any(node_id.endswith("::size_t") for node_id in ids)
-    assert {"Node.name", "count", "wrapped"} <= {
-        edge.caller.split("::")[-1] for edge in edges
-    }
+    assert {"Node.name", "count", "wrapped"} <= {edge.caller.split("::")[-1] for edge in edges}
 
 
 def test_c_macro_before_function_name_does_not_replace_the_name():
