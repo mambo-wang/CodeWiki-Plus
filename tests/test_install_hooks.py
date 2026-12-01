@@ -139,6 +139,27 @@ def test_merge_is_idempotent():
     assert len(twice["hooks"]["UserPromptSubmit"]) == 1
 
 
+def test_merge_reuses_managed_hook_in_later_matcher_group():
+    existing = {
+        "hooks": {
+            "SessionStart": [
+                {"matcher": "startup", "hooks": [{"command": "other-cmd", "timeout": 5}]},
+                {
+                    "matcher": "startup",
+                    "hooks": [{"type": "command", "command": "start-cmd", "timeout": 15}],
+                },
+            ]
+        }
+    }
+    merged = merge_settings_json(existing, "start-cmd", "end-cmd", force=False)
+    start = merged["hooks"]["SessionStart"]
+    assert len(start) == 2
+    assert (
+        sum(hook.get("command") == "start-cmd" for entry in start for hook in entry["hooks"]) == 1
+    )
+    assert merge_settings_json(merged, "start-cmd", "end-cmd", force=False) == merged
+
+
 def test_merge_dedups_same_command_with_different_timeout():
     existing = {
         "hooks": {

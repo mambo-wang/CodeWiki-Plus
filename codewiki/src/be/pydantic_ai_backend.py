@@ -31,6 +31,7 @@ from codewiki.src.be.prompt_template import (
 )
 from codewiki.src.be.utils import is_complex_module
 from codewiki.src.config import MODULE_TREE_FILENAME, Config
+from codewiki.src.doc_depth import load_depth_prompt_contracts
 from codewiki.src.utils import file_manager
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,7 @@ class PydanticAIBackend(LLMBackend):
             )
             return module_tree
 
+        depth_contract, project_constraints = load_depth_prompt_contracts(working_dir)
         if is_complex_module(components, core_component_ids):
             agent = Agent(
                 self._fallback_models,
@@ -86,7 +88,11 @@ class PydanticAIBackend(LLMBackend):
                     str_replace_editor_tool,
                     generate_sub_module_documentation_tool,
                 ],
-                system_prompt=format_system_prompt(module_name, self._custom_instructions),
+                system_prompt=format_system_prompt(
+                    module_name,
+                    self._custom_instructions,
+                    depth_contract=depth_contract,
+                ),
             )
         else:
             agent = Agent(
@@ -94,7 +100,11 @@ class PydanticAIBackend(LLMBackend):
                 name=module_name,
                 deps_type=CodeWikiDeps,
                 tools=[read_code_components_tool, str_replace_editor_tool],
-                system_prompt=format_leaf_system_prompt(module_name, self._custom_instructions),
+                system_prompt=format_leaf_system_prompt(
+                    module_name,
+                    self._custom_instructions,
+                    depth_contract=depth_contract,
+                ),
             )
 
         deps = CodeWikiDeps(
@@ -118,6 +128,7 @@ class PydanticAIBackend(LLMBackend):
                     core_component_ids=core_component_ids,
                     components=components,
                     module_tree=deps.module_tree,
+                    project_constraints=project_constraints,
                 ),
                 deps=deps,
             )

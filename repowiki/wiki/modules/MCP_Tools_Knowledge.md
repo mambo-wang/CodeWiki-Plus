@@ -21,6 +21,8 @@ sources:
   - { id: batch-ingest, resource: "repo://codewiki/mcp/tools/batch_ingest.py", title: "批量知识导入" }
   - { id: index-freshness, resource: "repo://codewiki/mcp/tools/index_freshness.py", title: "搜索索引三层自愈" }
   - { id: reference-index, resource: "repo://codewiki/mcp/tools/reference_index.py", title: "页面组件与符号引用索引" }
+  - { id: task-manager, resource: "repo://codewiki/mcp/tools/task_manager.py", title: "任务 CRUD 与任务记忆" }
+  - { id: distill, resource: "repo://codewiki/mcp/tools/distill_conversation.py", title: "对话蒸馏 Mode A/B/C" }
 aliases: ["MCP_Tools_Knowledge"]
 ---
 
@@ -73,6 +75,11 @@ flowchart TD
 | `source_ingest.handle_ingest_source` | 导入 PDF/MD/DOCX/HTML，执行去重、版本与覆盖门控 |
 | `source_ingest.handle_retract_source` | 标记撤回或移入 `.trash` 并清理页面引用 |
 | `note_query.handle_query_wiki` | 渐进式查询、生命周期过滤、repo scope 和检索遥测 |
+| `note_query._select_page` | keyset 游标分页：截断前过滤、指纹失效与 total 下界 |
+| `note_query._RelatedLoader` | 惰性链接图加载，仅水合当前页候选的 related 字段 |
+| `task_manager._task_handler` | 装饰器统一注入 session/output_dir，消除 handler 前奏重复 |
+| `task_manager._current_identity` | 解析 `(uid, source)`，repo-local 身份 pin 参与分片 |
+| `distill_conversation._process_llm_output` | 蒸馏确定性半程：去重、冲突策略与双轨产物落盘 |
 | `wiki_search.build_full_index` | 构建 SQLite 或 JSON 搜索索引，统一 freshness gate |
 | `index_freshness.ensure_fresh` | 以文件数、路径集合和 mtime 采样自愈索引 |
 | `retrieval.bm25_score` | 共享 BM25 核、frontmatter boosting 与权威乘数 |
@@ -165,6 +172,12 @@ flowchart TD
 
 公共参数包括 `max_results`（1–20）、`hop`（0–3）、`max_chars`（500–20000，默认 3000）、`repo`、`origin_filter`、`task_id` 和 `include_shadow`。默认过滤 `deprecated`；draft 标题加 `[unconfirmed]`。默认过滤 `confidence=shadow`，只有 `include_shadow=true` 才纳入参考性知识。open conflict 的 claimant 会附加 `open_conflict`。
 
+### 无损分页（切片 1）
+
+大结果集支持 keyset 游标分页：`page_size`（1–50）与 `cursor` 参数。候选阶段按 `(group, score desc, file)` 排序，`_encode_cursor` 把 `{v, fp, g, s, f}` 编码为 base64url 不透明游标；下一页用 `_is_after_cursor` 做 keyset 过滤，跳过已返回候选。游标内嵌查询指纹 `fp`，索引重建或查询参数变化后指纹失配，返回 `cursor_stale=true` 并从第一页重新开始，不静默翻页新候选集。
+
+过滤在截断前执行：`_make_page_candidate_filter` 在候选阶段应用 status/origin/task_id/shadow/repo 过滤，保证分页不会把本应被过滤的候选挤进结果。单次分页查询枚举候选数上限 `_MAX_PAGED_CANDIDATES=5000`；未超限时 `total_matched` 精确，超限后降为下界（`total_exact=false`、`truncated=true`），避免无界扫描。`_RelatedLoader` 惰性打开链接图缓存（每次查询最多一次），只为当前页候选水合 `related` 字段；缓存缺失或损坏时省略该字段，不报错。Windows 下 `_last_commit_time` 的 git 子进程加 `CREATE_NO_WINDOW`，避免 IDE 派生的 MCP server 每次调用闪窗。
+
 ### Business Constraints
 
 - 渐进式查询必须先给上下文或目录，不能默认展开全部正文。 (confidence: 0.96)
@@ -177,6 +190,12 @@ flowchart TD
   > Evidence: `_repo_scope_match` 保留当前 repo 分区、带该 repo provenance 的共享页和无 provenance 全局页 — 共享页仍可能适用于当前仓。
 - BM25 异常时必须回退到旧关键词检索。 (confidence: 0.92)
   > Evidence: 默认路径失败后调用 `_legacy_keyword_search()` — 搜索可用性高于单一索引实现。
+- 分页过滤必须在截断前执行，不能截断后再过滤。 (confidence: 0.97)
+  > Evidence: `_make_page_candidate_filter` 在候选阶段应用生命周期过滤 — 截断后过滤会把应过滤候选挤进页内。
+- 游标指纹失配后必须显式失效，不能静默翻页。 (confidence: 0.97)
+  > Evidence: `cursor_stale = bool(cursor_payload and cursor_payload.get("fp") != fingerprint)` — 索引重建后旧游标翻页会跳过或重复候选。
+- 分页候选枚举必须有上限。 (confidence: 0.95)
+  > Evidence: `_MAX_PAGED_CANDIDATES` 上限 5000，超限后 total 降为下界 — 避免无界扫描大语料。
 
 ## Search Index and Ranking
 
@@ -217,7 +236,9 @@ flowchart TD
 3. **声明的 supersede**：frontmatter 声明替换已注册来源时返回 `supersede_declared`，要求用户选择替换或保留并存。
 4. **版本兄弟检测**：正文 fingerprint 相似度达到 `SIMILAR_LOW` 时返回 `version_sibling`；`allow_sibling=true` 是用户确认并存的信号。
 
-PDF/DOCX/XLSX 等在版本门控前于内存转换成 Markdown，使相似度检测覆盖二进制内容；只有所有门控通过后才写 `.converted.md` sidecar， blocked import 不留下孤儿 sidecar。转换失败 fail-open。未注册同名文件已存在时，新文件使用 mtime 派生的 6 位 hash 后缀，保留旧文件。
+PDF/DOCX/XLSX 等在版本门控前于内存转换成 Markdown，使相似度检测覆盖二进制内容；只有所有门控通过后才写 `.converted.md` sidecar，blocked import 不留下孤儿 sidecar。转换失败 fail-open。未注册同名文件已存在时，新文件使用 mtime 派生的 6 位 hash 后缀，保留旧文件。
+
+ADR-0018 引入 markitdown 转换链：`_convert_to_markdown` 在版本门控前于内存完成转换，转换文本参与相似度 fingerprint；门控全部通过后才把 sidecar 落盘到 raw 文件旁（sidecar 名跟随最终 dest_name，含 hash 后缀冲突场景），registry 记录 `derived_text` 与 `convert_error`。撤回时（ADR-0018）sidecar 与 raw 文件一起移入 `.trash`，不留孤儿派生物。
 
 ### Business Constraints
 
@@ -229,6 +250,8 @@ PDF/DOCX/XLSX 等在版本门控前于内存转换成 Markdown，使相似度检
   > Evidence: `_ensure_source_frontmatter(dest_path, name, description, output_dir)` — 无 frontmatter 的 `.md` 注入 `type: Source`、`status: stable`。
 - 覆盖旧来源必须移入 `.trash`，不得直接删除。 (confidence: 0.95)
   > Evidence: `_retire_registered_file()` 与 overwrite 路径将旧 raw 文件移至 `.trash` — 保留可恢复副本。
+- 撤回时 converted sidecar 必须与 raw 文件一起退役。 (confidence: 0.96)
+  > Evidence: ADR-0018 retract 路径按 `derived_text` 定位 sidecar 并移入 `.trash` — 不留孤儿派生物。
 
 ## Retraction and Conflicts
 
@@ -272,6 +295,25 @@ PDF/DOCX/XLSX 等在版本门控前于内存转换成 Markdown，使相似度检
   > Evidence: `_unique_symbols()` 仅保留唯一 symbol 映射 — 避免同名类或函数错误回链。
 - 大依赖结果必须使用文件侧信道。 (confidence: 0.93)
   > Evidence: 完整结果写 `dependencies.json`，MCP 返回摘要；`len(entries) > 5000` 时提示过滤 — 控制响应体积。
+
+## Task Manager and Distillation
+
+`task_manager` 的全部 handler 经 `@_task_handler` 装饰：session 解析与 output_dir 归一（含 ValueError → JSON error）在装饰器统一注入，被装饰函数签名变为 `func(arguments, store, session, output_dir)`，新增 handler 不再复制 6 行前奏。
+
+身份解析升级为 `_current_identity(output_dir) -> (uid, source)`：repo-local 身份 pin 参与解析，因为环境派生 rung（APPDATA 缓存、git config）在 IDE 派生的 service-state MCP server 中不可用，否则同一个人会被拆成两个记忆分片。`source` 回显在工具响应中（身份可见性），漂移显式暴露而不是静默沉积新分片。
+
+`distill_conversation` 移除了 `skip_memories` 参数：task_id 过滤的 catch-up 蒸馏不再有"只产经验笔记"的旁路，统一走双轨产出（notes + memories）。`skip_memories=True` 仅在响应中显式声明原因，不再作为可配置开关。
+
+### Business Constraints
+
+- task handler 的 session/output_dir 注入必须由装饰器统一完成。 (confidence: 0.97)
+  > Evidence: `@_task_handler` 包装全部 handler，前奏不再逐个复制 — 漂移时只改一处。
+- 身份解析必须让 repo-local pin 参与，防止 IDE 场景拆分记忆分片。 (confidence: 0.96)
+  > Evidence: `_current_identity` 传入 output_dir 调用 `resolve_user_id` — 环境派生 rung 在 service-state server 中不可用。
+- 身份来源必须回显在响应中。 (confidence: 0.95)
+  > Evidence: `source` 字段随工具响应返回 — 漂移显式暴露，不静默沉积新分片。
+- 蒸馏必须保持双轨产出，不得提供跳过任务记忆的旁路开关。 (confidence: 0.94)
+  > Evidence: `skip_memories` 参数已删除，task 过滤 catch-up 统一双轨 — 任务记忆与经验笔记互补，不可偏废。
 
 ## Cross-References
 

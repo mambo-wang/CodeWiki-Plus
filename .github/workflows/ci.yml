@@ -32,19 +32,15 @@ jobs:
       - name: Run tests
         run: uv run pytest --cov=codewiki --cov-report=term-missing -p no:cacheprovider tests/ -q
 
-      # The MCP handler contract lives in this standalone script (126 checks over
+      # The MCP handler contract lives in this standalone script (127 checks over
       # fake-repo fixtures); pytest never collects it because its entrypoint is
-      # main(), not test_* functions.  Run it so handler regressions are visible,
-      # but non-blocking: 6 of its assertions have drifted behind deliberate
-      # product changes (ADR-0013 stable-requires-reason, batch_ingest results →
-      # report_file, doc_writer drops `components` for component_count,
-      # lint check count 16→22, raw/sources OKF conformance errors, get_prompt
-      # output_dir-only addressing).  Triage them, then flip to blocking.
+      # main(), not test_* functions.  Run it so handler regressions are visible.
+      # The 6 drifted assertions were fixed with v5.17.0 (now 127/127 passing),
+      # so this step is blocking again.
       # tests/smoke_test_mcp.py stays out of CI entirely: it passes this repo's
       # real path to analyze_repo, whose output_dir is now derived from repo_path
       # (analysis.py:57-64), so running it writes into the live repowiki/.
       - name: Run MCP handler regression suite
-        continue-on-error: true
         run: uv run python tests/okf_regression_test.py
 
   lint:

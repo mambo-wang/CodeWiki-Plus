@@ -46,10 +46,12 @@ logger = logging.getLogger(__name__)
 _schema_cache: Dict[str, dict] = {}
 
 
-def load_schema(output_dir: str | Path) -> dict:
-    """Read and cache *schema.yaml* from *output_dir*.
+def load_schema(output_dir: str | Path, *, strict: bool = False) -> dict:
+    """读取并缓存 *output_dir* 下的 ``schema.yaml``。
 
-    Returns ``{}`` if the file does not exist or cannot be parsed.
+    默认遇到缺失、解析失败或非 mapping 根节点时记录告警并返回 ``{}``，
+    保证文档写入等容错路径可继续运行。``strict=True`` 供需要区分“配置损坏”
+    与“使用默认配置”的诊断路径使用，此时会将异常显式抛出。
     """
     od = Path(output_dir)
     key = str(od.resolve())
@@ -63,10 +65,18 @@ def load_schema(output_dir: str | Path) -> dict:
 
     try:
         with open(schema_path, "r", encoding="utf-8") as fh:
-            data = yaml.safe_load(fh) or {}
-    except Exception:
+            loaded = yaml.safe_load(fh)
+        data = {} if loaded is None else loaded
+    except Exception as exc:
+        if strict:
+            raise ValueError(f"Failed to parse schema: {schema_path}: {exc}") from exc
         logger.warning("Failed to parse %s", schema_path, exc_info=True)
-        data = {}
+        return {}
+    if not isinstance(data, dict):
+        if strict:
+            raise ValueError(f"Schema root must be a mapping: {schema_path}")
+        logger.warning("Schema root must be a mapping: %s", schema_path)
+        return {}
 
     _schema_cache[key] = data
     return data

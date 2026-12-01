@@ -1,12 +1,22 @@
 {
   "mcpServers": {
     "codewiki": {
-      "command": ".venv\\Scripts\\python.exe",
+      "command": "uv",
       "args": [
+        "run",
+        "--no-sync",
+        "--no-config",
+        "--project",
+        ".",
+        "python",
         "-m",
         "codewiki.mcp.server"
       ],
-      "cwd": "${workspaceRoot}"
+      "cwd": "${workspaceRoot}",
+      "env": {
+        "CODEWIKI_LANG": "zh",
+        "CODEWIKI_USER": "wanderingbug"
+      }
     }
   },
   "hooks": {

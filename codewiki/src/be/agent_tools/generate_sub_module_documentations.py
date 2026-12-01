@@ -5,6 +5,7 @@ from codewiki.src.be.agent_tools.read_code_components import read_code_component
 from codewiki.src.be.agent_tools.str_replace_editor import str_replace_editor_tool
 from codewiki.src.be.llm_services import create_fallback_models
 from codewiki.src.be.prompt_template import SYSTEM_PROMPT, LEAF_SYSTEM_PROMPT, format_user_prompt
+from codewiki.src.doc_depth import load_depth_prompt_contracts
 from codewiki.src.be.utils import is_complex_module, count_tokens
 from codewiki.src.be.cluster_modules import format_potential_core_components
 
@@ -37,6 +38,8 @@ async def generate_sub_module_documentation(
     for sub_module_name, core_component_ids in sub_module_specs.items():
         value[sub_module_name] = {"components": core_component_ids, "children": {}}
 
+    depth_contract, project_constraints = load_depth_prompt_contracts(deps.absolute_docs_path)
+
     for sub_module_name, core_component_ids in sub_module_specs.items():
         # Create visual indentation for nested modules
         indent = "  " * deps.current_depth
@@ -58,7 +61,9 @@ async def generate_sub_module_documentation(
                 name=sub_module_name,
                 deps_type=CodeWikiDeps,
                 system_prompt=SYSTEM_PROMPT.format(
-                    module_name=sub_module_name, custom_instructions=ctx.deps.custom_instructions
+                    module_name=sub_module_name,
+                    custom_instructions=ctx.deps.custom_instructions,
+                    depth_contract=depth_contract,
                 ),
                 tools=[
                     read_code_components_tool,
@@ -72,7 +77,9 @@ async def generate_sub_module_documentation(
                 name=sub_module_name,
                 deps_type=CodeWikiDeps,
                 system_prompt=LEAF_SYSTEM_PROMPT.format(
-                    module_name=sub_module_name, custom_instructions=ctx.deps.custom_instructions
+                    module_name=sub_module_name,
+                    custom_instructions=ctx.deps.custom_instructions,
+                    depth_contract=depth_contract,
                 ),
                 tools=[read_code_components_tool, str_replace_editor_tool],
             )
@@ -89,6 +96,7 @@ async def generate_sub_module_documentation(
                 core_component_ids=core_component_ids,
                 components=ctx.deps.components,
                 module_tree=ctx.deps.module_tree,
+                project_constraints=project_constraints,
             ),
             deps=ctx.deps,
         )

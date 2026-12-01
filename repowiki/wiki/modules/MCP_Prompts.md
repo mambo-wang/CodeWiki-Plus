@@ -53,8 +53,10 @@ flowchart TD
 | 组件 | 职责 |
 |---|---|
 | `_PROMPT_REGISTRY` | 23 条工作流的名称、参数、required 与 auto 标记 |
-| `_WORKFLOW_PROMPTS` | 工作流名到构建函数的唯一映射 |
+| `_WORKFLOW_PROMPTS` | 工作流名到构建函数的唯一映射（显式 dict，替代动态 getattr） |
 | `render_workflow_prompt` | 渲染工作流，并容忍 kebab-case/camelCase 互换 |
+| `workflow_prompt_names` | 按注册顺序返回全部工作流名 |
+| `_task_management_wiring_steps` | 生成任务管理接线步骤正文（CLI 优先 + 手动兜底 + AGENTS.md 标记块 + 模拟验证） |
 | `prompt_catalog` / `register` | 为协议 list/get 和 catalog resource 提供本地化元数据 |
 | `_PROMPT_CATALOG` | snake_case 模板名到描述、用法和渲染类型的映射 |
 | `_build_schema_constraints` | 提取必填章节、Mermaid、行数、OKF 与页面路由约束 |
@@ -89,7 +91,7 @@ flowchart TD
 
 `generate-wiki` 规定 analyze → cluster/save tree → 处理顺序 → 文档 → overview → lint → `close_session`；最后一步用于清理工作区并全量重建检索索引。单次 `write_doc_file` 已重建目录索引并增量更新 BM25，因此会话关闭不是新文档首次可检索的必要条件。`incremental-update` 将 artifact facts、owner 候选、树修复和变更计划纳入受控写入流程。
 
-`init-wiki` 和 `init-workspace` 的任务管理开关仅在 `0|false|no|off` 时关闭，capture 可独立控制。工作区初始化要求显式选择布局；业务仓库不直接接线任务管理，工作区根才接线。
+`init-wiki` 和 `init-workspace` 的任务管理开关仅在 `0|false|no|off` 时关闭，capture 可独立控制。工作区初始化要求显式选择布局；业务仓库不直接接线任务管理，工作区根才接线。接线步骤由 `_task_management_wiring_steps` 统一生成（CLI 优先 + 手动兜底 + AGENTS.md 标记块 + 模拟验证），单仓与工作区两个 prompt 复用同一实现。
 
 `extract-knowledge` 规定 source ingest、骨架扫描、语义去重、证据核验、页面写入、图/搜索验证的顺序。`retract-source` 区分 `flag_stale` 与 `remove_refs`，后者移动到 `.trash` 并清理 frontmatter 引用；正文脚注与派生页面需要另行清理。
 

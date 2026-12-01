@@ -16,6 +16,12 @@
 </p>
 
 <p align="center">
+  <a href="https://star-history.com/#mambo-wang/CodeWiki-Plus&Date">
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=mambo-wang/CodeWiki-Plus&type=Date" />
+  </a>
+</p>
+
+<p align="center">
   <a href="#zh"><strong>中文</strong></a> | <a href="#en"><strong>English</strong></a>
 </p>
 
@@ -97,7 +103,7 @@ CodeWiki-Plus 是一个由 AI IDE（CodeBuddy、Qoder、Trae 等）自身模型�
 
 整个过程只需 3 步，不需要任何 API Key。
 
-> **免手工做法（推荐）**：[codewiki/assets/skills/codewiki-setup](codewiki/assets/skills/codewiki-setup) 是一份「一键装机」技能（`SKILL.zh.md` / `SKILL.en.md`，随 pip 包一起分发）。把该目录放进 IDE 的技能目录（如 `.qoder/skills/`、`.codebuddy/skills/`、`.trae/skills/`），然后执行 `codewiki-setup` 技能——它会自动安装 pip 依赖（`pip install --upgrade codewiki-plus`）、接线 hooks 与对话采集、生成 MCP 配置和 `codewiki-*` 技能文件，即下面 3 步的全部内容一次做完。装好之后直接调用对应技能使用即可，不必再回到本节；下面的手工步骤留给需要逐项确认或自定义配置的场景。
+> **免手工做法（推荐）**：[codewiki/assets/skills/codewiki-setup](codewiki/assets/skills/codewiki-setup) 是随 pip 包分发的「一键装机」技能入口（`SKILL.zh.md` / `SKILL.en.md`）。首次经该技能接入时，先要求用户显式选择 `single`（单仓）或 `multi`（多仓 harness），再把选择传给 `codewiki setup --mode ...`；CLI 不交互询问模式。技能负责安装/升级与接线，下面的手工步骤用于逐项控制或自定义配置。
 
 **第 1 步：安装 CodeWiki-Plus**
 
@@ -124,7 +130,11 @@ codewiki --version
 
 **第 2 步：配置 MCP Server**
 
-> **一键接线（推荐）**：跑 `codewiki setup` 可一次完成 hook 与会话采集接线、项目根 `.mcp.json` 创建/合并、以及 `codewiki-*` 技能文件生成（`--lang zh|en` 可注入 `CODEWIKI_LANG` 并决定技能语言，`--dry-run` 预览）。生成的 MCP 配置解释器按平台选择（Windows `python`，mac/Linux `python3`）。以下为其手工等价步骤。
+> **一键接线（推荐）**：先明确 `single`/`multi`，再运行 `codewiki setup --mode single` 或 `codewiki setup --mode multi [--repo <URL>]`。setup 一次完成 hook 与会话采集接线、项目根 `.mcp.json` 创建/合并、`codewiki-*` 技能文件生成；多仓模式还初始化 harness 并按需克隆业务仓。首次选择作为 setup intent 持久化到 `repowiki/.meta/workspace.json`，后续自动沿用，拒绝原地切换模式或布局。
+>
+> 新多仓工作区默认 `centralized`（知识集中在 `<workspace>/repowiki`，业务仓为 `<workspace>/<repo>/` 独立 clone，不新建仓内 repowiki）；可用 `--layout colocated` 选择各仓自带 repowiki。存量无配置多仓默认 `colocated` 并补写配置，不原地迁移。`bootstrap.sh/ps1` 的登记表是业务仓事实源；新成员拉取根仓后运行 setup 或 bootstrap 会自动补克隆。重复执行幂等，成功步骤不回滚，失败可续跑；MCP init/add 的 clone/update 失败返回 `partial` + `errors` 并保留登记，CLI setup 报告部分失败。
+>
+> 已有克隆默认只校验 `origin`；`--update` 仅对干净工作区执行 `fetch origin` + `merge --ff-only @{upstream}`。`--force` 只覆盖被修改的托管 AGENTS/MCP/hook/skill 内容，不删目录、不重置 Git、不切换布局、不 commit/push。不在克隆 URL/登记配置中保存 token，日志脱敏；setup/bootstrap 不自动分析代码或生成 Wiki。`--lang zh|en` 设置技能与 MCP 语言，`--dry-run` 仅预览。生成的 MCP 解释器按平台选择（Windows `python`，macOS/Linux `python3`）。以下为手工等价步骤。
 
 在 CodeBuddy 的 MCP 设置中添加以下配置（通常在设置界面的"工具"或"MCP"板块）：
 
@@ -218,6 +228,17 @@ Agent 会自动按照以下流程工作：
 阶段 5: 调用 close_session 释放资源，构建搜索索引
 ```
 
+### 升级
+
+无论通过哪种方式接入（codewiki-setup 技能或手动安装），升级都是同一条命令路径：
+
+```bash
+pip install --upgrade codewiki-plus
+codewiki setup
+```
+
+重跑 `codewiki setup` 是幂等的：它会自动刷新 `codewiki-*` 技能快照、AGENTS.md 中由 CodeWiki 托管的标记块（任务记忆引导段与「CodeWiki LLM Wiki」使用段）以及 hook 接线，使这些内容与安装的包版本对齐。被手工修改过的托管内容会被拦下并提示——确认放弃手工改动请加 `--force` 覆盖。多仓工作区的 AGENTS.md 由 `init_workspace` 在 setup 的 multi 流程中刷新。
+
 生成的文档结构：
 
 ```
@@ -273,7 +294,7 @@ repowiki/
 | 工具 | 用途 |
 |------|------|
 | `analyze_repo` | 分析仓库，构建依赖图，返回组件索引；支持 SHA256 增量 + 方法级 content_hash 精确检测；自动检测 monorepo 子服务 |
-| `analyze_workspace` | 扫描多仓库工作区，为每个子仓库独立生成 Wiki，顶层生成跨服务总览；默认增量：未变更仓跳过、变更仓返回受影响模块清单、新仓全量 |
+| `analyze_workspace` | 扫描多仓库工作区并生成跨服务总览；`colocated` 逐仓分析，`centralized` 默认只做拓扑/总览，`generate_repo_wikis=true` 才逐仓生成；默认增量：未变更仓跳过、变更仓返回受影响模块清单、新仓全量 |
 | `list_components` | 组件索引查询，支持摘要模式和前缀过滤 |
 | `list_dependencies` | 查询组件/模块依赖关系，支持分页、方向过滤、高影响力组件排名 |
 | `read_code_components` | 根据组件 ID 读取源码 |
@@ -338,9 +359,9 @@ repowiki/
 
 | 工具 | 用途 |
 |------|------|
-| `init_workspace` | 把当前目录初始化（或重新同步）为多仓 harness 工作区：生成 bootstrap 克隆脚本（登记表）、.gitignore、repo-map 导航骨架、AGENTS.md 工作区约定（两跳检索路由、提交纪律）与产品级 repowiki；首次初始化必须先征询用户选择知识布局（colocated/centralized）再带 layout 调用——不传时返回 needs_layout_decision 且不写任何产物，布局持久化到 repowiki/.meta/workspace.json（两种布局都写）；重跑零配置幂等——痕迹齐备（bootstrap 脚本 + .gitignore + repowiki 骨架）时为 clone-only 接管：只补克隆未克隆的业务仓（存量缺配置顺带补写）、不触碰其他文件；骨架有缺失才补齐产物并强制刷新约定块；业务仓登记走 add_workspace_repo |
-| `add_workspace_repo` | 按克隆 URL 向工作区登记业务仓（目录名自动取仓库名）：事务式同步 bootstrap.sh/ps1 登记表、.gitignore、repo-map.md 四处，默认顺带 git clone（失败只警告、不回滚登记）；同名同 URL 重登记为空操作 |
-| `remove_workspace_repo` | 按子目录名移除业务仓登记（bootstrap 表、.gitignore、repo-map.md 四处），按仓归属过滤 analyze_workspace 的跨仓分析缓存（.meta routes/links/infra 与生成的 overview），并删除本地目录（不可恢复） |
+| `init_workspace` | 初始化或重同步多仓 harness：生成 bootstrap 登记表、.gitignore、repo-map、托管 AGENTS 块与产品级 repowiki。直接首次调用须显式选 `layout`，否则返回 `needs_layout_decision` 且不写盘；setup 多仓新工作区默认 `centralized`，存量无配置默认 `colocated`。重跑幂等：痕迹齐备走 clone-only，补克隆/忽略项/配置并内容感知刷新托管 AGENTS 块；骨架缺失走完整修复。clone/update 失败返回 `partial` + `errors`，保留登记 |
+| `add_workspace_repo` | 按克隆 URL 登记业务仓（目录名自动取仓库名）：同步 bootstrap.sh/ps1 事实源、.gitignore、repo-map，集中式另建模块分区，然后默认克隆。已有克隆默认只校验 origin；`update=true` 仅快进更新干净工作区。clone/update 失败返回 `partial` + `errors` 且不回滚登记；同名同 URL 幂等 |
+| `remove_workspace_repo` | 取消 bootstrap 表、.gitignore、repo-map 登记，清理集中式知识分区/共享池来源标及跨仓分析引用；始终保留本地 `<workspace>/<repo>/` 目录，是否删除由仓主决定 |
 
 **团队记忆融合（2 个）：**
 
@@ -711,9 +732,9 @@ MCP Server 内置 **23 个工作流 Prompt**，在 AI IDE 中通过 Prompt 面�
 | Prompt 名称 | 面向场景 | 核心步骤 |
 |-------------|----------|----------|
 | `init-wiki` | 新项目初始化 Wiki 工作区 | init_wiki 创建目录 + schema.yaml → 自定义 purpose → 验证 AGENTS.md |
-| `init-workspace` | 初始化多仓 harness 工作区 | 询问用户选知识布局 → init_workspace(layout=...) 生成 bootstrap 脚本 + .gitignore + repo-map + 工作区约定 → 克隆业务仓 → 逐个登记后按需 init_wiki/analyze_repo → analyze_workspace |
-| `add-workspace-repo` | 登记业务仓到工作区 | add_workspace_repo 事务式同步 bootstrap 登记表/.gitignore/repo-map → git clone → 建仓库级 Wiki |
-| `remove-workspace-repo` | 移除业务仓登记 | remove_workspace_repo 四处同步清理 + 跨仓缓存过滤 |
+| `init-workspace` | 初始化多仓 harness 工作区 | 先确认 single/multi；多仓由 setup 或显式 layout 初始化 → 按登记表补克隆 → add_workspace_repo 登记；分析/生成 Wiki 须另行显式执行 |
+| `add-workspace-repo` | 登记业务仓到工作区 | add_workspace_repo 同步 bootstrap 登记表/.gitignore/repo-map（集中式另建分区）→ git clone；失败保留登记，可续跑 |
+| `remove-workspace-repo` | 取消业务仓登记 | remove_workspace_repo 清理登记、集中式知识与分析引用；保留本地业务仓目录 |
 | `generate-wiki` | 完整文档生成流水线 | analyze_repo → 聚类 save_module_tree → 逐模块 write_doc → overview → lint → close_session |
 | `code-analysis` | 仅分析代码结构，不生成文档 | analyze_repo → list_components → list_dependencies → 缓存到 SQLite |
 | `incremental-update` | 代码变更后增量更新文档 | analyze_repo（增量检测）→ 识别 stale 组件 → 选择性重生成 → close_session |
@@ -961,7 +982,7 @@ After:
 
 3 steps, no API key needed.
 
-> **Zero manual steps (recommended)**: [codewiki/assets/skills/codewiki-setup](codewiki/assets/skills/codewiki-setup) is a one-shot installer skill (`SKILL.zh.md` / `SKILL.en.md`, shipped inside the pip package). Drop that directory into your IDE's skills folder (e.g. `.qoder/skills/`, `.codebuddy/skills/`, `.trae/skills/`) and invoke the `codewiki-setup` skill — it installs the pip dependency (`pip install --upgrade codewiki-plus`), wires hooks + session capture, and generates the MCP config plus the `codewiki-*` skill files, i.e. everything in the 3 steps below in one pass. Afterwards just call the skills directly; the manual steps below remain for per-item control or custom configuration.
+> **Zero manual steps (recommended)**: [codewiki/assets/skills/codewiki-setup](codewiki/assets/skills/codewiki-setup) is the pip-bundled one-shot setup skill (`SKILL.zh.md` / `SKILL.en.md`). On first use, explicitly choose `single` (single repo) or `multi` (multi-repo harness), then pass that choice to `codewiki setup --mode ...`; the CLI itself does not prompt for a mode. The skill handles install/upgrade and wiring; use the manual steps below for per-item control or custom configuration.
 
 **Step 1: Install CodeWiki-Plus**
 
@@ -988,7 +1009,11 @@ codewiki --version
 
 **Step 2: Configure MCP Server**
 
-> **One-shot wiring (recommended)**: run `codewiki setup` to wire hooks + session capture, create/merge the project-root `.mcp.json`, and generate the `codewiki-*` skill files in a single pass (`--lang zh|en` injects `CODEWIKI_LANG` and picks the skill language; `--dry-run` previews). The generated MCP interpreter is platform-specific (`python` on Windows, `python3` on macOS/Linux). The steps below are the manual equivalent.
+> **One-shot wiring (recommended)**: explicitly choose `single` or `multi`, then run `codewiki setup --mode single` or `codewiki setup --mode multi [--repo <URL>]`. setup wires hooks + session capture, creates/merges the project-root `.mcp.json`, and generates the `codewiki-*` skill files; multi mode also initializes the harness and clones requested business repos. The first choice is persisted as setup intent in `repowiki/.meta/workspace.json` and reused on later runs; in-place mode/layout switches are rejected.
+>
+> New multi-repo workspaces default to `centralized` (knowledge under `<workspace>/repowiki`; independent business clones at `<workspace>/<repo>/`, with no new in-repo repowiki). Pass `--layout colocated` for per-repo repowikis. Existing multi-repo workspaces without config default to `colocated`, backfill the config, and are not migrated in place. The `bootstrap.sh/ps1` registration tables are the business-repo source of truth; after cloning the root repo, a new member runs setup or bootstrap to fill in missing clones. Re-runs are idempotent: successful steps are never rolled back and failures can be retried; MCP init/add clone/update failures return `partial` plus `errors` while keeping registrations, and CLI setup reports partial failure.
+>
+> Existing clones are origin-validated only by default; `--update` runs `fetch origin` + `merge --ff-only @{upstream}` only for clean working trees. `--force` overwrites only modified CodeWiki-managed AGENTS/MCP/hook/skill content; it never deletes directories, resets Git, switches layout, commits, or pushes. Do not store tokens in clone URLs or registration config, and logs redact sensitive URL fields. setup/bootstrap never analyze code or generate Wiki automatically. `--lang zh|en` sets skill/MCP language and `--dry-run` previews only. The generated MCP interpreter is platform-specific (`python` on Windows, `python3` on macOS/Linux). The steps below are the manual equivalent.
 
 Add the following to your CodeBuddy MCP settings:
 
@@ -1029,6 +1054,17 @@ Stage 4: Generate repository overview (overview.md)
 Stage 5: Call close_session to free resources, build search index
 ```
 
+### Upgrade
+
+Regardless of how you installed (codewiki-setup skill or manual), upgrading follows the same command path:
+
+```bash
+pip install --upgrade codewiki-plus
+codewiki setup
+```
+
+Re-running `codewiki setup` is idempotent: it refreshes the `codewiki-*` skill snapshots, the CodeWiki-managed marked blocks in AGENTS.md (task-memory guidance block and the "CodeWiki LLM Wiki" usage block), and hook wiring, keeping them aligned with the installed package version. Manually modified managed content is blocked with a hint — pass `--force` to overwrite if you accept losing your edits. For multi-repo workspaces, AGENTS.md is refreshed by `init_workspace` during setup's multi flow.
+
 ### MCP Tools
 
 All tools require zero LLM config. The IDE Agent invokes them via MCP. The server includes built-in **instructions**, **23 Workflow Prompts** (covering init, generation, incremental update, search, quality check, cross-service analysis, team memory fusion, task memory), and **6 Resources** (3 static + 3 templates).
@@ -1038,7 +1074,7 @@ All tools require zero LLM config. The IDE Agent invokes them via MCP. The serve
 | Tool | Purpose |
 |------|---------|
 | `analyze_repo` | Parse repo, build dependency graph; SHA256 incremental + method-level content_hash; monorepo sub-service detection |
-| `analyze_workspace` | Scan multi-repo workspace, generate per-repo Wikis with cross-service overview; incremental by default: unchanged repos skipped, changed repos return an affected-modules list, new repos run full |
+| `analyze_workspace` | Scan a multi-repo workspace and generate the cross-service overview; colocated workspaces analyze each repo, while centralized defaults to topology/overview only unless `generate_repo_wikis=true`. Incremental by default: unchanged repos skipped, changed repos return an affected-modules list, new repos run full |
 | `list_components` | Component index query with summary mode and prefix filtering |
 | `list_dependencies` | Query dependencies with pagination, direction filtering, high-impact ranking |
 | `read_code_components` | Read source code by component ID |
@@ -1103,9 +1139,9 @@ All tools require zero LLM config. The IDE Agent invokes them via MCP. The serve
 
 | Tool | Purpose |
 |------|---------|
-| `init_workspace` | Initialize (or re-sync) the current directory as a multi-repo harness workspace: generates bootstrap clone scripts (registration table), .gitignore, repo-map navigation skeleton, workspace conventions in AGENTS.md (two-hop retrieval routing, commit discipline) and the product-level repowiki. FIRST init requires an explicit knowledge-layout choice (colocated/centralized) — ask the user, then pass layout=<choice>; without it the tool returns needs_layout_decision and writes nothing. The layout is persisted to repowiki/.meta/workspace.json for BOTH layouts. Re-runs are zero-config and idempotent — when every init trace is present (bootstrap scripts + .gitignore + repowiki skeleton) a re-run is clone-only: it fetches just the uncloned business repos (backfilling a missing layout config) and touches nothing else; missing skeletons are repaired and the conventions block refreshed only in that case. Register business repos via add_workspace_repo |
-| `add_workspace_repo` | Register a business repo by clone URL (directory name derived from the repo name): transactionally updates the bootstrap.sh/ps1 tables, .gitignore and repo-map.md, then git-clones by default (clone failure only warns, registration is kept). Re-registering the same name+URL is a no-op |
-| `remove_workspace_repo` | Deregister a business repo by subdirectory name (bootstrap tables, .gitignore, repo-map.md), scrub the repo from analyze_workspace caches (.meta routes/links/infra and the generated overview), and delete the local clone directory (irreversible) |
+| `init_workspace` | Initialize or re-sync a multi-repo harness: create bootstrap registration tables, .gitignore, repo-map, managed AGENTS blocks and the product-level repowiki. Direct first calls require an explicit `layout`; otherwise the tool returns `needs_layout_decision` without writing. New setup-created multi-repo workspaces default to `centralized`, while legacy workspaces without configuration adopt `colocated`. Re-runs are idempotent: complete traces use clone-only adoption to fill missing clones/ignore entries/config and content-aware AGENTS updates; missing skeletons trigger full repair. Clone/update failures return `partial` plus `errors` and retain registration |
+| `add_workspace_repo` | Register a business repo by clone URL (name derived from the repo name): update bootstrap.sh/ps1 as the source of truth, .gitignore and repo-map; centralized mode also creates the module partition. Existing clones only have their origin checked by default; `update=true` fast-forwards clean worktrees only. Clone/update failures return `partial` plus `errors` without rolling back registration; same-name/same-URL registration is idempotent |
+| `remove_workspace_repo` | Deregister a business repo by subdirectory name (bootstrap tables, .gitignore, repo-map.md), scrub the repo from analyze_workspace caches (.meta routes/links/infra and the generated overview), and remove centralized knowledge references; always keep the local business-repo directory so its owner can decide whether to delete it |
 
 **Team Memory Fusion (2):**
 
@@ -1269,9 +1305,9 @@ The MCP server includes **23 built-in workflow prompts** that can be triggered f
 | Prompt | Scenario | Core Steps |
 |--------|----------|------------|
 | `init-wiki` | Initialize Wiki workspace for a new project | init_wiki (dirs + schema.yaml) → customize purpose → verify AGENTS.md |
-| `init-workspace` | Initialize a multi-repo harness workspace | Ask the user for the knowledge layout → init_workspace(layout=...) (bootstrap scripts + .gitignore + repo-map + conventions) → clone repos → register each repo, then init_wiki/analyze_repo on demand → analyze_workspace |
-| `add-workspace-repo` | Register a business repo into a workspace | add_workspace_repo (transactional sync of bootstrap tables/.gitignore/repo-map) → git clone → build repo-level Wiki |
-| `remove-workspace-repo` | Deregister a business repo | remove_workspace_repo (4-way cleanup + cross-repo cache scrub) |
+| `init-workspace` | Initialize a multi-repo harness workspace | Confirm single/multi first; initialize multi mode via setup or an explicit layout → fill clones from the registration table → register with add_workspace_repo; analysis/Wiki generation requires a separate explicit request |
+| `add-workspace-repo` | Register a business repo into a workspace | add_workspace_repo syncs bootstrap tables/.gitignore/repo-map (plus a centralized partition) → git clone; failures keep registration for retry |
+| `remove-workspace-repo` | Deregister a business repo | remove_workspace_repo cleans registration, centralized knowledge, and analysis references while keeping the local business-repo directory |
 | `generate-wiki` | Full documentation generation pipeline | analyze_repo → cluster → per-module write_doc → overview → lint → close_session |
 | `code-analysis` | Analyze code structure only (no docs) | analyze_repo → list_components → list_dependencies → cache to SQLite |
 | `incremental-update` | Update docs after code changes | analyze_repo (incremental) → detect stale → selective regeneration → close_session |

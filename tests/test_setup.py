@@ -9,7 +9,7 @@ import pytest
 from click.testing import CliRunner
 
 from codewiki.cli.commands.setup import setup
-from codewiki.cli.commands.sync_skills import _STATIC_SKILL_NAMES
+from codewiki.cli.utils.skill_sync import _STATIC_SKILL_NAMES
 from codewiki.mcp import i18n
 from codewiki.mcp.prompts import _PROMPT_REGISTRY
 from codewiki.mcp.tools import workspace_bootstrap as wb
@@ -519,3 +519,57 @@ def test_setup_skill_conflict_requires_force(tmp_path):
     result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path), "--force"])
     assert result.exit_code == 0, result.output
     assert "pip install --upgrade codewiki-plus" in skill_path.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# AGENTS.md CodeWiki-block refresh (upgrade path)
+# ---------------------------------------------------------------------------
+
+
+def _init_wiki_meta(repo: Path) -> None:
+    """Simulate an initialized wiki: persist a module tree on disk."""
+    meta_dir = repo / "repowiki" / ".meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+    (meta_dir / "module_tree.json").write_text(json.dumps({"cli": {}, "mcp": {}}), encoding="utf-8")
+
+
+def test_setup_agents_md_skipped_without_wiki(tmp_path):
+    """No module_tree.json → nothing to point at, block not created."""
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert not (tmp_path / "AGENTS.md").exists()
+
+
+def test_setup_agents_md_refreshed_with_wiki(tmp_path):
+    """module_tree.json exists → CodeWiki block rendered with module listing."""
+    _init_wiki_meta(tmp_path)
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert "[agents-md] CodeWiki block refreshed" in result.output
+    content = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    assert "<!-- CodeWiki LLM Wiki -->" in content
+    assert "cli" in content  # module listing rendered from the persisted tree
+
+
+def test_setup_agents_md_conflict_requires_force(tmp_path):
+    """Manually modified managed block is blocked; --force overwrites."""
+    _init_wiki_meta(tmp_path)
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    agents_path = tmp_path / "AGENTS.md"
+    # Modify content INSIDE the markers (markers themselves must stay intact
+    # for the conflict path to trigger; a modified marker falls back to append)
+    agents_path.write_text(
+        agents_path.read_text(encoding="utf-8").replace("repowiki", "hacked-wiki"),
+        encoding="utf-8",
+    )
+    modified = agents_path.read_bytes()
+
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path)])
+    assert result.exit_code != 0
+    assert "managed block" in result.output
+    assert agents_path.read_bytes() == modified
+
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path), "--force"])
+    assert result.exit_code == 0, result.output
+    assert "hacked-wiki" not in agents_path.read_text(encoding="utf-8")

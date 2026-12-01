@@ -22,7 +22,7 @@ CodeWiki-Plus 用 AI IDE 中的 Agent 驱动代码文档生成：先用 Tree-sit
 - **命令行**：终端用户通过 Click 命令配置模型、生成文档、创建 Git 分支和输出静态页面。
 - **Web 应用**：FastAPI 界面接收 GitHub 仓库，后台生成文档并提供浏览页面。
 
-本次模块树覆盖 2702 个组件、205 个含组件源码文件，形成 6 个顶级模块、32 个文档模块，其中 28 个为叶子模块。组件覆盖率为 100%。
+本次模块树覆盖 3570 个组件、205 个含组件源码文件，形成 6 个顶级模块、32 个文档模块，其中 28 个为叶子模块。组件覆盖率为 100%。
 
 ## 顶层架构
 
@@ -64,7 +64,7 @@ graph TD
 | [CLI](modules/CLI.md) | 父模块 | 254 | 37 | 命令解析、配置与密钥、Git 操作、后端适配、进度与静态页面生成 |
 | [Frontend](modules/Frontend.md) | 父模块 | 62 | 9 | Markdown/Mermaid 文档浏览与 GitHub 仓库生成 Web 应用 |
 | [MCP_Server](modules/MCP_Server.md) | 父模块 | 1274 | 94 | MCP 协议、工具注册、分析/文档/知识/质量/工作区能力 |
-| [LLM_Backend](modules/LLM_Backend.md) | 叶子 | 100 | 13 | 模型调用、文档生成、模块聚类与生成流程编排 |
+| [LLM_Backend](modules/LLM_Backend.md) | 叶子 | 30 | 13 | 模型调用、文档生成、模块聚类与生成流程编排 |
 | [SharedConfig](modules/SharedConfig.md) | 叶子 | 48 | 3 | 仓库、模型、路径、语言与输出目录配置 |
 
 ## 模块分组
@@ -182,7 +182,7 @@ CodeWiki-Plus 主要以本地进程运行在开发者机器或 CI Runner 中。M
 - `write_doc_file` 校验 OKF frontmatter、Mermaid 语法和页面路由，并通过 write guard 限制计划外写入。
 - `lint_wiki` 检查过期引用、证据漂移、OKF 一致性、孤立页面、循环引用和文档覆盖度。
 - `close_session` 清理工作区并全量重建 BM25/wikilink 索引；`write_doc_file` 已在写入时增量更新检索索引。
-- 本次模块树统计覆盖 2702/2702 个组件；聚类校验仍提示 1 个 micro page 和 13 个 oversized leaf，属于文档粒度预警，不表示组件遗漏。
+- 本次模块树统计覆盖 3570/3570 个组件；聚类校验仍提示 1 个 micro page 和 13 个 oversized leaf，属于文档粒度预警，不表示组件遗漏。
 
 ## 相关文档
 

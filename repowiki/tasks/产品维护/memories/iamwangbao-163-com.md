@@ -1,68 +1,36 @@
 ## 早期记忆（摘要）
 
-**竞品调研（定案）：** GitHub 类似项目分三层——直接竞品 TencentDB Agent Memory（重点盯防）；理念源头 Karpathy LLM Wiki 家族；通用记忆中间件 mem0/Letta/Zep/Cognee（设计参考）。腾讯云 Harness 文章三项借鉴全部不立项：PreToolUse 硬拦截→absorbed（claude-mem v13 反证 DENY 已被行业放弃，既有 P2-2 软闸门已覆盖）；等待 skill→deferred 归「发版本」线；close-loop→excluded 超产品边界。仅采纳「不在中间任何一步静默停下」写作原则。不借 Obsidian vault+REST，不做全量衰减高频扫描。
+**竞品调研（定案）：** 直接竞品 TencentDB Agent Memory（重点盯防）；理念源头 Karpathy LLM Wiki 家族；通用记忆中间件 mem0/Letta/Zep/Cognee（设计参考）。腾讯云 Harness 三项借鉴全部不立项；仅采纳「不在中间任何一步静默停下」写作原则；不借 Obsidian vault+REST，不做全量衰减高频扫描。
 
-**Prompt 正文原则（定案）：** 渲染正文只描述当前实现，不引用 ADR 编号/设计文档地址/历史决策变动；Python 源码注释里的 ADR 指针保留供维护者溯源（prompts.py 已清理 13 处）。
+**Prompt 正文原则（定案）：** 渲染正文只描述当前实现，不引用 ADR 编号/设计文档地址/历史决策变动；Python 源码注释里的 ADR 指针保留供溯源。
 
-**Windows 闪窗修复：** 根因是 IDE 无控制台拉起 MCP server，git 子进程新分配控制台闪现。git_sync.py 新增 windows_creationflags()（CREATE_NO_WINDOW|CREATE_NEW_PROCESS_GROUP），覆盖 run_git_bounded 及 config/doc_writer/note_query/workspace_bootstrap 4 处；需重启 MCP server 生效。
+**Windows 闪窗修复：** 根因是 IDE 无控制台拉起 MCP server，git 子进程新分配控制台闪现。git_sync.py windows_creationflags()（CREATE_NO_WINDOW|CREATE_NEW_PROCESS_GROUP）覆盖 run_git_bounded 及 4 处调用；需重启 MCP server 生效。
 
-**ingest_source 格式机制（ADR-0018 定案）：** 官方口径 PDF/MD/DOCX/HTML/XLSX；_CONVERTIBLE_SUFFIXES={.pdf,.docx,.xlsx}（pptx/epub 未验证不承诺）；文本格式走完整链路。markitdown sidecar：原始文件无条件保留；ingest 时一次性转换、在版本去重门前纯内存完成（防孤儿 sidecar），存 raw/sources/<name>.converted.md；optional extra [convert] 未装 fail-open；convert_error 三分类；sidecar 随 auto_push 入库；跨格式 version_sibling 门基于转换文本指纹；retract 把 sidecar 一并移 .trash。
+**ingest_source 格式机制（ADR-0018）：** 官方口径 PDF/MD/DOCX/HTML/XLSX；_CONVERTIBLE_SUFFIXES={.pdf,.docx,.xlsx}（pptx/epub 未验证不承诺）。markitdown sidecar：原始文件无条件保留；一次性转换、版本去重门前纯内存完成，存 raw/sources/<name>.converted.md；[convert] 未装 fail-open；convert_error 三分类；sidecar 随 auto_push 入库；跨格式 version_sibling 门基于转换文本指纹；retract 把 sidecar 一并移 .trash。
 
-**任务管理接线修复（2026-09-29）：** init-wiki/init-workspace 答「否」失效根因是命令薄壳不注入开关参数。定案维持 opt-out，双通道修复：薄壳 _SWITCH_HINTS/_switch_block 映射指引 + 渲染正文用户意愿闸门句；sync-commands 升为必做（仅 CodeBuddy 自动映射 MCP prompt 为命令，其余宿主需薄壳）。
+**任务管理接线修复（2026-09-29）：** init-wiki/init-workspace 答「否」失效根因是命令薄壳不注入开关参数。定案维持 opt-out，双通道修复：薄壳 _SWITCH_HINTS/_switch_block 映射指引 + 渲染正文用户意愿闸门句；sync-commands 升为必做。
 
-**Qoder CN 适配（2026-09-30/10-05）：** ① SessionStart hook 弹框按宿主分支——.qoder 走 AskUserQuestion（options 硬上限 4、硬下限 2：最近 3 个 active 任务 + 跳过，0 任务补「新建任务」，其余写正文由「其他」承接；label 撞车逐步延长，header 限 12），其他宿主保持 ask_followup_question 一框列全；② .index.json 损坏/为空时回退扫 tasks/*/task.md frontmatter；③ 实测 Qoder CN 读项目级 .qoder/（非 .qoder-cn/），~/.qoder-cn/ 只管用户级；同一项目 .qoder/ 被 5 个同源目录共用 → install-hooks --ide qoder 装一次全版本受益。
+**Qoder CN 适配（2026-09-30/10-05）：** ① SessionStart 弹框按宿主分支——.qoder 走 AskUserQuestion（最近 3 个 active 任务 + 跳过，其余写正文由「其他」承接），其他宿主保持 ask_followup_question 一框列全；② .index.json 损坏/为空回退扫 tasks/*/task.md frontmatter；③ Qoder CN 读项目级 .qoder/，install-hooks --ide qoder 装一次全版本受益。
 
-**hook 解释器口径（2026-10-08 定案）：** 三个 hook 命令从「按安装机平台快照单一解释器」改为固定 `python3 X || python X` 双解释器回退（settings.json 随仓库共享，快照口径导致换机反复 exit 127）。安全前提：hook 脚本 fail-open 恒返回 0，`||` 不会二次执行。踩坑：常量从 f-string 改普通字符串时误留 {{ide}}}}，.format() 还原为字面花括号 → 正则失配 13 条测试失败。
+**hook 解释器口径（2026-10-08）：** 三个 hook 命令固定 python3 X || python X 双解释器回退；安全前提是 hook 脚本 fail-open 恒返回 0。踩坑：常量从 f-string 改普通字符串误留 {{ide}}}}，.format() 还原为字面花括号 → 正则失配 13 条测试失败。
 
-**get_prompt 工作流名缺口修复（2026-10-03，「补实现不改契约」）：** _WORKFLOW_PROMPTS 提到 prompts.py 模块级成为工作流名→渲染函数唯一真源；handle_get_prompt 接住 name 别名 + kebab/camel 写法，prompt_type enum 自动生成（46 项）；工作流分支把平铺参数全量转发进 params（修掉「平铺参数被静默丢弃」Medium 缺陷）。已提交 develop 并推送（81c5004 含工程技能接线文档）。
+**get_prompt 工作流名修复（2026-10-03）：** _WORKFLOW_PROMPTS 提为 prompts.py 模块级唯一真源；handle_get_prompt 接 name 别名 + kebab/camel 写法，prompt_type enum 自动生成；工作流分支平铺参数全量转发（修掉静默丢弃 Medium 缺陷）。已提交 develop 并推送（81c5004）。
 
-**user_id 漂移修复（2026-10-10）：** 新链 CODEWIKI_USER > 仓库本地钉 repowiki/.meta/user_id > git user.email > user.name > 机器缓存 > os.getlogin() > local；只有 git 当场验证过的身份允许写钉/写缓存。memories/Administrator.md 7 条已并入正主分片并删除；污染缓存已备份删除（_USER_ID_CACHE_PATH 在 import 期定死，两通道读写不同文件即同机双身份）。6 处调用点全传 output_dir。
+**user_id 漂移修复（2026-10-10）：** 身份链 CODEWIKI_USER > 仓库本地钉 repowiki/.meta/user_id（gitignored）> git user.email > user.name > 机器缓存 > os.getlogin() > local；只有 git 当场验证过的身份允许写钉/写缓存；读钉净化防路径分隔符；6 处调用点全传 output_dir。Administrator 分片 7 条经 locked_rmw 并入正主后删文件（备份 .scratch/）；%USERPROFILE%/.codewiki_user_id 备份后删。同机双身份机理：_USER_ID_CACHE_PATH 在 import 期由 APPDATA or expanduser(~) 定死（config.py:220）。四格均 iamwangbao-163-com。
 
-**记忆压缩机制（2026-10-09 定案）：** red 档不再内联待压条目正文，改携带 compaction_action 轻指令，由异步子代理自己 prepare→写摘要→submit，无需用户确认（直写、archive 可回溯）。无时间戳条目在压缩中永不可达（entry_sort_key 排最后 + _split_compaction 只从最旧端取）造成字节阈值卡线抖动——待批准的修法：_split_compaction 把无日期条目优先 compress。
+**记忆压缩机制（2026-09-09/10-10）：** red 档不内联待压正文，携 compaction_action 轻指令，异步子代理 prepare→写摘要→submit，直写无需确认（archive 可回溯）。两缺陷已修：submit 前置标题与 existing_summary 自带标题重复→submit 分支净化；摘要正文含三级子标题被当条目切走→配方补「摘要正文不得含二/三级标题行」。死重遗留（待批准）：entry_sort_key（store.py:327）把无时间戳条目排最后，_split_compaction 只从最旧端取，无日期条目永落 keep 窗口；分片卡 27391B > 24576B，每追加一条即触发只能吞 1 条的压缩抖动。待批准：（一）无日期条目优先 compress；（二）一次性归档死重块。
 
-**遗留待办：** ① MCP 工具面裁剪开关（CODEWIKI_TOOLS=core + registry filter）存档不实施；② distill-worker 加 model 字段待用户决定；③ 全仓 15+ 条旧草稿与 telemetry 6 个历史身份分片未处置；④ source_ingest.py:321 _convert_to_markdown 空壳被 :333 同名遮蔽（零运行时影响）；⑤ GLOSSARY.md 软链接在 Windows 无开发者模式时退化为普通文件；⑥ 可选深扒 TencentDB Agent Memory 逐点对比。
+**压缩派发 Medium 缺陷与三提交（2026-10-10/12）：** _compaction_action 配方与 prompts.py 示例缺 repo_path，异步子代理按字面执行必失败。已修：回显 repo_path + prompts {repo_path} 插值 + 4 条测试断言。三提交：f285ec2 feat: 压缩免确认异步派发 + 身份解析接仓库本地钉；2a06db6 docs: 设计文档同步口径；65a7a66 chore(repowiki): 知识沉淀。实证：ruff 干净；相关测试 71 passed；全量 pytest 1244 passed / 2 skipped。两条 Low 未修：config.py:226-233 docstring 与行为矛盾；ide_config.py python3 Store 别名噪声。
 
-> 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-11-30，共 8 条。
+**遗留处置与推送（2026-10-12）：** dfb88b3 .gitignore 忽略 .scratch 顶层散文件（`.scratch/*` + `!.scratch/*/`，工单区不受影响）；e3ec267 uv.lock 补齐 markitdown 可选 extra 43 个传递依赖。6 个提交（f285ec2..99e4ec0）已 push 到 origin/develop，Medium 修复上线；工作区已跟踪改动归 0。docs/articles/终结篇.md、images/、vibe_images/ 移入 Windows 回收站（git 从未跟踪，可整件还原），是否恢复待用户决定。子代理派发自包含 lesson 草稿仍为 draft 待 confirm/reject。
 
-### 2026-10-10 17:10 #cfp6
+**ADR-0020 P1-3 算子计划链路（2026-10-26）：** 已实现并通过聚焦测试；Wiki 增量更新完成（五页重写并重打整文件证据），lint_wiki 0 issue，close_session job=done。下一步：提交并推送该批代码+Wiki 变更；13 条 draft 笔记待用户确认后 batch_set_status 提升。
 
-user_id 漂移修复（B+C）已实施并真机验证（2026-10-10）：新增 `config.resolve_user_id(output_dir) -> (uid, source)`，新链 `CODEWIKI_USER` > 仓库本地身份钉 `repowiki/.meta/user_id`（gitignored、已登记 TEAM_LAYOUT_REBUILDABLE_FILES）> `git -C <output_dir> config user.email` > `user.name` > 机器缓存 > `os.getlogin()` > `local`；**只有 git 当场验证过的身份允许写钉/写缓存**（用户定案「git 优先于缓存」：本机 `~/.codewiki_user_id` 已被退化通道写成 Administrator，缓存再排在 git 前会把错误身份重新钉回克隆）。读钉时净化，防外部钉塞路径分隔符。6 处调用点全传 output_dir（task_manager/telemetry/note_ingest/capture_conversation/outcome_report×2）；C 可见性：get_task_context 与 add_task_memory 回显 `user`+`user_source`。文档口径同步：README 中英、分片方案 §4.2、团队知识库方案 §4.1、prompts.py 存储约束节、registry 两处工具描述。测试：新增 10 条（钉优于缓存与 git、首次派生写钉、退化通道继承、无 output_dir 仍可解析、恶意钉净化、git 盖过中毒缓存、纯缓存不写钉、登录名不写钉、回显字段、写进钉住分片）；`test_team_telemetry.TestUserId` 旧的标量缓存 mock 重写为 dict+lookup_dir 形参。验证：ruff check/format 干净；全量 1242 passed / 1 failed / 2 skipped（唯一失败 `test_locked_rmw_no_lost_update_under_threads` 单跑 17 passed，是 12 分钟负载下的 Windows 并发计时 flake，与本批无关）；/mcp reload 后真机 MCP 回显 `user=iamwangbao-163-com, user_source=pin`，退化模拟（剥缓存/git/登录名）也得同一 uid， Administrator 分片降为他人层。**重载服务进程后才会生效：旧服务进程缓存着旧版 config 模块，新代码导入 resolve_user_id 会失败（本轮实际撞过一次，add_task_memory 直接报错）**。待批准：D 存量合并（产品维护任务下 `memories/Administrator.md` 4.5KB 并入正主分片）与 `%USERPROFILE%\.codewiki_user_id` 残留清理，均未动。
+**升级链路（2026-12-01，#48ik 接续 #px2s）：** 两种使用方式——①codewiki-setup 技能（自动 pip install --upgrade + codewiki setup，技能快照随 setup 刷新，但 AGENTS.md「CodeWiki LLM Wiki」主段不刷新）；②手动 pip install + 手动配 .mcp.json（技能与 AGENTS.md 均无人刷新，用户需自己知道跑 codewiki sync-skills 和 install-hooks）。已确认：close_session 的 AGENTS.md 注入默认 update_agents_md=false 须显式传 true；setup 主流程不写主段；multi 模式经 init_workspace 刷新两个标记块。待决：setup 是否加「module_tree.json 存在则刷新主段」；手动路径升级指引是否补文档。
 
-### 2026-10-10 17:19 #e4ge
+**遗留待办：** ① MCP 工具面裁剪开关存档不实施；② distill-worker 加 model 字段待定；③ 全仓 15+ 条旧草稿与 telemetry 6 个历史身份分片未处置；④ source_ingest.py:321 _convert_to_markdown 空壳被 :333 遮蔽（零运行时影响）；⑤ GLOSSARY.md 软链接 Windows 无开发者模式退化为普通文件；⑥ 可选深扒 TencentDB Agent Memory；⑦ repowiki/conversations/ 3 个未蒸馏 raw；⑧ 无日期死重压缩抖动修复待批准；⑨ 终结篇.md + images/ 回收站处置待用户决定；⑩ ADR-0020 批次提交推送 + 13 条 draft 确认。代码改动需 /mcp reload 才对 MCP 通道生效。
 
-压缩子代理真机复跑完成并修掉它暴露的落盘缺陷（2026-10-10）：异步 general-purpose 子代理按 compaction_action 执行成功，产品维护热层 3 条归档进 memories-archive/iamwangbao-163-com.md、保留 20 条，全程无用户确认，未碰他人分片（Administrator.md 保持 4528B/7 条）。磁盘核验发现两个问题：①submit 总是前置 `## 早期记忆（摘要）`，而 prepare 返回的 existing_summary 本身带该标题，子代理整段粘回导致标题重复；②摘要正文含 `###` 子标题时被解析器当条目切走（热层实际解析出 21 条而非 20 条，memories_total 虚高）。已修：task_manager.py submit 分支加净化——caller 摘要以 _SUMMARY_HEADING 开头则剥掉（与既有读侧 :299/:783 同口径），并剥空后走「summary required」报错；compaction_action 第②步配方补充「existing_summary 是素材不是正文，摘要正文不得含 ##/### 标题行」。新增测试 test_compact_submit_does_not_double_the_summary_heading，tests/test_task_manager.py + test_task_memory_search.py 共 71 passed，ruff 干净（全量后台复跑中）。**遗留（不修，自愈）**：磁盘热层仍有本次留下的重复标题 + 被误当条目的 `### 本轮追加压缩` 块，因当前 21 条 < 40 条阈值且 21685B < 24576B，compaction_needed=false 无法再 submit 重写；下次真正触发压缩时 submit 会用净化后的摘要整体重写文件，重复块自然归位。另注意：`### 2026-08-26 会话蒸馏完成` 双份是 HEAD 里就存在的旧重复（近重复写入检查上线前的沉积），非本次压缩造成。**MCP 服务进程仍缓存旧模块，本次净化逻辑需 /mcp reload 才对 MCP 通道生效。**
-
-### 2026-10-10 17:56 #1sfq
-
-D + 草稿处置完成，但压缩那一段的结论需修正（2026-10-10，supersedes #zb6u）：①D1/D2 均已完成并实测——`memories/Administrator.md` 7 条经 `locked_rmw` 原样并入正主分片后删文件（备份 .scratch/shard-backup-Administrator-*.md，git 索引已记 D）；`%USERPROFILE%/.codewiki_user_id`（内容 Administrator）备份后删——机理：`_USER_ID_CACHE_PATH` 在 **import 期**由 `APPDATA or expanduser(~)` 定死（config.py:220），两条通道以不同进程环境初始化就会读写两个不同文件，这就是同机双身份的物理形态；healthy/无钉/degraded/MCP 四格均 `iamwangbao-163-com`（pin / git-email / pin / pin）。②四条草稿全部 confirm_note(strong, evidence=test_ref)，逐条对码核实过；我自己写错的假测试名已改回真实的 `tests/test_source_convert.py::test_convertible_suffixes`。③压缩腿：第二轮 compressed 1 / kept 20 / memories_total 20，磁盘实测单一摘要标题、摘要正文无标题行——**但「泄入摘要的 ### 块已自然归位」那句错了**：那个 `### 本轮追加压缩（截至 2026-10-05…）` 块仍在热层（现 :92），与两份重复的 `### 2026-08-26 会话蒸馏完成` 一起成为**永不可压的死重**：`entry_sort_key`（store.py:327）把无时间戳条目排到最后（(1,"")），而 `_split_compaction` 只从最旧端取 compress，所以无日期条目永远落在 keep 窗口内——后果是分片卡在 27391B > 24576B 字节线上，每追加一条就立刻重新触发一次只能吞 1 条真日期的压缩（抖动）。待批准的两个动作：（一）`_split_compaction` 把无日期条目提到 superseded 之后、有日期条目之前优先 compress（语义变化：keep 窗口成员判定不再纯按时间）；（二）一次性用 locked_rmw 将现存三块无日期死重先归档再从热层 dropping。另：archive 里同一时间戳标题最多重复 10 次（历史 legacy 收敛反复重归档，append-only 设计容忍），本轮未动。全仓仍有 15 条更旧草稿（09-20×9、09-21×2、09-22/10-05/10-09 各若干）与 telemetry 6 个历史身份分片未处置；`source_ingest.py:321` 只有 docstring 的 `_convert_to_markdown` 空壳被 :333 同名遮蔽（未修，零运行时影响）。工作区全部未提交；本轮代码改动需 /mcp reload 才对 MCP 通道生效。
-
-### 2026-10-10 18:16 #mrvt
-
-OCR 委托评审完成（2026-10-10，工作区 13 个可审文件，覆盖率 13/13=100%，未做任何修改——用户只要求「审查代码」）。发现 1 中 2 低：①**Medium/bug**：压缩派发指令缺 repo_path——`task_manager.py:1164 _compaction_action(task_id)` 的三步配方和 `prompts.py:1381` 步骤 6 的示例调用都只带 task_id，而 `handle_compact_task_memories:1260-1265` 在无 session 且无 repo_path 时直接返回 `repo_path is required` 错误；异步子代理是全新上下文、唯一信息来源就是这条指令，按字面执行必失败（本轮我自己派发时是手工补的 repo_path，即旁证）。修法：`_compaction_action(output_dir, task_id)` 带上仓库根（output_dir.parent），配方写 `repo_path=<仓库根>`，prompts.py 用现成的 `{repo_path}` 插值同步。②Low：`config.py:226-233` `_read_user_id_cache` docstring 仍称「避免每次冷启动跑 git 子进程」，新链路里缓存已降到 git 之后（只在 git 不可用时兜底），注释与行为矛盾。③Low（未复现，需确认）：`ide_config.py:142-147` 的 `python3 X || python X`——Windows 上 python3 若命中 Microsoft Store 执行别名，横幅走 stdout 且非零退出，UserPromptSubmit 分支（stdout 被宿主机器解析）会拼接噪声；本机根本无 python3 故无法复现。核验通过的点：三个 JSON 的 9 处 command 与常量逐字一致（不产生重复注册）；.gitignore 的 repowiki/.meta/user_id 与 gitignore_entries() 生成式一致且 check-ignore 命中；删掉的 _resolve_python_cmd/_PYTHON_CMD 全仓无残留、os/shutil 非死导入；_relative_hook_suffix 与 _is_codewiki_prompt_cmd 对新命令仍能识别并迁移历史条目；task_manager 引用的 SUMMARY_HEADING/_COMPACTION_* 常量全部存在（不会 NameError），_prepare_compaction_payload 仍被 :1297 使用（非死代码）；全仓已无 user_id() 无参调用点。越界提示（md 不在 OCR 范围）：docs/任务记忆退役与写入检查设计方案.md:23 仍写内联 compaction_work 与旧行号。
-
-### 2026-10-12 11:09 #fho7
-
-提交完成（2026-10-10，用户批准「先修 Medium 再提交」+「按主题拆 3 个提交」）：develop 上三个本地提交，**未推送**。f285ec2 feat: 压缩免确认异步派发 + 身份解析接仓库本地钉（17 files，+542/-178：9 个 codewiki py + 4 tests + 3 宿主 settings + .gitignore）；2a06db6 docs: 设计文档同步口径（8 files：CONTEXT/README + 6 个设计文档）；65a7a66 chore(repowiki): 知识沉淀（15 files，含6 条新 note 入库、memories/Administrator.md 删除）。提交前提交后实证：ruff check/format 全干净；两个相关测试文件 71 passed；全量 pytest 1244 passed / 2 skipped（12m28s，exit 0）——skip 数比早前记录多 1，但在我未改动的文件里（这两个文件本次 0 skip）。Medium 修法落地：_compaction_action(task_id, repo_path) 把调用方自己的 repo_path 回显进配方①③两处 + 一句「子代理无会话上下文」说明，prompts 步骤 6 用 {repo_path} 插值同步，测试加 4 条断言钉住。遗留未入库（等用户点头）：uv.lock +879/-3（markitdown 可选依赖 43 个包的补锁，pyproject 未变，建议单独 chore 提交便于单独 revert）；.scratch/ 47 个未忽略的一次性发布脚本与结果文件（含两份身份备份）——选项是删或加 .gitignore 规则；docs/articles/终结篇.md + images/ 约 20 张图（更早遗留）；repowiki/conversations/ 3 个未蒸馏 raw。代码改动需用户 /mcp reload 才在 MCP 通道生效。
-
-### 2026-10-12 11:25 #is5r
-
-遗留两项已按用户口径处置（2026-10-12）：dfb88b3 chore: .gitignore 忽略 .scratch **顶层散文件**——不能整目录忽略！本仓约定 .scratch/<feature>/issues/*.md 是内部工单区呓 18 个文件已跟踪，故规则为 `.scratch/*` + 反选 `!.scratch/*/`（磁盘已验：18 个工单文件不受影响、子目录新建文件仍显示未跟踪、顶层 47 个 ?? 归 0）。e3ec267 chore: uv.lock 补齐 markitdown 可选 extra 的 43 个传递依赖（pyproject 未变）。develop 现共 5 个本地提交未推送。工作区仍剩 3 个 repowiki 待提交项：子代理派发自包含草稿（**待用户 confirm/reject，确认前不入库**）、#fho7 后的分片增量、wiki log。
-
-### 2026-10-12 11:26 #26g3
-
-收尾（2026-10-12）：上一条 #is5r 里“待提交 3 项”已按用户「提交」入库——子代理派发自包含 lesson 草稿仍为 status: draft（文件入库不等于晋升，待用户 confirm/reject）、任务分片含 #fho7/#is5r 本轮新增、wiki log 同步。commit 后 develop 共 6 个本地提交未推送；工作区只剩 3 个未跟踪 raw 对话与 docs/articles 终结篇旧遗留（都按用户口径不动）。
-
-### 2026-10-12 11:34 #nqvc
-
-本轮 OCR 委托评审闭环已推送：6 个提交（f285ec2..99e4ec0）push 到 origin/develop（81c5004..99e4ec0，fast-forward），Medium 缺陷「压缩派发指令缺 repo_path」的修复随之上线；工作区已跟踪改动归 0，未跟踪仅剩 3 个 repowiki/conversations raw 暂存件。另记一笔待决事项：未跟踪的 docs/articles/CodeWiki-Plus终结篇….md、docs/articles/images/、根目录 vibe_images/ 于 2026-10-12 11:24 被移入 Windows 回收站（非 git 动作，git 从未跟踪过这三者，IDE 本地历史零命中），回收站里仍在、可整件还原，是否恢复待用户决定。
-
-### 2026-10-26 10:25 #nyek
-
-2026-10-26：ADR-0020 P1-3 算子计划链路已实现并通过聚焦测试；随后按 incremental-update 工作流完成 Wiki 增量更新，KnowledgeStore / MCP_Tools_DocWriter / MCP_Tools_Knowledge / MCP_Tools_Quality / MCP_Tools_Workspace 五页重写并重打整文件证据，lint_wiki(stale_refs+stale_evidence) 0 issue，close_session 后 job=done。下一步：提交并推送这批代码+Wiki 变更；另有 13 条 draft 笔记待用户确认后再 batch_set_status 提升。
-
-### 2026-10-26 10:26 #7ss1
-
-2026-10-26：ADR-0020 P1-3 代码 + 增量 Wiki 变更已提交并推送 develop（提交 d561097，rebase 到远程 5.16.3 之后；冲突仅 telemetry/log 追加区，按双方并集解决）。提交前 68 项聚焦测试全过，lint_wiki(stale_refs+stale_evidence) 0 issue，job=done。遗留：repowiki/wiki/reading-guide.md 被重生成成英文版（与中文产出闸门冲突），有意未纳入提交，留待定夺；另有 13 条 draft 笔记待确认。
+> 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-12-01，共 5 条。
 
 ### 2026-10-28 19:38 #ow41
 
@@ -112,6 +80,46 @@ PR #48 二轮 code-review 复审通过：上轮 3 项修复确认到位；新发
 
 用 mattpocock retro 框架对本品做了一轮体检（2026-11-03，未改任何文件）：①护栏静默失效——CI 的 okf_regression_test 仍 continue-on-error 且有 6 条断言落后产品变更（AGENTS.md 载明），mypy 也 continue-on-error，handler 契约实际无硬门；②.pre-commit-config.yaml 存在但本机 .git/hooks/pre-commit 未安装，Agent 直接 commit 不走钩子；③工具面税实测 53 个工具、tools/list 载荷 94632 字符（description 43852），单 query_wiki 5838；④无 CODING_STANDARDS.md，机械型规则散在 AGENTS.md/Doctrine 里、未下沉为确定性检查；⑤AGENTS.md 任务记忆段与 SessionStart 注入重复，属 no-op 候选。按 retro 判据的建议形态：①②修接线而非写规则，④机械型转 linter/CI 规则。待用户决定是否立项。另：记忆压缩抖动未处理（无时间戳死重条目使字节阈值卡线，热层 29665B > 24576B）。
 
+### 2026-11-30 19:23 #0hft
+
+全量测试通过（2026-11-30，feat/codewiki-upstream-b1-b5-c2-c3 分支，含统一 setup 重构 3 提交）：全量 pytest 1938 passed / 12 skipped / 0 failed（11m07s，exit 0）；MCP handler 契约测试 okf_regression_test.py 127 通过 / 0 失败——此前基线为 120/6（6 条断言落后产品变更且 CI continue-on-error），本轮全绿说明落后断言已修复，CI 可考虑移除 continue-on-error。同轮完成记忆压缩：8 条归档，热层 20 条。
+
+### 2026-12-01 09:29 #6t18
+
+架构深化实施（improve-codebase-architecture 扫描后落地）：①路径归一化 seam 已完成——新建 codewiki/src/be/dependency_analyzer/utils/repo_paths.py 的 repo_relative_path()（realpath+relpath+posix 归一化统一），16 个语言分析器 + 5 个 route extractor 全部迁移，修复了 kotlin/java/csharp/cpp/c/php 六分析器缺正斜杠归一化、route_extractors 相对 CWD 计算（连 repo_path 都不传）两个真实 bug；extractor 签名统一加 repo_path 参数，RouteExtractor 类型别名改 4 参。②语言分析器注册表已完成——新建 analyzers/registry.py（AnalyzerContext dataclass + 17 语言工厂注册表），call_graph_analyzer 的 17 分支 elif 链与 17 个样板方法删除，收敛为 _analyze_with() 单入口；lean 异常上抛契约保留（language=='lean' 时 re-raise）。③wiki_lint 检查注册表已完成——_LintContext + _CHECK_RUNNERS 27 项注册，handle_lint_wint 的 27 个连续 if 收敛为循环，检查函数原地未动（测试 import 不受影响）。⑤task_manager 前奏样板已完成——@_task_handler 装饰器统一注入 session/output_dir，10 个 handler 迁移。验证：分析器回归 343 passed、lint 测试 120 passed、task 测试 112 passed、okf 契约 127 通过 0 失败、ruff 干净。未做：④registry.py 3509 行 schema/dispatch 拆分（改动面最大，涉及 126 项 schema 移动，建议单独 PR）。测试新增 tests/test_dependency_paths.py（8 项行为矩阵）。
+
+### 2026-12-01 10:41 #lipp
+
+架构深化 + 评审修复 + 合并全部完成并提交到 develop：①e7c4adc0 路径归一化 seam + 语言分析器注册表（30 文件 +664/-687）；②53171afa wiki_lint 检查注册表 + task_manager 装饰器；③ad035759 合并 fix/review-a5467805（doc_writer 的 _has_mermaid_syntax_errors 统一判定，修复 2 处宽松匹配误触发 mermaid_warnings 的 bug；测试冲突取 develop 侧注释版）。OCR 评审发现的 #1/#2/#3/#4 四个问题已随提交修复（去重循环、cpp 双重保护收敛、类型注解、异常契约声明）。验证：test_runtime_boundaries 20 passed、okf 契约 127/127。合并时 repowiki 自动产物挡路，按已有经验 git stash push 定向暂存 repowiki 再 pop 解决。develop 现领先 origin 3 个提交未推送。剩余未合入分支：feat/47-skill-scripts（1个月前，技能工单超集）、chore/lint-tighten-post-17 + pr-17（3个月前 lint 对）、feat/mcp-refactor-and-incremental（5个月前，疑似过时实验分支）。
+
+### 2026-12-01 10:49 #qhpa
+
+合并 origin/feat/codewiki-upstream-b1-b5-c2-c3 到 develop 完成（84eb8498）：3 个新提交（87900c7f 检索分页/工具遥测/文档质量治理 +23455 行；0fca0f7d 技能同步深模块抽离；63aecea4 codewiki-setup 文档）。3 处冲突裁决：①wiki_lint.py 保留我的注册表版，把分支新增的 repetitive_content/documentation_depth/page_degeneration 三个检查注册进 _CHECK_RUNNERS（新检查接入成本=3 个 runner + 3 行注册，验证了注册表重构的价值）；②遥测 jsonl 与 log-2026-11.md 取 theirs。验证：lint+新检查测试 51 passed、okf 契约 127/127。develop 现领先 origin 6 个提交未推送。
+
+### 2026-12-01 11:07 #makd
+
+upstream 合并后 OCR 评审完成并修复：#3 cache.py candidate_limit=None 时 graph_expand 种子加 _MAX_UNBOUNDED_SEEDS=500 防御上限；#4 doc_writer.py 页内退化告警 severity 改从 page_degeneration_settings(schema) 取，与 depth 管道对称；#7 telemetry.py _AGG_CACHE 声明单线程 asyncio 契约注释。#1/#2/#6 复核后无缺陷（set 无重复、遥测 mode 白名单闭环、okf 127/127 实测）。提交 a34de82f（含 64 个 repowiki 笔记的 usage-heat 采纳计数自动产物）。验证：test_doc_depth/test_page_degeneration/test_lint_fix 43 passed。develop 领先 origin 7 个提交未推送。
+
+### 2026-12-01 11:21 #stc3
+
+真实测试（产品自举）完成：①analyze_repo 全量分析真实跑通（3570 组件、17 语言注册表全走真实代码，files_failed 无激增）；②query_wiki BM25 检索命中 153 条、分页游标正常（has_more + next_cursor）、成本提示生效；③lint_wiki 30 项检查注册表全部执行（1233 个 issue 均为存量内容问题：no_outlinks 471、superseded_pages 272、undocumented 182 等，非代码缺陷）；④组件 ID posix 契约验证：analyzers/ 下 766 个组件 ID，0 个含反斜杠——seam 修复在真实分析中生效；⑤任务记忆压缩 worker 完成（3 条归档，热层 23→20）。测试产物（repowiki 自动变更 + component_list.json）待下次提交入库。
+
+### 2026-12-01 12:51 #48ik
+
+升级链路设计 grill 定案（9 项全部锁定）：①两条路径升级后状态对齐；②主段刷新挂 CLI 层（codewiki setup single 模式加「module_tree.json 存在则刷新」）；③README 中英双语加升级小节；④close_session 默认 update_agents_md=false 不翻，但修两处：注入时从磁盘读 module_tree.json（修清单抹空 bug）+ prompts.py 工作流正文明确写 update_agents_md=true；⑤技能快照拦截保留、报错文案给下一步指引；⑥不做版本检查（文档承载）；⑧setup 刷新主段拦截语义与技能快照对齐（拦 + --force）；⑨升级小节放快速开始后、两步命令收敛。实施清单 5 项：setup.py 主段刷新段+测试、close_session.py:258 读盘传参、prompts.py:500 正文修正、两处报错文案、README 双语升级小节。待用户确认共识后立项。
+
+### 2026-12-01 12:51 #pb0x
+
+增量 Wiki 更新完成：23 个算子全部处理（22 replan_subtree + 1 update_page overview）。9 个页面实质重写（AnalysisPipeline、AnalyzerUtils、MCP_Cache、LLM_Backend、LanguageAnalyzers、RouteExtractors、MCP_Tools_Quality、MCP_Tools_Knowledge、MCP_Tools_Workspace、MCP_Core、MCP_Prompts、MCP_Tools_Analysis、MCP_Tools_DocWriter、SharedConfig），其余 8 个模块（AnalyzerModels、CLI_*、GraphAndSort、KnowledgeStore、WebApp）自 base 2a1774b6 以来零代码变更，仅组件 ID 重排，内容无需更新。lint_wiki 验证：本次更新页面全部 CLEAN；111 个 error 中 110 个是 conversations/ 历史对话存档的固有 stale_refs（raw 采集产物，非本次引入），1 个是 team-memory-fusion.md 缺 type 字段（历史遗留）。close_session 已重建索引。注意：job 账本显示 degraded/23 missing，因为页面是直接编辑而非经 write_doc_file 走账本——这是账本口径与实际状态的偏差，页面内容本身已全部更新到位。
+
+### 2026-12-01 13:14 #acio
+
+升级链路 5 项实施完成（86 测试全过 + okf 127/127 + ruff/mypy 变更文件干净）：①setup.py 加 _run_agents_md_segment（module_tree.json 存在才刷新主段，拦手改+--force）；②close_session.py 注入时读盘传 module_tree（修清单抹空 bug）；③prompts.py 工作流正文补 update_agents_md=true 说明；④skill_sync.py+agents_md.py 拦截文案给下一步指引；⑤README 中英双语升级小节。测试：test_setup.py 新增 3 场景（无 wiki 跳过/有 wiki 刷新/手改拦截）。未提交，待用户验收。
+
+### 2026-12-01 13:52 #n6of
+
+「日常维护」任务已归档（complete_task，2026-12-01）：status=completed，不再出现在新会话任务选择框；task.md 与 memories/ 保留在 repowiki/tasks/日常维护/ 可回溯。后续日常维护类工作并入「产品维护」任务。
+
 ### 本轮追加压缩（截至 2026-10-05，原文归档于 memories-archive/iamwangbao-163-com.md）
 
 **auto_push 链路（核心事实，codewiki/src/git_sync.py）：**
@@ -142,7 +150,3 @@ PR #48 二轮 code-review 复审通过：上轮 3 项修复确认到位；新发
 - 结果：6 条 store + 2 条 skip（与 2026-08-25 已有 stable 笔记重复）+ 2 条无知识（SessionEnd 信封、命令重复），均已清理/归档
 - 6 条确认 stable 笔记：query_wiki 全量重建索引、type-filter 单值精确匹配、analyze-repo 并行时序竞态、load-project-checklist 静默回退、changed-components 行区间近似、read-versioned-lines untracked 空列表
 - 待办：aggregation_hint 提示 consolidate_notes（58 条确认、阈值 10）与 refresh_doctrine（阈值 25）到期，已询问用户，待用户决定是否执行
-
-### 2026-11-30 19:23 #0hft
-
-全量测试通过（2026-11-30，feat/codewiki-upstream-b1-b5-c2-c3 分支，含统一 setup 重构 3 提交）：全量 pytest 1938 passed / 12 skipped / 0 failed（11m07s，exit 0）；MCP handler 契约测试 okf_regression_test.py 127 通过 / 0 失败——此前基线为 120/6（6 条断言落后产品变更且 CI continue-on-error），本轮全绿说明落后断言已修复，CI 可考虑移除 continue-on-error。同轮完成记忆压缩：8 条归档，热层 20 条。

@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import logging
-import os
 import posixpath
 import re
 from bisect import bisect_right
@@ -25,6 +24,7 @@ from codewiki.src.be.dependency_analyzer.utils.grammars import (
     GrammarUnavailableError,
     get_parser,
 )
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -320,12 +320,7 @@ class VueSfcAnalyzer:
         self._analyze()
 
     def _get_relative_path(self) -> str:
-        if self.repo_path:
-            try:
-                return os.path.relpath(str(self.file_path), self.repo_path).replace(os.sep, "/")
-            except ValueError:
-                return str(self.file_path)
-        return str(self.file_path)
+        return repo_relative_path(self.file_path, self.repo_path)
 
     @staticmethod
     def _text(node) -> str:

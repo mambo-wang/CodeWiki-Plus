@@ -307,7 +307,9 @@ def _prompt_init_wiki(args: dict[str, str]) -> str:
 读取 `{repo_path}/repowiki/schema.yaml`，根据项目特点修改：
 - **purpose**（重要）：用一两句话描述项目定位，会注入到所有文档生成 prompt 中
 - **doc_types**：选择适合项目的文档风格（api/architecture/design/business 等）
-- **conventions**：调整命名规范、最小行数、是否需要 Mermaid 图等
+- **conventions**：调整命名规范、overview 行数上限、是否需要 Mermaid 图等
+- **page_types.module.required_sections**：模块深度骨架的权威配置；显式空列表关闭结构要求，但证据与反凑字数规则仍生效
+- **lint.documentation_depth**：控制写后自检和 lint 的深度告警（默认 warning，不阻塞）
 - **page_types**：按需增删页面类型
 
 ## 步骤 {3 + step_shift}: 验证 AGENTS.md
@@ -478,11 +480,12 @@ def _prompt_generate_wiki(args: dict[str, str]) -> str:
 
 ## 步骤 4: 逐模块撰写文档
 对每个模块（按处理顺序；`partial` 时只处理 `missing_pages` 中的模块；有 `change_plan` 时只处理其 `pending_pages` 中的模块）：
-1. 调用 get_prompt(prompt_type="user", repo_path="{repo_path}", variables={{"module_name": "<模块名>"}}) 获取撰写指引
-2. 调用 read_code_components(repo_path="{repo_path}", component_ids) 读取源码
-3. 调用 list_dependencies(repo_path="{repo_path}", component_ids) 获取依赖关系
-4. 撰写 Markdown 文档（200-500 行叶模块，含 Mermaid 架构图）
-5. 调用 write_doc_file(repo_path="{repo_path}", filename="<模块名>.md", page_type="module", content=...) 写入
+1. 调用 get_prompt(prompt_type="system_leaf", repo_path="{repo_path}", variables={{"module_name": "<模块名>"}}) 获取通用深度契约；含子模块的父模块改用 system_complex
+2. 调用 get_prompt(prompt_type="user", repo_path="{repo_path}", variables={{"module_name": "<模块名>"}}) 获取项目 schema 约束
+3. 调用 read_code_components(repo_path="{repo_path}", component_ids) 读取源码
+4. 调用 list_dependencies(repo_path="{repo_path}", component_ids) 获取依赖关系
+5. 撰写 Markdown 文档；篇幅由可追溯事实密度决定，不设行数下限
+6. 调用 write_doc_file(repo_path="{repo_path}", filename="<模块名>.md", page_type="module", content=...) 写入
    - write_guard_mode 默认 observe；需要严格按计划执行时显式传 enforce。计划内 pending 页面直接写入，计划外页面在 observe 下仍会写入并返回 warning/记录 unplanned_write；enforce 仅放行 pending 页面和与实际页面精确匹配的 target，缺计划或计划损坏时 fail closed
    - 引用修复需要改写计划外页面时，observe 会告警但允许；enforce 必须显式传 target="<实际文件名或 wiki 相对路径>"，target 不能授权 delete_subtree 页面，也不能绕过路径逃逸校验
 
@@ -494,11 +497,12 @@ def _prompt_generate_wiki(args: dict[str, str]) -> str:
 ## 步骤 6: 质检与关闭（强制，不可跳过）
 - 调用 lint_wiki(repo_path="{repo_path}") 检查一致性
 - 修复发现的问题（edit_doc_file）
-- 调用 close_session(repo_path="{repo_path}") 完成（触发索引重建、AGENTS.md 注入、构建 BM25 搜索索引与 wikilink 图）
+- 调用 close_session(repo_path="{repo_path}", update_agents_md=true) 完成（触发索引重建、AGENTS.md 注入、构建 BM25 搜索索引与 wikilink 图）；`update_agents_md` 默认 false，不传则跳过 AGENTS.md 注入
 - 注意：close_session 是整条流水线的强制终态步骤。只有它执行后 query_wiki 才能检索到内容；漏掉它会导致 Wiki 不可搜索，且本流程视为未完成。
 
 ## 注意事项
-- 每个叶模块至少 1 个 Mermaid 图（graph TD 或 graph LR）
+- 不要为凑篇幅增加样板、重复结论或空章节
+- 仅多步骤流程、状态转换或三个以上组件交互需要 Mermaid 图（graph TD 或 graph LR）
 - 使用 [模块名](模块名.md) 交叉引用
 - 节点 ID 仅用字母和数字，标签用方括号
 - 文档语言默认中文"""

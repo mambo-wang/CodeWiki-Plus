@@ -1,22 +1,34 @@
 ---
 type: pitfall
-title: "GitHub Release API 的 target_commitish 必须用完整 40 位 sha，短 sha 报 422"
-tags: ["github", "pitfall"]
+title: GitHub Release API 的 target_commitish 必须用完整 40 位 sha，短 sha 报 422
+tags:
+- github
+- pitfall
 metadata:
   date: 2026-11-30
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 发版本
-  source_session: "c7bd239c0ed249e291ec4ae18b68ce02"
-  related_modules: ["codewiki"]
+  source_session: c7bd239c0ed249e291ec4ae18b68ce02
+  related_modules:
+  - codewiki
   severity: medium
-  source_ref: "conversations/conv-@command-windows-python-release-发布5.17.0版本.md"
-  scene: "发版本"
-status: draft
+  source_ref: conversations/conv-@command-windows-python-release-发布5.17.0版本.md
+  scene: 发版本
+  verification:
+    commit_ref: 748bc3404a992f1ee617dad1df38a7480e5f0e2f
+  consolidated_into:
+  - wiki/scenarios/发布与依赖治理方法.md
+status: deprecated
 author: iamwangbao-163-com
-generated: { by: codewiki/5.17.0, at: 2026-11-30T11:44:02Z }
-stale_after: 2027-05-29
+generated:
+  by: codewiki/5.17.0
+  at: 2026-11-30 11:44:02+00:00
+stale_after: '2027-05-29'
 origin: conversation
-
+verified:
+- by: codewiki/5.17.0
+  at: '2026-11-30T12:13:23Z'
+reject_reason: consolidated into 发布与依赖治理方法
 ---
 
 ## Background

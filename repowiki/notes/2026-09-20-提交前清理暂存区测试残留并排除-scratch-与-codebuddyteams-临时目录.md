@@ -6,14 +6,16 @@ tags:
 - procedure
 metadata:
   date: 2026-09-20
-  confidence_level: weak
+  confidence_level: shadow
   source_session: 3eec7b47a2b64730b08dba9d8edd43b8
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-5.md
   scene: git 提交卫生
   compiled_into:
   - skills/git-commit-hygiene/SKILL.md
-status: stable
+  consolidated_into:
+  - wiki/scenarios/Wiki页面生成约定与数据结构.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -23,6 +25,7 @@ origin: conversation
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-10-21T04:00:17Z'
+reject_reason: consolidated into Wiki页面生成约定与数据结构
 ---
 
 ## Background

@@ -6,7 +6,7 @@ tags:
 - sessionend
 metadata:
   date: 2026-09-18
-  confidence_level: weak
+  confidence_level: shadow
   source_session: 7245f28d19714f71bca1abdd87568f23
   related_modules:
   - team-memory-fusion
@@ -14,7 +14,9 @@ metadata:
   severity: medium
   source_ref: conversations/conv-user_command-commands-codewiki-启用-禁用任务管理（跨会话任务记忆）-管理-team-me.md
   scene: hook 接线验证
-status: stable
+  consolidated_into:
+  - wiki/scenarios/Wiki页面生成约定与数据结构.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -24,8 +26,9 @@ origin: conversation
 verified:
 - by: human:wangbao
   at: '2026-09-18T01:46:21Z'
-source_conversations: ['conversations/conv-user_command-commands-codewiki-初始化单仓Wiki工作区-请为项目初始化-Wiki-工作区.md']
-
+source_conversations:
+- conversations/conv-user_command-commands-codewiki-初始化单仓Wiki工作区-请为项目初始化-Wiki-工作区.md
+reject_reason: consolidated into Wiki页面生成约定与数据结构
 ---
 
 ## 背景

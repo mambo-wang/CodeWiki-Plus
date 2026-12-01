@@ -8,13 +8,13 @@ trait 实现、结构体实例化和调用边。组件 ID 沿用 ``相对路径:
 from __future__ import annotations
 
 import logging
-import os
 import re
 from pathlib import Path
 from typing import Any
 
 from codewiki.src.be.dependency_analyzer.models.core import CallRelationship, Node
 from codewiki.src.be.dependency_analyzer.utils.grammars import get_parser
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -199,14 +199,7 @@ class TreeSitterRustAnalyzer:
         self._analyze()
 
     def _relative_path(self) -> str:
-        if not self.repo_path:
-            return str(self.file_path)
-        try:
-            return os.path.relpath(
-                os.path.realpath(self.file_path), os.path.realpath(self.repo_path)
-            ).replace(os.sep, "/")
-        except ValueError:
-            return str(self.file_path)
+        return repo_relative_path(self.file_path, self.repo_path)
 
     def _analyze(self) -> None:
         # grammar 预检失败必须显式抛出，不能退化成空组件列表。

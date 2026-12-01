@@ -10,6 +10,7 @@ import json
 import logging
 import re
 from collections import defaultdict
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -35,6 +36,12 @@ _ALL_CHECKS = {
     "superseded_pages",
     "overview_stale",
     "unsupported_claims",
+    # 正文高度重复的页面；heading skeleton 只作为证据，不单独触发
+    "repetitive_content",
+    # 模块页深度契约：缺节/空节/实现与验证证据不足（默认 warning，不阻塞）
+    "documentation_depth",
+    # 同一页内的重复正文、无标点循环与异常膨胀
+    "page_degeneration",
     "isolated_components",
     "stale_notes",
     # P0 (openwiki 借鉴): content-hashed repo:// code evidence drift detection
@@ -68,6 +75,33 @@ _ALL_CHECKS = {
     # absorbed retirement is normal lifecycle, not staleness
     "provenance_backstop",
 }
+
+
+class _LintContext:
+    """检查执行上下文：一次 lint 调用内共享的只读输入与惰性缓存。
+
+    检查函数通过 ctx 取输入，签名统一为 ``runner(ctx) -> List[issue]``；
+    anchor_map 等昂贵派生数据按需构建一次、跨检查复用。
+    """
+
+    def __init__(
+        self,
+        output_dir: Optional[Path],
+        module_tree: Optional[Dict[str, Any]],
+        components: Optional[List[Any]],
+        checks: Set[str],
+    ):
+        self.output_dir = output_dir
+        self.module_tree = module_tree
+        self.components = components
+        self.checks = checks
+        self._anchor_map: Optional[Dict[str, Any]] = None
+
+    @property
+    def anchor_map(self) -> Optional[Dict[str, Any]]:
+        if self._anchor_map is None:
+            self._anchor_map = _build_anchor_map(self.output_dir) if self.output_dir else None
+        return self._anchor_map
 
 # 归档/调试暂存目录不参与 wiki 一致性审计：.trash/（deprecated 笔记归档区，
 # 历史快照的相对链接随迁移自然失效，不应误报）与 .hook-debug/（抓包调试输出）。
@@ -1023,6 +1057,161 @@ def _check_unsupported_claims(
                     }
                 )
 
+    return issues
+
+
+def _check_repetitive_content(output_dir: Path) -> List[Dict[str, Any]]:
+    """检测正文高度重复的 wiki 页面，heading 骨架仅作为佐证。"""
+    from codewiki.src import doc_similarity
+    from codewiki.src.config import WIKI_DIR, WIKI_SYSTEM_FILES
+    from codewiki.src.frontmatter import find_frontmatter_end
+
+    issues: List[Dict[str, Any]] = []
+    wiki_dir = output_dir / WIKI_DIR
+    if not wiki_dir.is_dir():
+        return issues
+
+    pages: List[Tuple[str, Dict[str, Any]]] = []
+    for md_file in sorted(wiki_dir.rglob("*.md")):
+        rel_path = md_file.relative_to(output_dir)
+        if not md_file.is_file() or _NON_AUDIT_DIR_NAMES.intersection(rel_path.parts):
+            continue
+        # index/log（含月度分片）/overview 是派生页面；reading-guide 由
+        # close_session 生成，同样不参与正文重复审计。不能先做 set 并集，
+        # 否则会丢掉 WIKI_SYSTEM_FILES 对 log-YYYY-MM.md 的动态匹配语义。
+        if rel_path.parent == Path(WIKI_DIR) and (
+            md_file.name in WIKI_SYSTEM_FILES or md_file.name == "reading-guide.md"
+        ):
+            continue
+        try:
+            content = md_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            logger.debug("跳过无法读取的重复内容检查页面 %s: %s", rel_path, exc)
+            continue
+
+        # frontmatter 的标题/元数据不是正文，不能抬高 normalized char_count
+        # 或稀释正文相似度；统一走逐行识别闭合 fence 的收敛实现。
+        body = content
+        if body.startswith("---"):
+            try:
+                end = find_frontmatter_end(body)
+            except ValueError:
+                end = -1
+            if end >= 0:
+                body = body[end + 3 :]
+        fingerprint = doc_similarity.compute_fingerprint(body)
+        if fingerprint["char_count"] < 200:
+            continue
+        pages.append((rel_path.as_posix(), fingerprint))
+
+    for (left_path, left_fp), (right_path, right_fp) in combinations(pages, 2):
+        similarity = doc_similarity.body_similarity(left_fp, right_fp)
+        if similarity < doc_similarity.SIMILAR_HIGH:
+            continue
+        issues.append(
+            {
+                "check": "repetitive_content",
+                "severity": "warning",
+                "file": left_path,
+                "line": 1,
+                "message": (f"页面正文与 '{right_path}' 高度重复（相似度 {similarity:.4f}）"),
+                "suggestion": (
+                    "人工合并重复段落，或删掉无信息量的样板内容；保留代码、事实与各自特有的说明。"
+                ),
+                "similar_file": right_path,
+                "similarity": round(similarity, 4),
+                "shared_headings": doc_similarity.shared_headings(left_fp, right_fp),
+            }
+        )
+
+    return issues
+
+
+def _check_documentation_depth(output_dir: Path) -> List[Dict[str, Any]]:
+    """按“项目配置优先于内置默认”的契约检查模块页深度。"""
+    from codewiki.mcp.tools.page_router import get_page_type_dir, load_schema
+    from codewiki.src.doc_depth import documentation_depth_settings, inspect_document
+
+    issues: List[Dict[str, Any]] = []
+    schema = load_schema(str(output_dir))
+    enabled, severity = documentation_depth_settings(schema)
+    if not enabled:
+        return issues
+
+    module_dir = get_page_type_dir("module", output_dir, schema)
+    if not module_dir.is_dir():
+        return issues
+    for md_file in sorted(module_dir.rglob("*.md")):
+        if not md_file.is_file():
+            continue
+        try:
+            content = md_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            logger.debug("跳过无法读取的深度检查页面 %s: %s", md_file, exc)
+            continue
+        for warning in inspect_document(content, schema, page_type="module"):
+            issues.append(
+                {
+                    "check": "documentation_depth",
+                    "severity": severity,
+                    "message": warning["message"],
+                    "file": md_file.relative_to(output_dir).as_posix(),
+                    "line": warning.get("line", 1),
+                    "suggestion": warning["suggestion"],
+                }
+            )
+    return issues
+
+
+def _check_page_degeneration(output_dir: Path) -> List[Dict[str, Any]]:
+    """检查页面正文是否陷入重复循环或异常膨胀。"""
+    from codewiki.mcp.tools.page_router import get_page_type_dir, load_schema
+    from codewiki.src.config import WIKI_DIR, WIKI_SYSTEM_FILES
+    from codewiki.src.page_degeneration import inspect_page_degeneration
+
+    output_dir = output_dir.resolve()
+    issues: List[Dict[str, Any]] = []
+    schema = load_schema(str(output_dir))
+    scan_roots = {output_dir / WIKI_DIR, get_page_type_dir("module", output_dir, schema)}
+    files: Set[Path] = set()
+    for root in scan_roots:
+        if root.is_dir():
+            files.update(path for path in root.rglob("*.md") if path.is_file())
+
+    wiki_root = output_dir / WIKI_DIR
+    for md_file in sorted(files):
+        try:
+            rel_path = md_file.relative_to(output_dir)
+        except ValueError:
+            continue
+        if _NON_AUDIT_DIR_NAMES.intersection(rel_path.parts):
+            continue
+        if rel_path.parent == Path(WIKI_DIR) and md_file.name in WIKI_SYSTEM_FILES:
+            continue
+        if md_file.parent == wiki_root and md_file.name == "reading-guide.md":
+            continue
+        try:
+            content = md_file.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            logger.debug("跳过无法读取的页内退化检查页面 %s: %s", rel_path, exc)
+            continue
+        for warning in inspect_page_degeneration(content, schema):
+            issues.append(
+                {
+                    "check": "page_degeneration",
+                    "severity": warning["severity"],
+                    "file": rel_path.as_posix(),
+                    "line": warning.get("line", 1),
+                    "message": warning["message"],
+                    "suggestion": warning["suggestion"],
+                    "kind": warning["kind"],
+                    **{
+                        key: value
+                        for key, value in warning.items()
+                        if key not in {"kind", "severity", "line", "message", "suggestion"}
+                    },
+                }
+            )
     return issues
 
 
@@ -2644,6 +2833,247 @@ def _check_open_conflicts(output_dir: Path) -> List[Dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 
+def _run_stale_refs(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_stale_refs(ctx.output_dir, ctx.module_tree)
+
+
+def _run_broken_links(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_broken_links(ctx.output_dir)
+
+
+def _run_undocumented(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    threshold = 5
+    if ctx.output_dir:
+        try:
+            import yaml
+            from codewiki.src.config import SCHEMA_FILENAME
+
+            schema_path = ctx.output_dir / SCHEMA_FILENAME
+            if schema_path.exists():
+                schema = yaml.safe_load(schema_path.read_text(encoding="utf-8"))
+                threshold = schema.get("lint", {}).get("high_impact_threshold", 5)
+        except Exception:
+            pass
+    return _check_undocumented(ctx.components, ctx.module_tree, threshold)
+
+
+def _run_cycles(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    return _check_cycles(ctx.components)
+
+
+def _run_isolated_components(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    return _check_isolated_components(ctx.components)
+
+
+def _run_coverage(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    return _check_coverage(ctx.components, ctx.module_tree, ctx.output_dir)
+
+
+def _run_orphan_pages(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_orphan_pages(ctx.output_dir, ctx.anchor_map)
+
+
+def _run_no_outlinks(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_no_outlinks(ctx.output_dir, ctx.anchor_map)
+
+
+def _run_missing_aliases(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_missing_aliases(ctx.output_dir)
+
+
+def _run_stale_sources(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_stale_sources(ctx.output_dir)
+
+
+def _run_superseded_pages(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_superseded_pages(ctx.output_dir)
+
+
+def _run_overview_stale(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_overview_stale_lint(ctx.output_dir)
+
+
+def _run_unsupported_claims(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_unsupported_claims(ctx.output_dir)
+
+
+def _run_stale_evidence(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_stale_evidence(ctx.output_dir)
+
+
+def _run_stale_notes(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Config (type-aware windows + retrieval-defer) is read from
+    # schema.yaml inside the check; dispatch passes no hardcoded values.
+    if not ctx.output_dir:
+        return []
+    return _check_stale_notes(ctx.output_dir)
+
+
+def _run_note_clusters(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_note_clusters(ctx.output_dir)
+
+
+def _run_low_adoption(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Config (min_hits/max_adopted/recent_days) is read from schema.yaml
+    # inside the check; dispatch passes no hardcoded values.
+    if not ctx.output_dir:
+        return []
+    return _check_low_adoption(ctx.output_dir)
+
+
+def _run_scenario_capacity(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_scenario_capacity(ctx.output_dir)
+
+
+def _run_scenario_orphan(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_scenario_orphan(ctx.output_dir)
+
+
+def _run_skill_sections(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # skill-creator (issue #24): required-section list is read from
+    # schema.yaml inside the check; dispatch passes no hardcoded values.
+    if not ctx.output_dir:
+        return []
+    return _check_skill_sections(ctx.output_dir)
+
+
+def _run_skill_lint(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # skill-creator T4 (issue #27): thresholds are imported from
+    # skill_creator constants — single source, no hardcoded copies.
+    if not ctx.output_dir:
+        return []
+    return _check_skill_lint(ctx.output_dir)
+
+
+def _run_provenance_backstop(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # 他山之石: provenance links the submits validate — lint backstops
+    # hand-written/hand-edited assets (warning-only, hint-only).
+    if not ctx.output_dir:
+        return []
+    return _check_provenance_backstop(ctx.output_dir)
+
+
+def _run_okf_conformance(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_okf_conformance(
+        ctx.output_dir,
+        skip_notes_staleness=("stale_notes" in ctx.checks),
+    )
+
+
+def _run_layout_violations(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Centralized-layout discipline (ticket 09): gated so non-centralized
+    # corpora never see these checks.
+    if not ctx.output_dir:
+        return []
+    from codewiki.mcp.tools.workspace_layout import is_centralized_corpus
+
+    if not is_centralized_corpus(ctx.output_dir):
+        return []
+    return _check_layout_violations(ctx.output_dir)
+
+
+def _run_team_layout_gitignore(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # Team-layout Phase 1 (D1): rebuildable derived files must stay untracked.
+    if not ctx.output_dir:
+        return []
+    return _check_team_layout_gitignore(ctx.output_dir)
+
+
+def _run_open_conflicts(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_open_conflicts(ctx.output_dir)
+
+
+def _run_threshold_drift(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    # ADR-0013: scans CodeWiki's own source copy, not the wiki tree —
+    # output_dir only gates whether lint runs at all.
+    if not ctx.output_dir:
+        return []
+    return _check_threshold_drift(ctx.output_dir)
+
+
+def _run_repetitive_content(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_repetitive_content(ctx.output_dir)
+
+
+def _run_documentation_depth(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_documentation_depth(ctx.output_dir)
+
+
+def _run_page_degeneration(ctx: "_LintContext") -> List[Dict[str, Any]]:
+    if not ctx.output_dir:
+        return []
+    return _check_page_degeneration(ctx.output_dir)
+
+
+# 检查名 → runner。新增检查在此注册一行，handle_lint_wiki 零改动。
+_CHECK_RUNNERS: Dict[str, Any] = {
+    "stale_refs": _run_stale_refs,
+    "broken_links": _run_broken_links,
+    "undocumented": _run_undocumented,
+    "cycles": _run_cycles,
+    "isolated_components": _run_isolated_components,
+    "coverage": _run_coverage,
+    "orphan_pages": _run_orphan_pages,
+    "no_outlinks": _run_no_outlinks,
+    "missing_aliases": _run_missing_aliases,
+    "stale_sources": _run_stale_sources,
+    "superseded_pages": _run_superseded_pages,
+    "overview_stale": _run_overview_stale,
+    "unsupported_claims": _run_unsupported_claims,
+    "stale_evidence": _run_stale_evidence,
+    "stale_notes": _run_stale_notes,
+    "note_clusters": _run_note_clusters,
+    "low_adoption": _run_low_adoption,
+    "scenario_capacity": _run_scenario_capacity,
+    "scenario_orphan": _run_scenario_orphan,
+    "skill_sections": _run_skill_sections,
+    "skill_lint": _run_skill_lint,
+    "provenance_backstop": _run_provenance_backstop,
+    "okf_conformance": _run_okf_conformance,
+    "layout_violations": _run_layout_violations,
+    "team_layout_gitignore": _run_team_layout_gitignore,
+    "open_conflicts": _run_open_conflicts,
+    "threshold_drift": _run_threshold_drift,
+    "repetitive_content": _run_repetitive_content,
+    "documentation_depth": _run_documentation_depth,
+    "page_degeneration": _run_page_degeneration,
+}
+
+
 def handle_lint_wiki(
     arguments: Dict[str, Any],
     store: SessionStore,
@@ -2725,128 +3155,22 @@ def handle_lint_wiki(
                 }
             )
 
-    # Run selected checks
-    if "stale_refs" in checks and output_dir:
-        all_issues.extend(_check_stale_refs(output_dir, module_tree))
-
-    if "broken_links" in checks and output_dir:
-        all_issues.extend(_check_broken_links(output_dir))
-
-    if "undocumented" in checks:
-        threshold = 5
-        # Read threshold from schema if available
-        if output_dir:
-            try:
-                import yaml
-                from codewiki.src.config import SCHEMA_FILENAME
-
-                schema_path = output_dir / SCHEMA_FILENAME
-                if schema_path.exists():
-                    schema = yaml.safe_load(schema_path.read_text(encoding="utf-8"))
-                    threshold = schema.get("lint", {}).get("high_impact_threshold", 5)
-            except Exception:
-                pass
-        all_issues.extend(_check_undocumented(components, module_tree, threshold))
-
-    if "cycles" in checks:
-        all_issues.extend(_check_cycles(components))
-
-    if "isolated_components" in checks:
-        all_issues.extend(_check_isolated_components(components))
-
-    if "coverage" in checks:
-        all_issues.extend(_check_coverage(components, module_tree, output_dir))
-
-    # LLM Wiki checks (build the anchor map once and reuse it)
-    _anchor_map = None
-    if "orphan_pages" in checks and output_dir:
-        _anchor_map = _build_anchor_map(output_dir)
-        all_issues.extend(_check_orphan_pages(output_dir, _anchor_map))
-
-    if "no_outlinks" in checks and output_dir:
-        if _anchor_map is None:
-            _anchor_map = _build_anchor_map(output_dir)
-        all_issues.extend(_check_no_outlinks(output_dir, _anchor_map))
-
-    if "missing_aliases" in checks and output_dir:
-        all_issues.extend(_check_missing_aliases(output_dir))
-
-    if "stale_sources" in checks and output_dir:
-        all_issues.extend(_check_stale_sources(output_dir))
-
-    if "superseded_pages" in checks and output_dir:
-        all_issues.extend(_check_superseded_pages(output_dir))
-
-    if "overview_stale" in checks and output_dir:
-        all_issues.extend(_check_overview_stale_lint(output_dir))
-
-    if "unsupported_claims" in checks and output_dir:
-        all_issues.extend(_check_unsupported_claims(output_dir))
-
-    if "stale_evidence" in checks and output_dir:
-        all_issues.extend(_check_stale_evidence(output_dir))
-
-    if "stale_notes" in checks and output_dir:
-        # Config (type-aware windows + retrieval-defer) is read from
-        # schema.yaml inside the check; dispatch passes no hardcoded values.
-        all_issues.extend(_check_stale_notes(output_dir))
-
-    if "note_clusters" in checks and output_dir:
-        all_issues.extend(_check_note_clusters(output_dir))
-
-    if "low_adoption" in checks and output_dir:
-        # Config (min_hits/max_adopted/recent_days) is read from schema.yaml
-        # inside the check; dispatch passes no hardcoded values.
-        all_issues.extend(_check_low_adoption(output_dir))
-
-    if "scenario_capacity" in checks and output_dir:
-        all_issues.extend(_check_scenario_capacity(output_dir))
-
-    if "scenario_orphan" in checks and output_dir:
-        all_issues.extend(_check_scenario_orphan(output_dir))
-
-    if "skill_sections" in checks and output_dir:
-        # skill-creator (issue #24): required-section list is read from
-        # schema.yaml inside the check; dispatch passes no hardcoded values.
-        all_issues.extend(_check_skill_sections(output_dir))
-
-    if "skill_lint" in checks and output_dir:
-        # skill-creator T4 (issue #27): thresholds are imported from
-        # skill_creator constants — single source, no hardcoded copies.
-        all_issues.extend(_check_skill_lint(output_dir))
-
-    if "provenance_backstop" in checks and output_dir:
-        # 他山之石: provenance links the submits validate — lint backstops
-        # hand-written/hand-edited assets (warning-only, hint-only).
-        all_issues.extend(_check_provenance_backstop(output_dir))
-
-    if "okf_conformance" in checks and output_dir:
-        all_issues.extend(
-            _check_okf_conformance(
-                output_dir,
-                skip_notes_staleness=("stale_notes" in checks),
-            )
-        )
-
-    # Centralized-layout discipline (ticket 09): gated so non-centralized
-    # corpora never see these checks.
-    if "layout_violations" in checks and output_dir:
-        from codewiki.mcp.tools.workspace_layout import is_centralized_corpus
-
-        if is_centralized_corpus(output_dir):
-            all_issues.extend(_check_layout_violations(output_dir))
-
-    # Team-layout Phase 1 (D1): rebuildable derived files must stay untracked.
-    if "team_layout_gitignore" in checks and output_dir:
-        all_issues.extend(_check_team_layout_gitignore(output_dir))
-
-    if "open_conflicts" in checks and output_dir:
-        all_issues.extend(_check_open_conflicts(output_dir))
-
-    if "threshold_drift" in checks and output_dir:
-        # ADR-0013: scans CodeWiki's own source copy, not the wiki tree —
-        # output_dir only gates whether lint runs at all.
-        all_issues.extend(_check_threshold_drift(output_dir))
+    # Run selected checks via the registry (single dispatch point).
+    # Special cases (undocumented threshold, okf_conformance param,
+    # layout gating, anchor_map sharing) live in their runner entries.
+    ctx = _LintContext(
+        output_dir=output_dir,
+        module_tree=module_tree,
+        components=components,
+        checks=set(checks),
+    )
+    # dict.fromkeys 保序去重：调用方传重复检查名（如 ["cycles","cycles"]）
+    # 时同一检查只执行一次，issues 不翻倍。
+    for check_name in dict.fromkeys(checks):
+        runner = _CHECK_RUNNERS.get(check_name)
+        if runner is None:
+            continue
+        all_issues.extend(runner(ctx))
 
     # Deduplicate: if a link is already reported as stale_refs, don't also
     # report it as broken_links (same file + line = same underlying problem).

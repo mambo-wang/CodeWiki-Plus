@@ -11,6 +11,7 @@ from codewiki.src.be.dependency_analyzer.analyzers.c_declarators import (
     split_macro_function_name,
 )
 from codewiki.src.be.dependency_analyzer.models.core import Node, CallRelationship
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -40,16 +41,7 @@ class TreeSitterCAnalyzer:
         return rel_path.replace("/", ".").replace("\\", ".")
 
     def _get_relative_path(self) -> str:
-        if self.repo_path:
-            try:
-                # BUG-21: normalize symlinks before computing relative paths
-                real_file = os.path.realpath(str(self.file_path))
-                real_repo = os.path.realpath(self.repo_path)
-                return os.path.relpath(real_file, real_repo)
-            except ValueError:
-                return str(self.file_path)
-        else:
-            return str(self.file_path)
+        return repo_relative_path(self.file_path, self.repo_path)
 
     def _get_component_id(self, name: str) -> str:
         rel_path = self._get_relative_path()

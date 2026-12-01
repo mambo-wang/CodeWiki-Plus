@@ -10,8 +10,8 @@ from typing import Any, Optional
 
 import click
 
-from codewiki.cli.commands.sync_skills import sync_repo
 from codewiki.cli.utils.ide_config import IDE_SPECS, detect_ide_dirs, install_for_ide
+from codewiki.cli.utils.skill_sync import SkillSyncError, SkillSyncOptions, sync_repo
 from codewiki.mcp import i18n
 from codewiki.mcp.tools.workspace_bootstrap import (
     handle_add_workspace_repo,
@@ -134,7 +134,58 @@ def _run_skill_segment(
     if ide and not IDE_SPECS[ide].get("dir"):
         click.echo(f"  SKIP: IDE {ide!r} 无仓库配置目录，不支持技能文件")
         return
-    sync_repo(repo_path, lang, ide, dry_run, force=force, prune=False)
+    try:
+        result = sync_repo(
+            repo_path,
+            SkillSyncOptions(lang=lang, ide=ide, dry_run=dry_run, force=force, prune=False),
+        )
+    except SkillSyncError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"  [skills] {result.skill_count} skills -> {result.host_count} host(s)")
+
+
+def _run_agents_md_segment(repo: Path, *, dry_run: bool, force: bool) -> None:
+    """Refresh the CodeWiki usage block in AGENTS.md when a wiki exists.
+
+    Upgrade path: the block's prose lives in the i18n catalog and evolves with
+    the package, but single-repo setup never rewrote it — workspaces were
+    frozen at the version they were initialized with.  Re-render from the
+    persisted module tree so upgrades pick up new prose; skip silently when
+    the wiki has never been initialized (no module_tree.json → nothing to
+    point at).  Multi-repo workspaces are refreshed by init_workspace instead.
+    """
+    from codewiki.mcp.tools.agents_md import ManagedContentConflict, write_agents_md
+    from codewiki.mcp.tools.workspace_layout import default_output_dir
+
+    output_dir = default_output_dir(repo)
+    from codewiki.mcp.cache import resolve_analysis_meta_file
+
+    mt_path = resolve_analysis_meta_file(repo, output_dir, "module_tree.json")
+    if not mt_path.exists():
+        return
+    if dry_run:
+        click.echo("  [plan] refresh AGENTS.md CodeWiki block")
+        return
+    try:
+        module_tree = json.loads(mt_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        click.secho(
+            f"  WARNING: module_tree.json unreadable, AGENTS.md block not refreshed ({exc})",
+            fg="yellow",
+        )
+        return
+    try:
+        write_agents_md(
+            repo_path=str(repo),
+            output_dir=str(output_dir),
+            module_tree=module_tree,
+            force=force,
+        )
+    except ManagedContentConflict as exc:
+        raise click.ClickException(
+            f"{exc} — 该块由 CodeWiki 托管；如确认放弃手工改动请加 --force 覆盖"
+        ) from exc
+    click.echo(f"  [agents-md] CodeWiki block refreshed: {repo / 'AGENTS.md'}")
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -434,6 +485,13 @@ def setup(
             _run_skill_segment(repo, selected_ide, skill_lang, dry_run, force=force)
         except Exception as exc:
             failures.append("skills")
+            click.secho(f"  FAILED: {exc}", fg="red")
+
+        click.secho("\n[agents-md]", fg="blue")
+        try:
+            _run_agents_md_segment(repo, dry_run=dry_run, force=force)
+        except Exception as exc:
+            failures.append("agents-md")
             click.secho(f"  FAILED: {exc}", fg="red")
 
     click.echo()

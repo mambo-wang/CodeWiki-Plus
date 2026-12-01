@@ -58,7 +58,9 @@ def _upsert_marked_section(
             existing = content[begin_idx : end_idx + len(end)]
             if existing != section and not force:
                 raise ManagedContentConflict(
-                    f"managed block in {agents_path} was modified; rerun with --force to replace it"
+                    f"managed block in {agents_path} was modified; your changes will be "
+                    "overwritten — back them up first if you want to keep them, "
+                    "then rerun with --force to replace it"
                 )
             # Replace existing section (keep content before/after)
             before = content[:begin_idx]

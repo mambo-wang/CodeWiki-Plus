@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CodeWiki MCP Server 架构深化扫描报告</title>
+<title>CodeWiki-Plus 架构深化扫描报告 · 2026-11-30</title>
 <style>
   :root {
     --bg: #0d1117; --panel: #161b22; --border: #30363d;
@@ -58,202 +58,202 @@
   .opt .o-desc { color:var(--muted); font-size:13px; margin-top:4px; }
   footer { margin-top:48px; color:var(--muted); font-size:12px; text-align:center; }
   .heat { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0; }
-  .heat span { background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-family:"SFMono-Regular",Consolas,monospace; font-size:11px; color:var(--muted); }
-  .heat b { color:var(--orange); font-weight:700; }
+  .heat span { font-size:12px; padding:3px 10px; border-radius:12px; background:var(--panel); border:1px solid var(--border); color:var(--muted); }
+  .heat span b { color:var(--text); }
 </style>
 </head>
 <body>
 <div class="wrap">
 
 <header>
-  <h1>CodeWiki <span class="dot">MCP Server</span> 架构深化扫描</h1>
-  <p class="sub">扫描聚焦 <code>codewiki/mcp/</code> 包 · 目标：找出可深化的摩擦点，供挑选后逐一深挖</p>
+  <h1>CodeWiki-Plus 架构深化扫描<span class="dot">.</span></h1>
+  <p class="sub">基于 deep module / shallow module 理论的全仓扫描 · develop 分支 · 2026-11-30</p>
   <div class="badges">
-    <span class="badge">扫描范围 <b>codewiki/mcp</b></span>
-    <span class="badge">工具数 <b>33</b></span>
-    <span class="badge">报告日期 <b>2026-08-15</b></span>
-    <span class="badge">关联任务 <b>CodeWiki 架构深化分析</b></span>
+    <span class="badge">扫描范围 <b>codewiki/ 全部非 vendored 代码</b></span>
+    <span class="badge">方法 <b>git 热点 + 重复模式 + 接口审计</b></span>
+    <span class="badge">机会 <b>5 项</b></span>
   </div>
 </header>
 
 <div class="grid">
-  <div class="stat red"><div class="num">2108</div><div class="lbl">registry.py 行数（schema 占 ~85%）</div></div>
-  <div class="stat yellow"><div class="num">7</div><div class="lbl">同款 output_dir 解析散落文件数</div></div>
-  <div class="stat orange"><div class="num">10+</div><div class="lbl">frontmatter 解析重复位置</div></div>
-  <div class="stat purple"><div class="num">2</div><div class="lbl">个 >1000 行 tools 文件</div></div>
-  <div class="stat green"><div class="num">1</div><div class="lbl">个绕过 dispatch 的独立 CLI（_ide_hook）</div></div>
+  <div class="stat blue"><div class="num">29</div><div class="lbl">os.path.relpath 重复实现</div></div>
+  <div class="stat red"><div class="num">6</div><div class="lbl">分析器缺正斜杠归一化</div></div>
+  <div class="stat yellow"><div class="num">17</div><div class="lbl">call_graph 语言分发分支</div></div>
+  <div class="stat orange"><div class="num">3509</div><div class="lbl">registry.py 行数（全仓最大）</div></div>
+  <div class="stat purple"><div class="num">27</div><div class="lbl">wiki_lint 检查函数</div></</div>
 </div>
 
-<h2>概览 · 发现的深化机会</h2>
+<h2><span class="n">01 /</span> 扫描方法</h2>
+<p style="color:var(--muted);font-size:14px">三个信号源交叉验证，避免单一视角误判：</p>
+<div class="heat">
+  <span><b>git 热点</b>：最近 80 次提交的文件分布</span>
+  <span><b>重复模式</b>：全仓 grep 同构代码块</span>
+  <span><b>接口审计</b>：模块对外接口 vs 内部实现比例</span>
+</div>
 
-<div id="cards">
+<h2><span class="n">02 /</span> 深化机会</h2>
 
 <div class="card open">
-  <div class="head">
+  <div class="head" onclick="this.parentElement.classList.toggle('open')">
     <span class="sev high">HIGH</span>
-    <div>
-      <div class="title">#1 output_dir / session 解析逻辑复制粘贴 7 处</div>
-      <div class="kw"><code>knowledge_loop.py</code> <code>capture_conversation.py</code> <code>distill_conversation.py</code> <code>doc_writer.py</code></div>
-    </div>
+    <div class="title">分析器路径归一化缺失统一 seam —— 同一 bug 连修三次的根因</div>
     <span class="chev">▶</span>
   </div>
   <div class="body">
-    <p>同一段「解析 <b>output_dir → 解析/恢复 session → 派生 repo_path → 失败抛错」</b>的逻辑在多个 handler 里各写一份。调用方想改一处行为（比如 session 恢复策略）要同步改 7 个文件。</p>
-    <div class="ev"># capture_conversation.py 与 distill_conversation.py 各有一份几乎相同的 _resolve_output_dir()
-# knowledge_loop.py 中 handle_ingest_note / handle_query_wiki / handle_confirm_note … 6+ 处同构解析</div>
-    <p><b>注意</b>：<code>workspace_result.py</code> 里已存在 <code>resolve_session()</code> 公共辅助，但多数 handler 没有复用，仍各自手写。</p>
-    <div class="fix"><b>深化方向</b>：收敛到一个 <code>resolve_workspace(arguments) → WorkspaceContext</code> 辅助（封装 output_dir / session / repo_path 三元组解析），7 处改为单点调用。纯删减、无行为变化，风险最低。</div>
+    <p><b>问题</b>：20+ 个语言分析器各自实现「文件路径 → 仓库相对路径」逻辑，行为不一致。git 历史显示同一类 Windows 反斜杠 bug 连续修了三次（c28172da 修 6 个分析器、bf88ab04 补 python、route_extractors 至今未修）——这是 seam 缺失的教科书信号：每次修 bug 都要人肉枚举所有调用点。</p>
+    <div class="ev">codewiki/src/be/dependency_analyzer/analyzers/kotlin.py:25-29
+  rel_path = os.path.relpath(str(self.file_path), self.repo_path)
+  # ← 无 .replace(os.sep, "/")，Windows 下产出反斜杠路径
+
+codewiki/src/be/dependency_analyzer/analyzers/route_extractors/python_routes.py:72-77
+  def _get_relative_path(file_path: str, repo_name: str) -> str:
+      try:
+          return os.path.relpath(file_path)   # ← 连 repo_path 都没传，语义完全不同
+
+对比（已修好的参照实现）：
+codewiki/src/be/dependency_analyzer/analyzers/ruby.py:46-52
+  return os.path.relpath(str(self.file_path), self.repo_path).replace(os.sep, "/")</div>
+    <p><b>不一致矩阵</b>（29 处 relpath 调用点）：</p>
+    <div class="ev">有 .replace(os.sep,"/")  ruby, lean, rust, go, javascript(部分), dart
+无归一化            c, cpp, java, kotlin, csharp, php          ← Windows 必坏
+不传 repo_path      route_extractors/{python,js,java,mq}_routes ← 语义漂移
+realpath 双重       rust, c, cpp, java, kotlin, csharp         ← 与缓存 key 语义纠缠</div>
+    <p><b>影响</b>：Windows 上 kotlin/java/csharp/cpp/c/php 六种语言的组件 ID 含反斜杠，与缓存 key、增量分析、wiki 文档引用全部对不上；route_extractors 的组件 ID 与主分析器的组件 ID 永远无法对齐（跨服务分析的路由边全部悬空）。</p>
+    <div class="fix"><b>深化方案</b>：新建 <code>analyzers/paths.py</code>，提供唯一入口 <code>repo_relative_path(file_path, repo_path) -&gt; str</code>（内部统一 realpath + relpath + posix 归一化），所有分析器与 route_extractors 改为调用它。一处定义，29 个调用点收敛为 1 个 seam。新增语言分析器时不再可能忘记归一化——接口本身消除了犯错可能。</div>
+    <div class="tags"><span class="tag">shallow module</span><span class="tag">重复模式</span><span class="tag">git 热点</span><span class="tag">跨平台 bug 根因</span></div>
   </div>
 </div>
 
 <div class="card">
-  <div class="head">
+  <div class="head" onclick="this.parentElement.classList.toggle('open')">
     <span class="sev high">HIGH</span>
-    <div>
-      <div class="title">#2 frontmatter 解析逻辑分散在 10+ 个文件</div>
-      <div class="kw"><code>cache.py</code> <code>doc_writer.py</code> <code>knowledge_loop.py</code> <code>source_ingest.py</code> <code>wiki_lint.py</code> …</div>
-    </div>
+    <div class="title">call_graph_analyzer 的 17 分支语言分发 —— 每加一种语言改三处</div>
     <span class="chev">▶</span>
   </div>
   <div class="body">
-    <p>「读 YAML frontmatter → 取某 key」的辅助函数分别存在于 <b>cache.py</b>（<code>_parse_frontmatter_dict</code>、<code>_extract_frontmatter</code>）、<b>doc_writer.py</b>（74 处引用 frontmatter）、<b>knowledge_loop.py</b>（42 处）、<b>source_ingest.py</b>（32 处）、<b>wiki_lint.py</b>（20 处）等。</p>
-    <div class="ev"># cache.py:112  def _parse_frontmatter_dict(text) …
-# cache.py:1515 def _extract_frontmatter(content, key) …
-# 但 doc_writer / knowledge_loop / source_ingest 各自又实现了一版</div>
-    <p>同样字段（<code>type</code> / <code>title</code> / <code>related_modules</code>…）在不同文件的解析容错行为可能不一致——这是潜在的隐性 bug 来源。</p>
-    <div class="fix"><b>深化方向</b>：抽一个 <code>codewiki/mcp/wiki_fm.py</code>（或并入现有公共模块）统一 frontmatter 读写，所有文件改为 import 单点。收效面最广。</div>
+    <p><b>问题</b>：<code>_analyze_code_file</code> 用 17 个 elif 分支路由语言，每个分支调用一个几乎相同的 <code>_analyze_&lt;lang&gt;_file</code> 方法——后者又是 17 份「import 分析器 → 调用 → 收集 functions/relationships → extend」的样板复制。新增一种语言需要改 3 处（分发分支 + 样板方法 + 缓存合并逻辑），且 try/except 风格不统一（c/cpp/zig 无异常保护，java/kotlin 有）。</p>
+    <div class="ev">codewiki/src/be/dependency_analyzer/analysis/call_graph_analyzer.py:362-395
+  if language == "python":
+      self._analyze_python_file(...)
+  elif language == "javascript":
+      self._analyze_javascript_file(...)
+  ... # 17 个分支，每个分支体几乎相同
+
+call_graph_analyzer.py:549-568（17 份样板之一的 java 版）
+  def _analyze_java_file(self, file_path, content, repo_dir):
+      from ...analyzers.java import analyze_java_file
+      try:
+          functions, relationships = analyze_java_file(...)
+          for func in functions:
+              func_id = func.id if func.id else f"{file_path}:{func.name}"
+              self.functions[func_id] = func
+          self.call_relationships.extend(relationships)
+      except Exception as e:
+          logger.error(...)</div>
+    <p><b>影响</b>：17 份样板 × 平均 15 行 = ~250 行纯复制代码；异常处理不一致意味着一个语言分析器抛异常可能中断整个分析（c/cpp/zig 无保护）；缓存合并逻辑（<code>_merge_cached_lean_components</code> 等）也按语言各写一份。</p>
+    <div class="fix"><b>深化方案</b>：定义 <code>LanguageAnalyzer</code> 协议（<code>analyze(file_path, content, repo_dir) -&gt; (functions, relationships)</code>），用注册表 <code>{language: analyzer_factory}</code> 替代 elif 链。17 个样板方法收敛为 1 个通用 <code>_analyze_with(analyzer, file_path, content)</code>，异常保护统一在 seam 处。新增语言 = 注册一个工厂，零改动分发逻辑。</div>
+    <div class="tags"><span class="tag">shallow module</span><span class="tag">样板复制</span><span class="tag">扩展成本</span></div>
   </div>
 </div>
 
 <div class="card">
-  <div class="head">
+  <div class="head" onclick="this.parentElement.classList.toggle('open')">
+    <span class="seh med">MED</span>
+    <div class="title">wiki_lint.py 2949 行单文件 —— 27 个检查函数无注册结构</div>
+    <span class="chev">▶</span>
+  </div>
+  <div class="body">
+    <p><b>问题</b>：27 个 <code>_check_*</code> 函数全部平铺在一个 2949 行文件里，<code>handle_lint_wiki</code> 用 27 个连续 if 逐个调用。检查函数签名不统一（有的吃 <code>module_tree</code>，有的吃 <code>anchor_map</code>，有的只吃 <code>output_dir</code>），导致无法用注册表驱动。</p>
+    <div class="ev">codewiki/mcp/tools/wiki_lint.py:2729-2760（节选）
+  if "stale_refs" in checks and output_dir:
+      all_issues.extend(_check_stale_refs(output_dir, module_tree))
+  if "broken_links" in checks and output_dir:
+      all_issues.extend(_check_broken_links(output_dir))
+  if "undocumented" in checks:
+      threshold = 5
+      ... # 27 个连续 if，中间还夹着 threshold 读取逻辑</div>
+    <p><b>影响</b>：新增检查项要在 2949 行文件里找位置插 if；检查项之间的依赖（如 fix=true 时先跑 stale_refs 再重建 index）散落在过程式代码里，无法看清执行计划。</p>
+    <div class="fix"><b>深化方案</b>：拆为 <code>lint/</code> 包，每个检查一个模块，统一签名 <code>check(ctx: LintContext) -&gt; list[Issue]</code>，用 <code>@register_check("stale_refs")</code> 装饰器注册。handle_lint_wiki 收敛为「构建 ctx → 按注册表跑检查 → 汇总」。文件从 2949 行降到 ~200 行编排层 + 每检查 50-150 行独立模块。</div>
+    <div class="tags"><span class="tag">大文件</span><span class="tag">shallow module</span><span class="tag">注册表模式</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="head" onclick="this.parentElement.classList.toggle('open')">
     <span class="sev med">MED</span>
-    <div>
-      <div class="title">#3 registry.py 巨型 schema 文件 —— 工具定义与实现分离</div>
-      <div class="kw"><code>registry.py</code>（2108 行） vs <code>tools/*.py</code></div>
-    </div>
+    <div class="title">registry.py 3509 行 —— schema 定义与调度逻辑耦合</div>
     <span class="chev">▶</span>
   </div>
   <div class="body">
-    <p>2108 行里约 85% 是 <b>纯 schema 数据</b>（超长 description 字符串 + inputSchema dict），真正的 dispatch 逻辑只有 ~60 行。每个工具的知识被拆在两处：schema 在 <code>registry.py</code>，handler 在 <code>tools/xxx.py</code>。改一个工具要跳两个文件、对齐两处。</p>
-    <div class="ev"># registry.py:  ~1800 行 Tool(name=…, description=「数百字」, inputSchema={…})
-# 而 handler 实现: tools/knowledge_loop.py 等</div>
-    <div class="fix"><b>深化方向</b>：把 schema 收编到各 handler 文件内（如 <code>TOOL_DEF = Tool(...)</code> + <code>REGISTER(tool)</code> 声明式注册），registry 只留 dispatch 与汇总。让「一个工具的完整知识就近可见」。</div>
+    <p><b>问题</b>：全仓最大文件。工具 schema（126 项工具的 JSON Schema 定义）与 dispatch 调度逻辑、auto_push 副作用、CBM enrichment 全在一个文件。schema 定义是纯数据，调度是纯逻辑，两者变更节奏完全不同（加工具改 schema，改执行模型改 dispatch），耦合在一起互相拖累。</p>
+    <div class="ev">codewiki/mcp/registry.py:3402-3490
+  async def dispatch(name, arguments, store):
+      ...
+      if tool_def.mode == "main_thread": ...
+      elif tool_def.mode == "thread": ...
+      elif tool_def.mode == "async": ...
+      # 紧接着 auto_push 副作用 + CBM enrichment + TextContent 包装
+      # 而 REGISTRY 的 126 项 schema 定义在本文件前 3400 行</div>
+    <p><b>影响</b>：改一个工具的 schema 描述要在 3509 行文件里定位；dispatch 的执行模型演进（如新增执行模式）要触碰全仓最大文件，review 噪声大。</p>
+    <div class="fix"><b>深化方案</b>：拆为 <code>registry/schemas/</code>（纯数据，可按域分文件）+ <code>registry/dispatch.py</code>（调度 + 副作用链）。schema 数据甚至可以 YAML 化与 repowiki/schema.yaml 同构，让「工具契约」与「文档契约」共享校验工具。</div>
+    <div class="tags"><span class="tag">大文件</span><span class="tag">数据与逻辑分离</span></div>
   </div>
 </div>
 
 <div class="card">
-  <div class="head">
-    <span class="sev med">MED</span>
-    <div>
-      <div class="title">#4 _ide_hook.py 是绕过 dispatch 的独立 CLI 入口</div>
-      <div class="kw"><code>_ide_hook.py</code>（可 python -m 直接跑）</div>
-    </div>
-    <span class="chev">▶</span>
-  </div>
-  <div class="body">
-    <p>名义上是 mcp 包的内部模块，实际是 <b>独立 CLI 入口</b>：直接 <code>import handle_capture_conversation</code>，手工组装 arguments dict，绕过 registry 的 schema 校验与 dispatch 管线。</p>
-    <div class="ev"># _ide_hook.py: from codewiki.mcp.tools.capture_conversation import handle_capture_conversation
-#        … 手工构造 arguments（绕过 inputSchema 校验）</div>
-    <p>后果：hook 路径与 MCP 路径的 <b>参数行为可能漂移</b>（校验、默认值、错误格式），同一个 capture_conversation 语义在两处不同。</p>
-    <div class="fix"><b>深化方向</b>：让 hook 走同一 dispatch（构造合法 arguments 交给 registry），或至少共享同一参数规范化函数。</div>
-  </div>
-</div>
-
-<div class="card">
-  <div class="head">
-    <span class="sev med">MED</span>
-    <div>
-      <div class="title">#5 workspace.py docstring 与实际实现不符 + 死参数</div>
-      <div class="kw"><code>workspace.py</code></div>
-    </div>
-    <span class="chev">▶</span>
-  </div>
-  <div class="body">
-    <p>模块 docstring 声明目录布局是 <code>.codewiki/sessions/{session_id}/</code>，但实际实现已改为 <b>固定的 <code>.codewiki/workspace/</code></b>（见 <code>__init__</code> 注释「Use a fixed directory per repo instead of per-session」）。同时构造器接收 <code>session_id</code> 参数但完全未使用——死参数。</p>
-    <div class="ev"># workspace.py:10  .codewiki/sessions/{session_id}/     ← docstring 过时
-# workspace.py:59  def __init__(self, repo_path, session_id="")  # session_id 从未被使用
-# workspace.py:63  self.root = repo_path / _WORKSPACE_REL   # 实际固定目录</div>
-    <div class="fix"><b>深化方向</b>：docstring 对齐实现、删除 <code>session_id</code> 死参数（改调用方），消除「文档 vs 行为」漂移。</div>
-  </div>
-</div>
-
-<div class="card">
-  <div class="head">
+  <div class="head" onclick="this.parentElement.classList.toggle('open')">
     <span class="sev low">LOW</span>
-    <div>
-      <div class="title">#6 session.find_or_restore 隐式副作用</div>
-      <div class="kw"><code>session.py</code> <code>knowledge_loop.py</code></div>
-    </div>
+    <div class="title">task_manager 10 个 handler 的 session/output_dir 前奏样板</div>
     <span class="chev">▶</span>
   </div>
   <div class="body">
-    <p>查询类工具只传 <code>repo_path</code> 时，<code>find_or_restore()</code> 会<b>静默从 SQLite 恢复 session</b>。knowledge_loop.py 里甚至有一段注释承认：该恢复可能返回 stale/incorrect path，然后手动用 repo_path 覆盖。</p>
-    <div class="ev"># knowledge_loop.py:  # find_or_restore() 可能返回 stale/incorrect path，优先用显式 repo_path
-#        session = _sf.find_or_restore(...)  # 隐式副作用</div>
-    <p>「调用查询工具 → 静默重建分析 session」对外部是不可见的魔法行为。</p>
-    <div class="fix"><b>深化方向</b>：将恢复逻辑显式化为「优先显式参数，缺省才尝试恢复」，并在调用点注释/文档化该副作用。</div>
+    <p><b>问题</b>：10 个 <code>handle_*</code> 函数都以相同的 6 行前奏开头（取 session_id → store.get → _resolve_output_dir → try/except ValueError → return json error）。这是 MCP 工具层的通用样板，capture_conversation、distill_conversation 等模块也有同构代码。</p>
+    <div class="ev">codewiki/mcp/tools/task_manager.py:491-498（10 处之一）
+  def handle_create_task(arguments, store):
+      session_id = arguments.get("session_id")
+      session = store.get(session_id) if session_id else None
+      try:
+          output_dir = _resolve_output_dir(session, arguments)
+      except ValueError as e:
+          return json.dumps({"error": str(e)})</div>
+    <p><b>影响</b>：样板本身不厚（6 行 × 10 处），但它是「显式优于缓存」原则下每个新工具都要抄的仪式；且 try/except 只包了 resolve，后续 KnowledgeStore 构造等 ValueError 会漏接。</p>
+    <div class="fix"><b>深化方案</b>：提供装饰器 <code>@tool_handler(needs_output_dir=True)</code> 统一注入 <code>ctx.output_dir</code>，错误统一转 JSON error 返回。优先级最低——收益是新增工具时的仪式消除，存量 10 处可在顺手时迁移。</div>
+    <div class="tags"><span class="tag">样板复制</span><span class="tag">装饰器</span></div>
   </div>
 </div>
 
-<div class="card">
-  <div class="head">
-    <span class="sev low">LOW</span>
-    <div>
-      <div class="title">#7 dispatch 内嵌 CBM enrichment 后置钩子</div>
-      <div class="kw"><code>registry.py</code> <code>cbm_integration.py</code></div>
-    </div>
-    <span class="chev">▶</span>
-  </div>
-  <div class="body">
-    <p>dispatch 中对 <code>analyze_repo</code> / <code>analyze_impact</code> / <code>query_cross_service</code> 的结果做 CBM 增强改写（解析 JSON 后注入）。这是对 handler 返回值的 <b>隐式契约</b>：非 JSON 字符串的返回会静默跳过增强。</p>
-    <div class="fix"><b>深化方向</b>：把 enrichment 收编为 handler 的显式装饰器/包装器，或至少在文档中明确返回值契约。</div>
-  </div>
-</div>
-
-</div><!-- /cards -->
-
-<h2>文件体量热力图（mcp/tools）</h2>
+<h2><span class="n">03 /</span> 已确认无需深化的区域</h2>
 <div class="heat">
-  <span>knowledge_loop <b>1784</b></span>
-  <span>wiki_lint <b>1517</b></span>
-  <span>doc_writer <b>1478</b></span>
-  <span>prompt_server <b>1246</b></span>
-  <span>distill_conversation <b>1027</b></span>
-  <span>analysis <b>908</b></span>
-  <span>source_ingest <b>643</b></span>
-  <span>capture_conversation <b>619</b></span>
-  <span>task_manager <b>510</b></span>
-  <span>wiki_index <b>481</b></span>
-  <span>…其余 20 个 <b>&lt; 500</b></span>
+  <span><b>_resolve_output_dir 五处定义</b>：已全部收敛为 store_bridge 薄转发，是刻意的兼容层而非重复</span>
+  <span><b>dispatch 的三模式执行</b>：main_thread/thread/async 分支是 Tree-sitter 线程约束的必要复杂度</span>
+  <span><b>route_extractors 的 get_extractor(ext)</b>：分发本身已是注册表，问题只在路径计算</span>
 </div>
 
 <div class="pick">
-  <h3>🎯 挑选一个方向开始深挖</h3>
-  <p>每个方向都会先做「删除测试 / 概念收敛」，确认复杂度真的消失而不是搬走，然后给出一份实施方案供你 grill。</p>
+  <h3>下一步：选一个机会深入 grill</h3>
+  <p>选定后我会用 grill 模式逐层拷问方案细节（接口签名、迁移顺序、测试策略、回滚方案），直到方案可以直接开工。</p>
   <div class="opts">
-    <div class="opt" onclick="pick('1')"><div class="o-title">#1 收敛 output_dir 解析（低风险纯删减）</div><div class="o-desc">7 处同款解析 → 单点 resolve_workspace()</div></div>
-    <div class="opt" onclick="pick('2')"><div class="o-title">#2 统一 frontmatter 模块（收效面最广）</div><div class="o-desc">10+ 文件重复解析 → 单一 wiki_fm 模块</div></div>
-    <div class="opt" onclick="pick('3')"><div class="o-title">#3 registry 声明式注册（结构改善）</div><div class="o-desc">schema 与 handler 就近，消除巨型文件</div></div>
-    <div class="opt" onclick="pick('4')"><div class="o-title">#4 hook 走统一 dispatch（防漂移）</div><div class="o-desc">_ide_hook 复用参数规范化管线</div></div>
+    <div class="opt" onclick="document.getElementById('choice').textContent='已选：① 路径归一化 seam（paths.py）'">
+      <div class="o-title">① 路径归一化 seam</div>
+      <div class="o-desc">29 处 relpath 收敛为 1 个入口；直接消灭 Windows 跨平台 bug 复发根因；改动面小、收益立竿见影</div>
+    </div>
+    <div class="opt" onclick="document.getElementById('choice').textContent='已选：② 语言分析器注册表'">
+      <div class="o-title">② 语言分析器注册表</div>
+      <div class="o-desc">17 分支 elif 链 + 17 份样板收敛为协议 + 注册表；新增语言成本从改 3 处降到注册 1 处</div>
+    </div>
+    <div class="opt" onclick="document.getElementById('choice').textContent='已选：③ wiki_lint 检查注册表'">
+      <div class="o-title">③ wiki_lint 检查注册表</div>
+      <div class="o-desc">2949 行拆包 + 统一检查签名 + 装饰器注册；执行计划显性化</div>
+    </div>
+    <div class="opt" onclick="document.getElementById('choice').textContent='已选：④ registry schema/dispatch 分离'">
+      <div class="o-title">④ registry 拆分</div>
+      <div class="o-desc">3509 行按「纯数据 schema / 纯逻辑 dispatch」分离；变更节奏解耦</div>
+    </div>
   </div>
+  <p id="choice" style="margin-top:16px;color:var(--accent);font-size:14px;min-height:20px"></p>
 </div>
 
-<footer>CodeWiki 架构深化扫描 · 由 improve-codebase-architecture 生成 · 报告为分析产物，不进入 repowiki</footer>
-
+<footer>CodeWiki-Plus 架构深化扫描 · develop @ 2026-11-30 · 证据均来自本次代码核对（文件:行号）</footer>
 </div>
-
-<script>
-document.querySelectorAll('.card .head').forEach(h=>{
-  h.addEventListener('click',()=>h.parentElement.classList.toggle('open'));
-});
-function pick(n){
-  const anchors={'1':['#1','knowledge_loop'],'2':['#2','frontmatter'],'3':['#3','registry'],'4':['#4','hook']};
-  const a=anchors[n];
-  const cards=[...document.querySelectorAll('.card')];
-  cards.forEach(c=>{ if(c.querySelector('.title').textContent.includes(a[1])) c.classList.add('open'); else c.classList.remove('open'); });
-  document.querySelector('.pick').scrollIntoView({behavior:'smooth'});
-}
-</script>
 </body>
 </html>

@@ -7,7 +7,6 @@
 """
 
 import logging
-import os
 from typing import Any
 
 from codewiki.src.be.dependency_analyzer.models.core import CallRelationship, Node
@@ -15,6 +14,7 @@ from codewiki.src.be.dependency_analyzer.utils.grammars import (
     GrammarUnavailableError,
     get_parser,
 )
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -44,12 +44,7 @@ class TreeSitterRubyAnalyzer:
         self._analyze()
 
     def _relative_path(self) -> str:
-        if not self.repo_path:
-            return str(self.file_path)
-        try:
-            return os.path.relpath(str(self.file_path), self.repo_path).replace(os.sep, "/")
-        except ValueError:
-            return str(self.file_path)
+        return repo_relative_path(self.file_path, self.repo_path)
 
     def _component_id(self, logical_name: str) -> str:
         return f"{self.relative_path}::{logical_name}"

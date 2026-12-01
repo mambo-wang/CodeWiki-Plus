@@ -7,12 +7,14 @@ tags:
 - powershell
 metadata:
   date: 2026-09-20
-  confidence_level: weak
+  confidence_level: shadow
   source_session: e866661e10b142f9a5beed824e215500
   severity: medium
   source_ref: conversations/conv-user_command-commands-codewiki-初始化单仓Wiki工作区-请为项目初始化-Wiki-工作区.md
   scene: hook 脚本模拟事件验证
-status: stable
+  consolidated_into:
+  - wiki/scenarios/Wiki页面生成约定与数据结构.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -22,6 +24,7 @@ origin: conversation
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-10-21T04:00:05Z'
+reject_reason: consolidated into Wiki页面生成约定与数据结构
 ---
 
 ## Background

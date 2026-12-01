@@ -13,8 +13,10 @@ metadata:
   severity: high
   source_ref: conversations/conv-manually_attached_skills-Please-use-the-use_skill-tool-to-in-83a270.md
   scene: 工具调用量统计与遥测
-  confidence_level: weak
-status: stable
+  confidence_level: shadow
+  consolidated_into:
+  - wiki/scenarios/Wiki页面生成约定与数据结构.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.9.0
@@ -24,6 +26,7 @@ origin: conversation
 verified:
 - by: human:wangbao
   at: '2026-09-11T03:55:13Z'
+reject_reason: consolidated into Wiki页面生成约定与数据结构
 ---
 
 ## 事实

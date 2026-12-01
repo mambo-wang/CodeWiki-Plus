@@ -1,10 +1,10 @@
 import ast
 import logging
-import os
 import warnings
 from typing import Dict, List, Optional, Set, Tuple
 
 from codewiki.src.be.dependency_analyzer.models.core import Node, CallRelationship
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 from codewiki.src.be.dependency_analyzer.utils.external_symbols import (
     PYTHON_OBJECT_METHODS,
     PYTHON_STDLIB_MODULES,
@@ -78,13 +78,7 @@ class PythonASTAnalyzer(ast.NodeVisitor):
 
     def _get_relative_path(self) -> str:
         """Get relative path from repo root."""
-        if self.repo_path:
-            # BUG-21: normalize symlinks (e.g. macOS /tmp -> /private/tmp)
-            # before computing relative paths to avoid ../../.. artifacts
-            real_file = os.path.realpath(self.file_path)
-            real_repo = os.path.realpath(self.repo_path)
-            return os.path.relpath(real_file, real_repo).replace(os.sep, "/")
-        return str(self.file_path)
+        return repo_relative_path(self.file_path, self.repo_path)
 
     def _get_module_path(self) -> str:
         try:

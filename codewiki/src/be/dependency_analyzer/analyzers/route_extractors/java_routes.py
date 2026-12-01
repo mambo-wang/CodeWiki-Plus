@@ -7,7 +7,6 @@ to detect server-side annotations and client-side HTTP calls.
 from __future__ import annotations
 
 import logging
-import os
 import re
 from typing import List, Optional
 
@@ -20,6 +19,7 @@ from codewiki.src.be.dependency_analyzer.utils.path_canonicalizer import (
     canonicalize_path,
     make_route_key,
 )
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -56,13 +56,6 @@ _REST_TEMPLATE_METHODS = {
 _WEBCLIENT_METHODS = {"get", "post", "put", "delete", "patch", "head", "options"}
 
 
-def _get_relative_path(file_path: str) -> str:
-    try:
-        return os.path.relpath(file_path)
-    except (ValueError, TypeError):
-        return str(file_path)
-
-
 def _extract_string_literal(text: str) -> Optional[str]:
     """Extract string content from a quoted Java string literal."""
     text = text.strip()
@@ -90,13 +83,14 @@ class _JavaRouteParser:
     already uses it).
     """
 
-    def __init__(self, file_path: str, content: str, repo_name: str):
+    def __init__(self, file_path: str, content: str, repo_name: str, repo_path: str = ""):
         self.file_path = file_path
         self.content = content
         self.lines = content.splitlines()
         self.repo_name = repo_name
+        self.repo_path = repo_path
         self.routes: List[RouteNode] = []
-        self._rel_path = _get_relative_path(file_path)
+        self._rel_path = repo_relative_path(file_path, repo_path)
 
     def _make_component_id(self, func_name: str, class_name: str = "") -> str:
         if class_name:
@@ -439,8 +433,10 @@ class _JavaRouteParser:
 _HTTP_METHODS = {"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"}
 
 
-def extract_java_routes(file_path: str, content: str, repo_name: str) -> List[RouteNode]:
+def extract_java_routes(
+    file_path: str, content: str, repo_name: str, repo_path: str = ""
+) -> List[RouteNode]:
     """Extract HTTP route nodes from a Java source file."""
-    parser = _JavaRouteParser(file_path, content, repo_name)
+    parser = _JavaRouteParser(file_path, content, repo_name, repo_path)
     parser.parse()
     return parser.routes

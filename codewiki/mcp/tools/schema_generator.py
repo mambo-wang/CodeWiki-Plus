@@ -24,6 +24,7 @@ _DEFAULT_CONVENTIONS = {
     "file_pattern": "*.md",
     "cross_reference_format": "[[{module_name}]]({{module_name}}.md)",
     "mermaid_required": True,
+    # 已废弃的兼容键：不再作为行数下限注入提示词或参与 lint。
     "min_leaf_doc_lines": 200,
     "max_overview_doc_lines": 300,
     "auto_crosslink": True,
@@ -70,10 +71,14 @@ from codewiki.mcp.tools.note_types import DEFAULT_NOTE_TYPES  # noqa: E402
 _DEFAULT_CONVENTIONS["note_types"] = {t: dict(spec) for t, spec in DEFAULT_NOTE_TYPES.items()}
 
 _DEFAULT_REQUIRED_SECTIONS = [
-    {"title": "Architecture Overview", "mermaid_diagram": True},
-    {"title": "Component Constraint Index"},
+    {"title": "Positioning and Boundaries"},
     {"title": "Component Responsibilities"},
-    {"title": "Cross-References"},
+    {"title": "Architecture and Data Flow"},
+    {"title": "Key Call Chains"},
+    {"title": "Detailed Implementation"},
+    {"title": "Constraints and Failure Modes"},
+    {"title": "Testing and Validation"},
+    {"title": "Dependencies and Known Limitations"},
 ]
 
 _DEFAULT_DIMENSIONS = [
@@ -91,6 +96,20 @@ _DEFAULT_UPDATE_POLICY = {
 
 _DEFAULT_LINT = {
     "high_impact_threshold": 5,
+    # 模块页深度检查默认告警；不阻塞写入。项目可关闭或调整级别。
+    "documentation_depth": {"enabled": True, "severity": "warning"},
+    # 页内重复与异常膨胀默认告警；阈值可按项目语料调整。
+    "page_degeneration": {
+        "enabled": True,
+        "severity": "warning",
+        "min_repeated_chars": 200,
+        "paragraph_repeat_ratio": 0.05,
+        "sentence_repeat_ratio": 0.10,
+        "short_line_repeat_ratio": 0.20,
+        "short_line_min_occurrences": 9,
+        "growth_min_chars": 16000,
+        "growth_multiplier": 4,
+    },
 }
 
 _DEFAULT_EXPORT = {
@@ -153,10 +172,7 @@ _DEFAULT_PAGE_TYPES = {
         "directory": "wiki/modules",
         "description": "代码模块文档，描述一个功能模块的架构、组件和依赖",
         "required_sections": [
-            "Architecture Overview",
-            "Component Constraint Index",
-            "Component Responsibilities",
-            "Cross-References",
+            {"title": section["title"]} for section in _DEFAULT_REQUIRED_SECTIONS
         ],
     },
     "entity": {

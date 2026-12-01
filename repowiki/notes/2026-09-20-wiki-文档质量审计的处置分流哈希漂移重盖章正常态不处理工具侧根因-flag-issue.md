@@ -6,12 +6,14 @@ tags:
 - procedure
 metadata:
   date: 2026-09-20
-  confidence_level: weak
+  confidence_level: shadow
   source_session: f880020901b44931982aa724834955df
   severity: medium
   source_ref: conversations/conv-user_command-commands-codewiki-文档质量审计-请对-Wiki-文档执行全面质量审计。按以下-3ed82e.md
   scene: Wiki 文档质量审计
-status: stable
+  consolidated_into:
+  - wiki/scenarios/Wiki页面生成约定与数据结构.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -21,6 +23,7 @@ origin: conversation
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-10-21T04:00:11Z'
+reject_reason: consolidated into Wiki页面生成约定与数据结构
 ---
 
 ## 背景

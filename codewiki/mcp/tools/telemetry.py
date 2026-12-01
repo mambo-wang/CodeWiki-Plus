@@ -47,7 +47,7 @@ import json
 import logging
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,9 @@ TELEMETRY_DIRNAME = "telemetry"
 TELEMETRY_LOCAL_DIRNAME = "telemetry-local"
 
 # output_dir (str) -> (mtime snapshot, aggregated usage dict)
+# 聚合缓存：模块级 dict，仅限单线程 asyncio 事件循环内使用
+# （dispatch 的 thread 模式经 ThreadPoolExecutor 调用遥测时，最坏情形是
+# 一次重复扫描——文件锁保证写入侧安全，读侧竞态可接受）。
 _AGG_CACHE: Dict[str, Tuple[tuple, Dict[str, dict]]] = {}
 
 
@@ -318,6 +321,167 @@ def record_outcome(
     with locked(path):
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+
+
+# --------------------------------------------------------------------------- #
+# MCP 调用遥测（切片 2）：仅记录封闭枚举元数据
+# --------------------------------------------------------------------------- #
+#
+# 隐私契约：只记录调用了哪个工具、已知 mode、成功/超时/错误、耗时和固定错误类别。
+# 绝不记录原始参数、响应、文件内容、查询文本或用户文本；自由文本参数值统一折叠为 other。
+#
+# 该事件流使用独立文件：record_hit 会整体读改写文档事件文件，把高频追加流混入其中，
+# 会使每次命中重写时也重写工具调用历史。
+
+TOOL_CALLS_SUFFIX = ".tool_calls.jsonl"
+
+# 只区分已知 mode；其余输入（包括调用方自由文本）统一折叠为 other。
+_SAFE_MODES = {"overview", "directory", "detail", "check", "by_file"}
+_VALID_OUTCOMES = {"success", "timeout", "error"}
+_VALID_ERROR_TYPES = {"timeout", "validation", "handler_error", "unknown"}
+_MAX_IDENT_LEN = 64
+
+
+def _sanitize_ident(value, default: str = "unknown") -> str:
+    """工具名来自请求，必须做边界收敛并清洗非法字符。"""
+    text = str(value or "").strip()
+    cleaned = "".join(ch if (ch.isalnum() or ch in "_-") else "_" for ch in text)
+    cleaned = cleaned.strip("_")[:_MAX_IDENT_LEN]
+    return cleaned or default
+
+
+def _user_tool_calls_path(output_dir, create: bool = False) -> Path:
+    """返回当前用户的工具调用事件文件路径，目录模式与文档事件一致。"""
+    sub = TELEMETRY_DIRNAME if telemetry_enabled(output_dir) else TELEMETRY_LOCAL_DIRNAME
+    d = _meta_dir(output_dir) / sub
+    if create:
+        d.mkdir(parents=True, exist_ok=True)
+    try:
+        from codewiki.src.config import user_id
+
+        uid = user_id(output_dir)
+    except Exception:
+        uid = "local"
+    return d / f"{uid}{TOOL_CALLS_SUFFIX}"
+
+
+def record_tool_call(
+    output_dir,
+    *,
+    tool: str,
+    mode=None,
+    outcome: str = "success",
+    duration_ms: int = 0,
+    error_type: str | None = None,
+) -> None:
+    """追加一条 tool_call 事件；任何异常都不向上传播（fail-open）。
+
+    outcome 只取 success/timeout/error；error_type 只取 timeout/validation/handler_error/unknown，
+    且仅非成功结果写入。mode 仅在命中已知枚举时写入，防止自由文本混入事件流。
+    """
+    try:
+        event: Dict[str, object] = {
+            "t": "tool_call",
+            "ts": datetime.now().isoformat(timespec="seconds"),
+            "tool": _sanitize_ident(tool),
+            "outcome": outcome if outcome in _VALID_OUTCOMES else "error",
+        }
+        try:
+            from codewiki.src.config import user_id
+
+            event["user"] = str(user_id(output_dir) or "local")
+        except Exception:
+            event["user"] = "local"
+        if mode is not None:
+            mode_text = str(mode).strip()
+            event["mode"] = mode_text if mode_text in _SAFE_MODES else "other"
+        try:
+            event["duration_ms"] = max(0, int(duration_ms or 0))
+        except (TypeError, ValueError):
+            event["duration_ms"] = 0
+        if event["outcome"] != "success":
+            et = str(error_type or "unknown")
+            event["error_type"] = et if et in _VALID_ERROR_TYPES else "unknown"
+
+        path = _user_tool_calls_path(output_dir, create=True)
+        from codewiki.src.store import locked
+
+        with locked(path):
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+    except Exception as e:  # 遥测故障绝不能中断工具调用
+        logger.debug("record_tool_call skipped: %s", e)
+
+
+def tool_call_summary(output_dir, days: int = 30) -> Dict[str, Any]:
+    """汇总所有用户最近 days 天的 tool_call 事件。
+
+    目录缺失、文件不可读或单行损坏时返回空或部分摘要，绝不向调用方抛异常；无数据返回 {}。
+    """
+    try:
+        cutoff = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+        by_tool: Dict[str, Dict[str, int]] = {}
+        error_types: Dict[str, int] = {}
+        durations: List[int] = []
+        total = 0
+        for d in _telemetry_dirs(Path(output_dir)):
+            try:
+                files = sorted(d.glob(f"*{TOOL_CALLS_SUFFIX}"))
+            except OSError:
+                continue
+            for f in files:
+                for line in _read_lines(f):
+                    try:
+                        ev = json.loads(line)
+                    except (json.JSONDecodeError, ValueError):
+                        continue
+                    if not isinstance(ev, dict) or ev.get("t") != "tool_call":
+                        continue
+                    ts = str(ev.get("ts") or "")
+                    if ts and ts < cutoff:
+                        continue
+                    total += 1
+                    tool = str(ev.get("tool") or "unknown")
+                    outcome = str(ev.get("outcome") or "unknown")
+                    bucket = by_tool.setdefault(
+                        tool,
+                        {"calls": 0, "errors": 0, "timeouts": 0, "duration_ms_total": 0},
+                    )
+                    bucket["calls"] += 1
+                    if outcome == "error":
+                        bucket["errors"] += 1
+                    elif outcome == "timeout":
+                        bucket["timeouts"] += 1
+                    try:
+                        ms = max(0, int(ev.get("duration_ms") or 0))
+                    except (TypeError, ValueError):
+                        ms = 0
+                    bucket["duration_ms_total"] += ms
+                    durations.append(ms)
+                    et = ev.get("error_type")
+                    if isinstance(et, str) and et:
+                        error_types[et] = error_types.get(et, 0) + 1
+        if not total:
+            return {}
+        durations.sort()
+
+        def _pct(p: float):
+            if not durations:
+                return None
+            idx = min(len(durations) - 1, int(round(p / 100.0 * (len(durations) - 1))))
+            return durations[idx]
+
+        return {
+            "total_calls": total,
+            "window_days": days,
+            "by_tool": by_tool,
+            "error_types": error_types,
+            "duration_ms_p50": _pct(50),
+            "duration_ms_p95": _pct(95),
+        }
+    except Exception as e:
+        logger.debug("tool_call_summary skipped: %s", e)
+        return {}
 
 
 def last_adopted_key_for_doc(output_dir, doc_path: str, keys=None) -> str:

@@ -6,7 +6,6 @@ Uses regex-based heuristics on raw source text.
 from __future__ import annotations
 
 import logging
-import os
 import re
 from typing import List, Optional
 
@@ -19,6 +18,7 @@ from codewiki.src.be.dependency_analyzer.utils.path_canonicalizer import (
     canonicalize_path,
     make_route_key,
 )
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -50,13 +50,6 @@ _HTTP_SERVER_PATTERN = re.compile(
 )
 
 
-def _get_relative_path(file_path: str) -> str:
-    try:
-        return os.path.relpath(file_path)
-    except (ValueError, TypeError):
-        return str(file_path)
-
-
 def _strip_url_to_path(url: str) -> str:
     if url.startswith("/"):
         return url
@@ -69,12 +62,13 @@ def _strip_url_to_path(url: str) -> str:
 
 
 class _GoRouteParser:
-    def __init__(self, file_path: str, content: str, repo_name: str):
+    def __init__(self, file_path: str, content: str, repo_name: str, repo_path: str = ""):
         self.file_path = file_path
         self.content = content
         self.repo_name = repo_name
+        self.repo_path = repo_path
         self.routes: List[RouteNode] = []
-        self._rel_path = _get_relative_path(file_path)
+        self._rel_path = repo_relative_path(file_path, repo_path)
 
     def _make_component_id(self, func_name: str) -> str:
         return f"{self._rel_path}::{func_name}"
@@ -240,8 +234,10 @@ class _GoRouteParser:
         return matches[-1].group(1) if matches else None
 
 
-def extract_go_routes(file_path: str, content: str, repo_name: str) -> List[RouteNode]:
+def extract_go_routes(
+    file_path: str, content: str, repo_name: str, repo_path: str = ""
+) -> List[RouteNode]:
     """Extract HTTP route nodes from a Go source file."""
-    parser = _GoRouteParser(file_path, content, repo_name)
+    parser = _GoRouteParser(file_path, content, repo_name, repo_path)
     parser.parse()
     return parser.routes

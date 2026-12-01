@@ -59,9 +59,10 @@ flowchart TD
 
 ### 注册表：`__init__.py`
 
-- `RouteExtractor` 类型别名是 `Callable[[str, str, str], List[RouteNode]]`，参数为文件路径、源码、仓库名。
+- `RouteExtractor` 类型别名是 `Callable[[str, str, str, str], List[RouteNode]]`，参数为文件路径、源码、仓库名、仓库根路径。
 - `_lazy_register()` 首次调用时注册 `.py`、`.java`、`.js/.jsx/.mjs`、`.ts/.tsx`、`.go`。
 - `get_extractor()` 对未知扩展名返回 `None`，调用方必须允许“无 HTTP 提取器”。
+- 所有 extractor 的组件 ID 路径部分统一经 `utils/repo_paths.py::repo_relative_path(file_path, repo_path)` 计算（2026-12-01 修复：此前相对 CWD 计算，组件 ID 与主分析器永远对不上，跨服务路由边悬空）。
 
 ### Python：`python_routes.py`
 

@@ -250,12 +250,22 @@ def handle_close_session(arguments: dict, store: "SessionStore") -> str:
         try:
             from codewiki.mcp.tools.agents_md import write_agents_md
 
+            # Load the persisted module tree so the module listing survives
+            # re-injection (passing None would render an empty listing).
+            module_tree = None
+            try:
+                mt_path = resolve_analysis_meta_file(Path(rp), Path(output_dir), "module_tree.json")
+                if mt_path.exists():
+                    module_tree = json.loads(mt_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                logger.debug("module_tree.json unreadable; AGENTS.md listing may be empty")
+
             agents_md_path = Path(rp) / "AGENTS.md"
             # Read before
             before_lines = 0
             if agents_md_path.exists():
                 before_lines = len(agents_md_path.read_text(encoding="utf-8").splitlines())
-            write_agents_md(repo_path=rp, output_dir=output_dir)
+            write_agents_md(repo_path=rp, output_dir=output_dir, module_tree=module_tree)
             agents_md_updated = True
             # Read after and compute diff
             after_lines = 0

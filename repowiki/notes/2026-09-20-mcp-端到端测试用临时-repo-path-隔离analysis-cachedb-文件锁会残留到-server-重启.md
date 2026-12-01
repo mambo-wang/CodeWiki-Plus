@@ -6,13 +6,15 @@ tags:
 - procedure
 metadata:
   date: 2026-09-20
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 他山之石
   source_session: 8963b3e1a98b4608a6ab4e05850d2702
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-2-c29f4b.md
   scene: MCP 端到端测试
-status: stable
+  consolidated_into:
+  - wiki/scenarios/Wiki页面生成约定与数据结构.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -22,6 +24,7 @@ origin: conversation
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-10-21T04:00:03Z'
+reject_reason: consolidated into Wiki页面生成约定与数据结构
 ---
 
 ## 背景

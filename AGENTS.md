@@ -8,7 +8,7 @@
 - **全量测试**（约 11 分钟）：`uv run python -m pytest -q`
 - **lint / 格式**：`uv run python -m ruff check <files>`、`uv run python -m ruff format <files>`
 - **类型检查**：`uv run python -m mypy --follow-imports=silent <files>` — 全量基线有 519 个存量错误（`.qoder/mypy-baseline.txt`），故只查变更文件、CI 里非阻塞
-- **MCP handler 契约**（126 项断言，入口是 `main()` 而不是 `test_*`，**pytest 永远收集不到它**）：`uv run python tests/okf_regression_test.py`。CI 的 test job 已显式运行，但因 6 条断言落后于产品变更（当前 120 通过 / 6 失败）而暂为 `continue-on-error`。
+- **MCP handler 契约**（127 项断言，入口是 `main()` 而不是 `test_*`，**pytest 永远收集不到它**）：`uv run python tests/okf_regression_test.py`。CI 的 test job 已显式运行；此前 6 条落后断言已随 v5.17.0 修复（当前 127 通过 / 0 失败），`continue-on-error` 可考虑移除。
 - ⚠️ **不要直接跑 `tests/smoke_test_mcp.py`**：它把本仓真实路径传给 `analyze_repo`，而 `codewiki/mcp/tools/analysis.py:57-64` 已把 output_dir 收敛为 `repo_path` 的纯函数（忽略调用方覆盖），运行它会写入真实 `repowiki/` 并在 `analysis.py:74` 触发 `session_ff_only` git 操作。
 
 ## CodeWiki LLM Wiki

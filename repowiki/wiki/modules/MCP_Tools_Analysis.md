@@ -69,6 +69,10 @@ flowchart TD
 | `_enrich_referencing_pages` | 重建引用索引，为删除/重命名组件找受影响页面 |
 | `_enrich_ownership` | 为未归属变更组件生成确定性 owner 候选 |
 | `_enrich_tree_repair` | 生成 observe 模式模块树修复计划，不直接改树 |
+| `_collect_artifact_facts` | 采集并持久化 C3 制品事实，失败不阻断源码分析 |
+| `_merge_artifact_changes` | 把 artifact-only 变化合并进增量变更列表 |
+| `_expand_semantic_manifest_changes` | go.mod/pubspec.yaml 变化扩展为对应语言全部缓存文件 |
+| `_load_incremental_module_tree` | 统一加载增量诊断模块树，显式区分缺失与损坏 |
 | `analyze_artifact_facts` | 有界扫描构建、CI、容器、清单、schema、脚本事实 |
 | `handle_analyze_changes` | 将 Git 行级 diff 映射到组件并计算爆炸半径 |
 | `RepoWatcher` | 后台指纹轮询、增量刷新、状态与降级 |
@@ -108,7 +112,7 @@ flowchart TD
 - 仍丰富 stale pages、引用页面、owner 与 tree repair；
 - 返回 `cache_mode: sqlite`，不声称制品事实一定完整。
 
-存在变化时，先捕获旧组件/路由，再按变更文件移除缓存记录。`go.mod` 变化扩展为全部缓存 `.go` 文件，`pubspec.yaml` 扩展为全部 `.dart` 文件；Zig 与 Lean 的跨文件名称/可见域规则会触发对应语言更广范围重解析。
+存在变化时，先捕获旧组件/路由，再按变更文件移除缓存记录。`_expand_semantic_manifest_changes` 把语义 manifest 变化扩展为对应语言的全部缓存源码文件——`go.mod` 变化扩展全部 `.go`，`pubspec.yaml` 扩展全部 `.dart`，Zig 与 Lean 的跨文件名称/可见域规则触发对应语言更广范围重解析。它们变化时，未修改的 caller 也必须重解析，否则缓存会恢复旧解析边。
 
 `DependencyGraphBuilder` 接收未变化文件跳过集合和缓存组件。解析完成后合并未变化组件，在完整图上重算叶节点，避免 builder 仅看见变更文件而误判叶子。
 
@@ -160,7 +164,7 @@ flowchart TD
 - Schema：OpenAPI、Proto、JSON Schema。
 - Script：解释器、行数和静态引用。
 
-结果状态为 `ok`、`partial` 或 `unavailable`。失败、截断、文件/单元/事实超限均进入 warnings 和 summary；持久化失败也降级为 partial。分析层将 artifact-only 变化合并进源码变化，避免构建配置变化被误报为无变化。
+结果状态为 `ok`、`partial` 或 `unavailable`。失败、截断、文件/单元/事实超限均进入 warnings 和 summary；持久化失败也降级为 partial。分析层将 artifact-only 变化合并进源码变化（`_merge_artifact_changes`），避免构建配置变化被误报为无变化。
 
 ## Git Change Impact
 

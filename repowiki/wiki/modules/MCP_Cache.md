@@ -73,6 +73,7 @@ flowchart TD
 | `LazyComponentStore` | 3 | 1 | 元数据与源码分离，LRU 容量固定 |
 | `detect_changes` | 4 | 3 | Git 与指纹双路径，删除必须幂等 |
 | `search` | 5 | 3 | BM25 权重、技能隔离、图扩展与结果上限 |
+| `graph_expand` 种子上限 | 2 | 1 | `candidate_limit=None` 时种子集受 `_MAX_UNBOUNDED_SEEDS=500` 防御上限约束 |
 | `update_search_doc` | 2 | 1 | 删除与内容更新时间语义不同 |
 | `_extract_wiki_links` | 2 | 1 | 仅本地链接，忽略自环 |
 

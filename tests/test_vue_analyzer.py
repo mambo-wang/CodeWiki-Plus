@@ -12,6 +12,7 @@ from codewiki.mcp.tools.review_checklist import LANG_BY_EXT
 from codewiki.src.be.dependency_analyzer.analysis.analysis_service import AnalysisService
 from codewiki.src.be.dependency_analyzer.analysis.call_graph_analyzer import CallGraphAnalyzer
 from codewiki.src.be.dependency_analyzer.analysis.service_detector import _has_source_files
+from codewiki.src.be.dependency_analyzer.analyzers.registry import get_language_analyzer
 from codewiki.src.be.dependency_analyzer.analyzers.vue import (
     analyze_vue_file,
     pascal_case,
@@ -410,8 +411,12 @@ def test_cross_language_named_import_resolves_in_call_graph(tmp_path: Path) -> N
         "export function fetchArticles() { return []; }\n",
     )
     graph = CallGraphAnalyzer()
-    graph._analyze_vue_file(str(vue_path), vue_path.read_text(), str(tmp_path))
-    graph._analyze_javascript_file(str(js_path), js_path.read_text(), str(tmp_path))
+    graph._analyze_with(
+        get_language_analyzer("vue"), str(vue_path), vue_path.read_text(), str(tmp_path)
+    )
+    graph._analyze_with(
+        get_language_analyzer("javascript"), str(js_path), js_path.read_text(), str(tmp_path)
+    )
     graph._resolve_call_relationships()
 
     edge = next(

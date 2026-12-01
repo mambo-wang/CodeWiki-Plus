@@ -14,7 +14,7 @@ aliases:
 - 改源副本还是项目副本
 metadata:
   date: 2026-09-16
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 产品维护
   related_modules:
   - agents
@@ -24,7 +24,9 @@ metadata:
   root_cause: 'install_hooks 对 agent 定义是强制覆盖拷贝、项目副本没有回写机制；tests/test_install_hooks.py
     的断言又把错误 schema 固化成契约（原为 assert "toolsMCP: codewiki" in installed），ide_config.py
     注释还把错误 schema 写成各宿主契约——三处叠加让上游修复无法存活。'
-status: stable
+  consolidated_into:
+  - wiki/scenarios/IDE-Hook采集链路方法.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -33,6 +35,7 @@ stale_after: '2027-03-19'
 verified:
 - by: human:wangbao
   at: '2026-09-20T02:38:17Z'
+reject_reason: consolidated into IDE-Hook采集链路方法
 ---
 
 ## 背景

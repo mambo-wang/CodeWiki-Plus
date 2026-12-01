@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,6 +16,7 @@ from typing import Any, Iterable, Optional
 
 from codewiki.src.be.dependency_analyzer.models.core import CallRelationship, Node
 from codewiki.src.be.dependency_analyzer.utils.grammars import GrammarUnavailableError, get_parser
+from codewiki.src.be.dependency_analyzer.utils.repo_paths import repo_relative_path
 
 logger = logging.getLogger(__name__)
 
@@ -273,14 +273,7 @@ class TreeSitterScalaAnalyzer:
         self._analyze()
 
     def _get_relative_path(self) -> str:
-        if self.repo_path:
-            try:
-                real_file = os.path.realpath(str(self.file_path))
-                real_repo = os.path.realpath(self.repo_path)
-                return os.path.relpath(real_file, real_repo).replace(os.sep, "/")
-            except ValueError:
-                pass
-        return str(self.file_path).replace(os.sep, "/")
+        return repo_relative_path(self.file_path, self.repo_path)
 
     def _component_id(self, logical_name: str) -> str:
         return f"{self.relative_path}::{logical_name}"

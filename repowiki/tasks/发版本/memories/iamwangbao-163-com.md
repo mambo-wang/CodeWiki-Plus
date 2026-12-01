@@ -1,58 +1,25 @@
-### 2026-09-07 09:51
+## 早期记忆（摘要）
 
-「发版本」任务启动：用户目标是发布 PYPI 版本与 GIT RELEASE 版本。初始核对发现 pyproject 版本为 5.6.0，但 HEAD 在 v5.6.0 之后已有新提交（111d206、53cb6bf 晚于 v5.6.0 tag），发布前需确认：新提交是否随本次发布、是否需 bump 版本号、以及发布流程约定与文件实际位置。
+「发版本」任务早期进展（2026-09-07 至 2026-09-10）：v5.7.0 与 v5.9.0 已完整发布，中间另有 v5.8.0（tag 指向 c0111c7，即 release pr #31）。
 
-### 2026-09-07 10:20
+**v5.7.0（2026-09-07）**：版本 bump 37a31ba（三处版本引用 5.6.1→5.7.0，pyproject 初始为 5.6.0，HEAD 曾有 v5.6.0 之后的提交 111d206、53cb6bf，确认后随本次发布）；develop→main PR #30（merge commit b7d899c）；lightweight tag v5.7.0 已推送；GitHub Release v5.7.0 创建（正文显式 UTF-8 防乱码，风格为分类条目+特性名说明+compare 链接）；PyPI uv publish 上传 2 文件成功（whl 903,347 B + tar.gz 9,392,620 B），JSON API 核对 urls=2。发布内容：skill-creator 技能创建工具链（T1-T6）、技能自动触发提示、工具调用两级消化、consolidate dispositions、stale_evidence 漂移回灌、output_dir→repo_path 收敛、3 项修复。
 
-「发版本」任务完成（2026-09-07）：5.7.0 已全部发布。
+**v5.9.0（2026-09-10）**：发布前 PyPI latest=5.8.0、tag v5.8.0 已存在，HEAD 领先 4 提交且含新 feat → minor bump 到 5.9.0。四处版本引用同步：pyproject.toml:7、codewiki/__init__.py:8、uv.lock:588（codewiki-plus 块）、server.py（由 __version__ 注入，未写常量）。闸门：全量 pytest 912 passed / 2 skipped（约 16 分 44 秒）；uv build 通过；dist/ 旧产物（5.7.0/5.8.0 四个文件）先清理再 build，仅留 5.9.0 两个产物。GitHub：bump 提交 9c93815 推 develop；PR #32 develop→main 合入（merge commit 0b49984）；lightweight tag v5.9.0 指向该 merge commit；Release v5.9.0 创建成功（id 385972227，正文经 %TEMP% 脚本走 API + JSON ensure_ascii=False，无乱码）。PyPI：uv publish 精确指定 dist/codewiki_plus-5.9.0* 双产物；JSON API 核对 latest_version=5.9.0、urls=2（whl 938,465 B + tar.gz 9,635,445 B）。发布内容：git_sync auto_stage（codewiki 写入文件自动 git add，d295fdb）、blog-writing-specialist 与 to-spec 技能（38265d4）、L2 知识聚合批次（bbc10f9）、repowiki 文档更新（1375b18）。
 
-**GitHub 侧**
-- develop 推送：37a31ba chore: bump version to 5.7.0
-- develop→main 合入：PR #30（merge commit b7d899c）
-- tag：lightweight v5.7.0 已推送
-- GitHub Release v5.7.0 已创建（正文显式 UTF-8 编码防 GBK 乱码坑；风格沿用「分类条目 + 特性名说明 + compare 链接」）
+**可复用经验与约定**
+- uv publish 必须精确指定 dist/codewiki_plus-<版本>*，避免旧产物混入；发布前先清空 dist/ 旧产物再 build。
+- 版本引用共四处需同步：pyproject.toml、codewiki/__init__.py、uv.lock、server.py（后者由 __version__ 自动注入）。
+- 本机无 gh CLI：PR / Release 走 GitHub REST API + git credential fill 取 token，临时脚本放 %TEMP%（用后无需保留）。
+- Release 正文防乱码：走 API + JSON ensure_ascii=False（或显式 UTF-8 编码）。
+- PowerShell 的 Remove-Item 被安全包装器拦截 -Exclude 与管道输入，删文件改用 delete_file 工具逐个删。
+- PyPI token 由用户临时提供、经 UV_PUBLISH_TOKEN 环境变量传入后立即清除未落盘，但 token 已出现在会话记录中，建议轮换。
+- 全量 pytest 约 16-17 分钟；test_locked_rmw_across_processes 在 Windows 为环境性 flaky（多进程锁），单独重跑可通过。
 
-**PyPI 侧**
-- uv publish 上传 2 文件成功：codewiki_plus-5.7.0-py3-none-any.whl（903,347 B）+ .tar.gz（9,392,620 B），PyPI JSON API 核对 urls=2
-- token 由用户临时提供，经环境变量 UV_PUBLISH_TOKEN 传入，未落盘
+**遗留事项**：v5.9.0 的 bump 提交因 auto_stage 特性连带合入 telemetry jsonl 与一条自动生成 note（属该新特性预期行为，已随包入库）；工作区未提交的 repowiki 任务产物（telemetry jsonl、conversation/task 记忆）属正常产物不入库。
 
-**发布内容**：skill-creator 技能创建工具链（T1-T6）、技能自动触发提示、工具调用两级消化、consolidate dispositions、stale_evidence 漂移回灌、output_dir→repo_path 收敛、3 项修复
-
-**遗留事项**：工作区含未提交的 repowiki 任务产物（telemetry jsonl、conversation/task 记忆），属正常产物不入库；发布脚本（gh_pr_*.py 等临时文件在 %TEMP%）已无需保留
-
-### 2026-09-07 10:57
-
-v5.7.0 发布完成：bump 37a31ba（三处版本引用 5.6.1→5.7.0）、PR #30 合入 main（b7d899c）、lightweight tag v5.7.0、GitHub Release 创建、PyPI 双产物上传并经 JSON API 核对。发布内容：skill-creator T1-T6、consolidate dispositions、output_dir→repo_path 收敛、stale_evidence 漂移回灌。
-
-### 2026-09-07 10:57
-
-uv publish 用 dist/codewiki_plus-5.7.0* 精确指定避免旧产物；PyPI token 由用户提供、经环境变量传入未落盘，但 token 已出现在会话记录中，建议轮换。
-
-### 2026-09-07 10:57
-
-全量 pytest 885 passed（test_locked_rmw_across_processes 一次失败为 Windows 多进程锁环境性 flaky，单独重跑通过，锁模块不在本次发布改动内）。
+> 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-12-01，共 1 条。
 
 ### 2026-09-10 10:56
-
-### 2026-09-10 09:51
-
-v5.9.0 发布完成（2026-09-10）。
-
-**版本判定**：发布前 PyPI latest=5.8.0、tag v5.8.0 已存在（指向 c0111c7 release pr #31），HEAD 领先 4 个提交且含新 feat → 走 minor bump 到 5.9.0。
-
-**四处版本引用同步**：pyproject.toml:7 / codewiki/__init__.py:8 / uv.lock:588（codewiki-plus 块）/ server.py（由 __version__ 注入，未写常量）。
-
-**闸门**：全量 pytest 912 passed, 2 skipped（约 16 分 44 秒）；uv build 通过。dist/ 旧产物（5.7.0/5.8.0 四个文件）已清理后再 build，仅留 5.9.0 两个产物。
-
-**GitHub 侧**：bump 提交 9c93815 推 develop；PR #32 develop→main 合入（merge commit 0b49984）；lightweight tag v5.9.0 指向该 merge commit 并推送；GitHub Release v5.9.0 创建成功（Release id 385972227，正文经 %TEMP%/gh_release_590.py 走 API + JSON ensure_ascii=False，无乱码）。
-
-**PyPI 侧**：uv publish 精确指定 dist/codewiki_plus-5.9.0* 双产物上传；PyPI JSON API 核对 latest_version=5.9.0、5.9.0 urls=2（whl 938465 B + tar.gz 9635445 B）。token 由用户提供，经 UV_PUBLISH_TOKEN 环境变量传入后立即 Remove-Item Env: 清除，未落盘。
-
-**发布内容**：git_sync auto_stage（codewiki 写入文件自动 git add，d295fdb）、blog-writing-specialist 与 to-spec 技能（38265d4）、L2 知识聚合批次（bbc10f9）、repowiki 文档更新（1375b18）。
-
-**环境坑记录**：本机无 gh CLI，PR/Release 走 GitHub REST API + `git credential fill` 取 token（脚本 %TEMP%/gh_rel_590.py、gh_release_590.py）；PowerShell 的 Remove-Item 被安全包装器拦截 -Exclude 与管道输入，删 dist 旧产物改用 delete_file 工具逐个删。
-
-**注意**：本次 bump 提交因 auto_stage 特性连带合入了 telemetry jsonl 与一条自动生成的 note（属该新特性预期行为，已随包入库）。PyPI token 出现在会话记录中，建议轮换。
 
 ### 2026-09-10 11:07
 
@@ -133,3 +100,15 @@ v5.16.8 发布完成（2026-11-26）。版本判定：v5.16.7 后 7 个提交（
 ### 2026-11-28 13:17 #jyqz
 
 v5.17.0 发布完成（2026-11-28）。版本判定：v5.16.8 后 13 个提交（2 feat 多语言分析扩展+增量缓存加固、Rust/Ruby 分析器薄适配 + 3 fix + docs）+ 工作区未提交 fix → minor bump 到 5.17.0。四处版本同步（pyproject.toml / codewiki/__init__.py / uv.lock 经 uv lock 刷新 / server.py 经 __version__ 注入）。闸门：聚焦测试 83+19 passed、OKF 回归 127 通过 0 失败（此前 6 条失败断言已随本次改动修复）、ruff 修复 3 个测试文件格式化（style 提交 7b061658）、全量 pytest 1902 passed/12 skipped（10:52）。GitHub 侧：bump 569c4fed 推 develop（feature 分支 feat/codewiki-upstream-b1-b5-c2-c3 先快进合入 develop 再推）；PR #51 CI 绿（Test+Lint）后合并（merge commit bf855f02）；Release id 461319311 经 Release API target_commitish 创建，tag v5.17.0 远端自动打上。PyPI 侧：uv publish 直接成功（TLS 未被干扰），token 从 keyring 取经 UV_PUBLISH_TOKEN 环境变量传入；JSON API 核对 latest=5.17.0（whl 4,461,940 B + sdist 22,587,832 B）。发布内容：多语言分析器（Dart/Go/Lean/Scala/Zig/Vue）、artifact_facts/clustering_validator/ownership/reference_index/tree_repair/write_guard 新工具、分析器组件 ID 与产物路径统一正斜杠（Windows 兼容）、safe_write Windows 文件锁重试、get_prompt 显式 output_dir 定位符。教训：Release API target_commitish 用短 sha 会报 422 tag_name is not a valid tag，须用完整 40 位 sha。
+
+### 2026-11-30 20:08 #dz4i
+
+v5.17.1 发布完成（2026-11-30）。版本判定：v5.17.0 后 3 个提交（1 feat 单仓与多仓统一 setup 141fd5ee + 1 docs + 1 style）→ 用户指定 patch bump 到 5.17.1。四处版本同步（pyproject.toml / codewiki/__init__.py / uv.lock 经 uv lock 刷新 / server.py 经 __version__ 注入）。闸门：聚焦测试 114 passed（22s）；ruff check + format 全过；全量 pytest 1938 passed/12 skipped（11:23）。GitHub 侧：feature 分支与 develop 真分叉（两边各有一个内容完全相同的 style 提交 7b061658/a07ea314，cherry-pick 重复），普通 merge 自动解决；合并前 repowiki 自动产物冲突用 git stash push -- <具体文件> 暂存、合并后 stash pop 恢复；bump 986caeb1 推 develop；PR #52 CI 绿（Test+Lint）后合并（merge commit 748bc340）；Release id 463318283 经 Release API target_commitish=完整 40 位 sha 创建，tag v5.17.1 远端自动打上。PyPI 侧：uv publish 直接成功（TLS 未被干扰），token 从 keyring 取经 UV_PUBLISH_TOKEN 环境变量传入；JSON API 核对 latest=5.17.1（whl 4,470,289 B + sdist 17,075,598 B）。
+
+### 2026-11-30 20:09 #zt0s
+
+v5.17.1 发布完成（2026-11-30）。版本判定：v5.17.0 后 3 个提交（1 feat 单仓与多仓统一 setup 141fd5ee + 1 docs + 1 style）→ 用户指定 patch bump 到 5.17.1。四处版本同步（pyproject.toml / codewiki/__init__.py / uv.lock 经 uv lock 刷新 / server.py 经 __version__ 注入）。闸门：聚焦测试 114 passed（22s）；ruff check + format 全过；全量 pytest 1938 passed/12 skipped（11:23）。GitHub 侧：feature 分支 feat/codewiki-upstream-b1-b5-c2-c3 与 develop 真分叉（develop 独有 7b061658 style 提交，与 feature 的 a07ea314 内容完全相同，系 cherry-pick 重复），普通 merge 自动合并（merge commit 5302722f）；bump 986caeb1 推 develop；PR #52 CI 绿（Test+Lint）后合并（merge commit 748bc340）；Release id 463318283 经 Release API target_commitish=完整 40 位 sha 创建，tag v5.17.1 远端自动打上。PyPI 侧：uv publish 直接成功（TLS 未被干扰），token 从 keyring 取经 UV_PUBLISH_TOKEN 环境变量传入；JSON API 核对 latest=5.17.1（whl 4,470,289 B + sdist 17,075,598 B）。发布内容：单仓与多仓统一 setup（持久化工作区模式与布局、幂等续跑、业务仓安全克隆、托管内容冲突保护）。
+
+### 2026-12-01 10:04 #mrds
+
+v5.17.1 发布后收尾（2026-12-01）：① 构建分支核实——包在 develop@986caeb1（bump 提交）上 uv build，tag v5.17.1 指向 main merge commit 748bc340，git diff 986caeb1 v5.17.1 -- codewiki pyproject.toml uv.lock 为空，三点同源无漂移。② 蒸馏竞态教训：同一会话内对同一任务重复派发蒸馏 worker（我误判「新积压」worker 已关停而重派「积压重派」），两个 worker 并行蒸馏同一条 v5.17.1 对话，产出重复草稿——处置：保留合并版笔记（发版合并 feature→develop 时 --ff-only 失败的三步排查）+ workaround 笔记（repowiki 产物冲突定向 stash），reject 内容被完全覆盖的第三条；教训：派发后台 worker 前先确认旧 worker 真实状态（shutdown_response 到达才算关停），同任务同积压只派一个 worker。③ AGENTS.md 已修正：OKF 回归描述从「126 项断言 / 120 通过 6 失败」更新为「127 项断言 / 127 通过 0 失败，continue-on-error 可考虑移除」（实测验证）。

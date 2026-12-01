@@ -212,7 +212,7 @@ harness workspace 承载独立 git clones，不是 submodules。bootstrap 注册
 
 输出目录由 `default_output_dir(repo_path)` 推导，调用方覆盖被忽略（`codewiki/mcp/tools/init_wiki.py:185-189`）。centralized member 确保 modules partition，但跳过业务仓 .gitignore 修改和 AGENTS.md CodeWiki block 注入，因为 workspace corpus 与 workspace AGENTS.md 已治理路由。
 
-AGENTS.md 使用两套独立 marker：CodeWiki usage 与 workspace conventions。`_upsert_marked_section` 找到 marker 时只替换块内内容，无 marker 时追加到文件尾；块外用户内容始终保留。内容相同不写，避免 mtime churn。模块列表受 injection budget 限制，超限折叠为指针。`remove_codewiki_block()` 失败只记录，不阻断 centralized 注册。
+AGENTS.md 使用两套独立 marker：CodeWiki usage 与 workspace conventions。`_upsert_marked_section` 找到 marker 时只替换块内内容，无 marker 时追加到文件尾；块外用户内容始终保留。内容相同不写（返回 `unchanged`），避免 mtime churn。`force=False` 时检测到托管块被手工修改会抛 `ManagedContentConflict`，要求显式 `--force` 才覆盖——托管块冲突是显式决策，不是静默覆盖。`write_agents_md` 不再静默吞异常：I/O 或模板失败会抛出，由不得阻断的调用方（session cleanup、workspace adoption）自行 try/except。模块列表受 injection budget 限制，超限折叠为指针。`remove_codewiki_block()` 失败只记录，不阻断 centralized 注册。
 
 ### Business Constraints
 
@@ -224,6 +224,8 @@ AGENTS.md 使用两套独立 marker：CodeWiki usage 与 workspace conventions�
   > Evidence: `Content-identical upserts write nothing (no mtime churn)` — `codewiki/mcp/tools/agents_md.py:43`。
 - 工具维护块之外的内容必须保留。 (confidence: 0.98)
   > Evidence: marker upsert 只替换 delimited block — `codewiki/mcp/tools/agents_md.py:35-40`。
+- 托管块被手工修改后必须要求显式 force，不得静默覆盖。 (confidence: 0.96)
+  > Evidence: `force=False` 时内容不同抛 `ManagedContentConflict` — 手工修改是用户意图，覆盖需显式授权。
 
 ## Git Derivative Governance
 
@@ -242,7 +244,7 @@ AGENTS.md 使用两套独立 marker：CodeWiki usage 与 workspace conventions�
 
 ## Hook Registry and CBM Fallback
 
-`hook_registry` 读取 `codewiki/hooks.yaml`，按 mtime 缓存；损坏 YAML 返回空或部分 registry，不让消费者崩溃。agent 按 family 适配：claude、cursor、codex、trae、prompt。`prompt` family 用于没有 shell hook 的宿主，只注入 AGENTS.md。
+`hook_registry` 读取 `codewiki/hooks.yaml`，按 mtime 缓存；损坏 YAML 返回空或部分 registry，不让消费者崩溃。agent 按 family 适配：claude、cursor、codex、trae、prompt。`prompt` family 用于没有 shell hook 的宿主，只注入 AGENTS.md。主动沉淀已固定启用（ADR-0014），`active_settle_of` 与支持矩阵中的主动沉淀列已移除。
 
 - wiring 解析顺序：agent → family → 默认 `hook`。
 - inject_file 解析顺序：agent → family → 默认 `AGENTS.md`。

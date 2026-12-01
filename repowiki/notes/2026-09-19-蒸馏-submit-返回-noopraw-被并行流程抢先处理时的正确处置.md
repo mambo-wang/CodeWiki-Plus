@@ -5,7 +5,7 @@ tags:
 - pitfall
 metadata:
   date: 2026-09-19
-  confidence_level: weak
+  confidence_level: shadow
   task_id: 他山之石
   source_session: c07baaa505eb4d5e8a426636266c63a0
   related_modules:
@@ -13,7 +13,9 @@ metadata:
   severity: medium
   source_ref: conversations/conv-working_memory_content-The-following-is-the-existing-working-788cb5.md
   scene: 补蒸馏 worker 执行
-status: stable
+  consolidated_into:
+  - wiki/scenarios/对话蒸馏管线与raw暂存区.md
+status: deprecated
 author: iamwangbao-163-com
 generated:
   by: codewiki/5.10.1
@@ -23,6 +25,7 @@ origin: conversation
 verified:
 - by: human:wangbao
   at: '2026-09-19T01:21:43Z'
+reject_reason: consolidated into 对话蒸馏管线与raw暂存区
 ---
 
 ## Background

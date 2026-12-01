@@ -20,6 +20,11 @@ from contextlib import contextmanager
 from codewiki.src.be.dependency_analyzer.models.core import Node, CallRelationship
 from codewiki.src.be.dependency_analyzer.models.cross_service import RouteNode
 from codewiki.src.be.dependency_analyzer.analyzers.ruby import RUBY_IMPLICIT_PREFIX
+from codewiki.src.be.dependency_analyzer.analyzers.registry import (
+    AnalyzerContext,
+    AnalyzerFactory,
+    get_language_analyzer,
+)
 from codewiki.src.be.dependency_analyzer.analyzers.route_extractors import get_extractor
 from codewiki.src.be.dependency_analyzer.analyzers.route_extractors.mq_patterns import (
     extract_mq_routes,
@@ -92,6 +97,7 @@ class CallGraphAnalyzer:
         self._dart_index = None
         self._dart_cached_edges: list[tuple[str, str]] = []
         self._parsed_files: set[str] = set()
+        self._analyzer_ctx = AnalyzerContext()
         self._reset_lean_state()
         logger.debug("CallGraphAnalyzer initialized.")
 
@@ -176,11 +182,20 @@ class CallGraphAnalyzer:
         self._dart_cached_edges = []
         self._reset_lean_state()
         self._repo_name = Path(base_dir).name
+        self._analyzer_ctx = AnalyzerContext(
+            python_project_modules=self._collect_python_modules(code_files),
+            go_visible=self._go_visible,
+            lean_files=self._lean_files,
+            lean_scopes=self._lean_scopes,
+            lean_aliases=self._lean_aliases,
+            lean_private=self._lean_private,
+            lean_protected=self._lean_protected,
+            rust_impls=self._rust_impls,
+        )
         code_files = self._route_contextual_headers(code_files, base_dir)
         # 在逐文件解析前验证 grammar；下载/ABI 失败不能退化成零节点。
         ensure_grammars(f["language"] for f in code_files)
-        self._python_project_modules = self._collect_python_modules(code_files)
-        self._python_external_import_roots = set()
+        self._python_external_import_roots = self._analyzer_ctx.python_external_import_roots
 
         files_analyzed = 0
         files_failed = 0
@@ -359,47 +374,12 @@ class CallGraphAnalyzer:
                     return
 
                 language = file_info["language"]
-                if language == "python":
-                    self._analyze_python_file(file_path, content, repo_dir)
-                elif language == "javascript":
-                    self._analyze_javascript_file(file_path, content, repo_dir)
-                elif language == "typescript":
-                    self._analyze_typescript_file(file_path, content, repo_dir)
-                elif language == "java":
-                    self._analyze_java_file(file_path, content, repo_dir)
-                elif language == "kotlin":
-                    self._analyze_kotlin_file(file_path, content, repo_dir)
-                elif language == "csharp":
-                    self._analyze_csharp_file(file_path, content, repo_dir)
-                elif language == "c":
-                    self._analyze_c_file(file_path, content, repo_dir)
-                elif language == "cpp":
-                    self._analyze_cpp_file(file_path, content, repo_dir)
-                elif language == "php":
-                    self._analyze_php_file(file_path, content, repo_dir)
-                elif language == "go":
-                    self._analyze_go_file(file_path, content, repo_dir)
-                elif language == "scala":
-                    self._analyze_scala_file(file_path, content, repo_dir)
-                elif language == "dart":
-                    self._analyze_dart_file(file_path, content, repo_dir)
-                elif language == "zig":
-                    self._analyze_zig_file(file_path, content, repo_dir)
-                elif language == "lean":
-                    self._analyze_lean_file(file_path, content, repo_dir)
-                elif language == "rust":
-                    self._analyze_rust_file(file_path, content, repo_dir)
-                elif language == "ruby":
-                    self._analyze_ruby_file(file_path, content, repo_dir)
-                elif language == "vue":
-                    self._analyze_vue_file(file_path, content, repo_dir)
-                # else:
-                #     logger.warning(
-                #         f"Unsupported language for call graph analysis: {language} for file {file_path}"
-                #     )
+                analyzer = get_language_analyzer(language)
+                if analyzer is not None:
+                    self._analyze_with(analyzer, file_path, content, repo_dir, language)
 
                 # Post-pass: extract HTTP/MQ routes for cross-service analysis
-                self._extract_routes(str(file_path), content, language)
+                self._extract_routes(str(file_path), content, language, repo_dir)
 
         except TimeoutError as e:
             logger.warning(f"⏱️  Timeout analyzing {file_path}: {str(e)}")
@@ -409,33 +389,36 @@ class CallGraphAnalyzer:
             logger.debug(f"Error analyzing {file_path}: {str(e)}")
             logger.debug(f"Traceback: {traceback.format_exc()}")
 
-    def _analyze_python_file(self, file_path: str, content: str, base_dir: str):
-        """
-        Analyze Python file using Python AST analyzer.
+    def _analyze_with(
+        self,
+        analyzer: AnalyzerFactory,
+        file_path: str,
+        content: str,
+        repo_dir: str,
+        language: str = "",
+    ) -> None:
+        """统一的语言分析执行入口：调用工厂、收集组件与调用边。
 
-        Args:
-            file_path: Relative path to the Python file
-            content: File content string
-            base_dir: Repository base directory path
+        异常契约：单文件失败记日志不中断仓库级分析，**不计入
+        files_failed 统计**（原 c/cpp/zig 分支异常上抛计 files_failed 的
+        行为已废弃——统一吞掉保证部分失败不阻断全仓分析）。
+        Lean 例外：其失败必须上抛（grammar/解析失败不能退化成零节点），
+        由 ``_analyze_code_file`` 外层 except re-raise。
         """
-        from codewiki.src.be.dependency_analyzer.analyzers.python import analyze_python_file
-
         try:
-            functions, relationships, external_import_roots = analyze_python_file(
-                file_path,
-                content,
-                repo_path=base_dir,
-                project_modules=self._python_project_modules,
+            functions, relationships = analyzer(
+                str(file_path), content, repo_dir, self._analyzer_ctx
             )
-
-            for func in functions:
-                func_id = func.id if func.id else f"{file_path}:{func.name}"
-                self.functions[func_id] = func
-
-            self.call_relationships.extend(relationships)
-            self._python_external_import_roots.update(external_import_roots)
         except Exception as e:
-            logger.error(f"Failed to analyze Python file {file_path}: {e}", exc_info=True)
+            if language == "lean":
+                raise
+            logger.error(f"Failed to analyze {file_path}: {e}", exc_info=True)
+            return
+
+        for func in functions:
+            func_id = func.id if func.id else f"{file_path}:{func.name}"
+            self.functions[func_id] = func
+        self.call_relationships.extend(relationships)
 
     @staticmethod
     def _collect_python_modules(code_files: List[Dict]) -> set:
@@ -456,200 +439,6 @@ class CallGraphAnalyzer:
                 modules.add(module)
         return modules
 
-    def _analyze_javascript_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze JavaScript file using tree-sitter based AST analyzer
-
-        Args:
-            file_path: Relative path to the JavaScript file
-            content: File content string
-            repo_dir: Repository base directory
-        """
-        try:
-            from codewiki.src.be.dependency_analyzer.analyzers.javascript import (
-                analyze_javascript_file_treesitter,
-            )
-
-            functions, relationships = analyze_javascript_file_treesitter(
-                file_path, content, repo_path=repo_dir
-            )
-
-            for func in functions:
-                func_id = func.id if func.id else f"{file_path}:{func.name}"
-                self.functions[func_id] = func
-
-            self.call_relationships.extend(relationships)
-
-        except Exception as e:
-            logger.error(f"Failed to analyze JavaScript file {file_path}: {e}", exc_info=True)
-
-    def _analyze_typescript_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze TypeScript file using tree-sitter based AST analyzer
-
-        Args:
-            file_path: Relative path to the TypeScript file
-            content: File content string
-        """
-        try:
-            from codewiki.src.be.dependency_analyzer.analyzers.typescript import (
-                analyze_typescript_file_treesitter,
-            )
-
-            functions, relationships = analyze_typescript_file_treesitter(
-                file_path, content, repo_path=repo_dir
-            )
-
-            for func in functions:
-                func_id = func.id if func.id else f"{file_path}:{func.name}"
-                self.functions[func_id] = func
-
-            self.call_relationships.extend(relationships)
-
-        except Exception as e:
-            logger.error(f"Failed to analyze TypeScript file {file_path}: {e}", exc_info=True)
-
-    def _analyze_c_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze C file using tree-sitter based analyzer.
-
-        Args:
-            file_path: Relative path to the C file
-            content: File content string
-            repo_dir: Repository base directory
-        """
-        from codewiki.src.be.dependency_analyzer.analyzers.c import analyze_c_file
-
-        functions, relationships = analyze_c_file(file_path, content, repo_path=repo_dir)
-
-        for func in functions:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-
-        self.call_relationships.extend(relationships)
-
-    def _analyze_cpp_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze C++ file using tree-sitter based analyzer.
-
-        Args:
-            file_path: Relative path to the C++ file
-            content: File content string
-        """
-        from codewiki.src.be.dependency_analyzer.analyzers.cpp import analyze_cpp_file
-
-        functions, relationships = analyze_cpp_file(file_path, content, repo_path=repo_dir)
-
-        for func in functions:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-
-        self.call_relationships.extend(relationships)
-
-    def _analyze_java_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze Java file using tree-sitter based analyzer.
-
-        Args:
-            file_path: Relative path to the Java file
-            content: File content string
-            repo_dir: Repository base directory
-        """
-        from codewiki.src.be.dependency_analyzer.analyzers.java import analyze_java_file
-
-        try:
-            functions, relationships = analyze_java_file(file_path, content, repo_path=repo_dir)
-            for func in functions:
-                func_id = func.id if func.id else f"{file_path}:{func.name}"
-                self.functions[func_id] = func
-
-            self.call_relationships.extend(relationships)
-        except Exception as e:
-            logger.error(f"Failed to analyze Java file {file_path}: {e}", exc_info=True)
-
-    def _analyze_kotlin_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze Kotlin file using tree-sitter based analyzer.
-
-        Args:
-            file_path: Relative path to the Kotlin file
-            content: File content string
-            repo_dir: Repository base directory
-        """
-        from codewiki.src.be.dependency_analyzer.analyzers.kotlin import analyze_kotlin_file
-
-        try:
-            functions, relationships = analyze_kotlin_file(file_path, content, repo_path=repo_dir)
-            for func in functions:
-                func_id = func.id if func.id else f"{file_path}:{func.name}"
-                self.functions[func_id] = func
-
-            self.call_relationships.extend(relationships)
-        except Exception as e:
-            logger.error(f"Failed to analyze Kotlin file {file_path}: {e}", exc_info=True)
-
-    def _analyze_csharp_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze C# file using tree-sitter based analyzer.
-
-        Args:
-            file_path: Relative path to the C# file
-            content: File content string
-            repo_dir: Repository base directory
-        """
-        from codewiki.src.be.dependency_analyzer.analyzers.csharp import analyze_csharp_file
-
-        try:
-            functions, relationships = analyze_csharp_file(file_path, content, repo_path=repo_dir)
-
-            for func in functions:
-                func_id = func.id if func.id else f"{file_path}:{func.name}"
-                self.functions[func_id] = func
-
-            self.call_relationships.extend(relationships)
-        except Exception as e:
-            logger.error(f"Failed to analyze C# file {file_path}: {e}", exc_info=True)
-
-    def _analyze_php_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze PHP file using tree-sitter based analyzer.
-
-        Args:
-            file_path: Relative path to the PHP file
-            content: File content string
-            repo_dir: Repository base directory
-        """
-        from codewiki.src.be.dependency_analyzer.analyzers.php import analyze_php_file
-
-        try:
-            functions, relationships = analyze_php_file(file_path, content, repo_path=repo_dir)
-
-            for func in functions:
-                func_id = func.id if func.id else f"{file_path}:{func.name}"
-                self.functions[func_id] = func
-
-            self.call_relationships.extend(relationships)
-        except Exception as e:
-            logger.error(f"Failed to analyze PHP file {file_path}: {e}", exc_info=True)
-
-    def _analyze_go_file(self, file_path: str, content: str, repo_dir: str):
-        """
-        Analyze Go file using tree-sitter based analyzer.
-
-        Args:
-            file_path: Relative path to the Go file
-            content: File content string
-            repo_dir: Repository base directory
-        """
-        from codewiki.src.be.dependency_analyzer.analyzers.go import TreeSitterGoAnalyzer
-
-        analyzer = TreeSitterGoAnalyzer(str(file_path), content, repo_path=repo_dir)
-        for func in analyzer.nodes:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-        self.call_relationships.extend(analyzer.call_relationships)
-        self._go_visible[analyzer.relative_path] = analyzer.visible_dirs
-
     def _resolve_go_callee(self, callee: str, caller: Node) -> Optional[str]:
         """Go 名称只在它指向的 directory/package 内解析，不按尾名跨包猜测。"""
         from codewiki.src.be.dependency_analyzer.analyzers.go_package import (
@@ -666,16 +455,6 @@ class CallGraphAnalyzer:
             self._go_visible.get(Path(caller.relative_path).as_posix()),
         )
 
-    def _analyze_scala_file(self, file_path: str, content: str, repo_dir: str):
-        """分析 Scala 源码；跨文件引用留在 package-scoped 解析阶段。"""
-        from codewiki.src.be.dependency_analyzer.analyzers.scala import analyze_scala_file
-
-        functions, relationships = analyze_scala_file(file_path, content, repo_path=repo_dir)
-        for func in functions:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-        self.call_relationships.extend(relationships)
-
     def _resolve_scala_callee(self, callee: str, caller: Node) -> Optional[str]:
         """Scala 引用只在声明的 package 内精确解析，不按尾名猜绑定。"""
         from codewiki.src.be.dependency_analyzer.analyzers.scala import (
@@ -687,55 +466,12 @@ class CallGraphAnalyzer:
             self._scala_index = ScalaPackageIndex(self.functions)
         return resolve_scala_callee(callee, caller, self._scala_index)
 
-    def _analyze_dart_file(self, file_path: str, content: str, repo_dir: str):
-        """分析 Dart 源码；跨 library 引用留在 visible-scope 解析阶段。"""
-        from codewiki.src.be.dependency_analyzer.analyzers.dart import analyze_dart_file
-
-        functions, relationships = analyze_dart_file(file_path, content, repo_path=repo_dir)
-        for func in functions:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-        self.call_relationships.extend(relationships)
-
     def _resolve_dart_callee(self, callee: str, caller: Node) -> Optional[str]:
         from codewiki.src.be.dependency_analyzer.analyzers.dart_imports import resolve_dart_callee
 
         if self._dart_index is None:
             return None
         return resolve_dart_callee(callee, caller, self._dart_index)
-
-    def _analyze_rust_file(self, file_path: str, content: str, repo_dir: str):
-        """分析 Rust 源码并保留既有 component ID 与调用边契约。"""
-        from codewiki.src.be.dependency_analyzer.analyzers.rust import analyze_rust_file
-
-        functions, relationships = analyze_rust_file(
-            file_path, content, repo_path=repo_dir, impl_bases=self._rust_impls
-        )
-        for func in functions:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-        self.call_relationships.extend(relationships)
-
-    def _analyze_ruby_file(self, file_path: str, content: str, repo_dir: str):
-        """分析 Ruby 源码，保留命名空间、实例/单例方法与接收者身份。"""
-        from codewiki.src.be.dependency_analyzer.analyzers.ruby import analyze_ruby_file
-
-        functions, relationships = analyze_ruby_file(
-            file_path, content, repo_path=repo_dir, defer_implicit=True
-        )
-        for func in functions:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-        self.call_relationships.extend(relationships)
-
-    def _analyze_zig_file(self, file_path: str, content: str, repo_dir: str):
-        """Zig 的 import 闭包由 analyzer 直接解析为完整组件 ID。"""
-        from codewiki.src.be.dependency_analyzer.analyzers.zig import analyze_zig_file
-
-        functions, relationships = analyze_zig_file(file_path, content, repo_path=repo_dir)
-        for func in functions:
-            self.functions[func.id] = func
-        self.call_relationships.extend(relationships)
 
     def _reset_lean_state(self) -> None:
         self._lean_files: dict = {}
@@ -744,21 +480,6 @@ class CallGraphAnalyzer:
         self._lean_private: set[str] = set()
         self._lean_protected: set[str] = set()
         self._lean_resolver: Optional["LeanNameResolver"] = None
-
-    def _analyze_lean_file(self, file_path: str, content: str, repo_dir: str):
-        """记录 Lean 文件级可见域与声明引用，供仓库级精确解析。"""
-        from codewiki.src.be.dependency_analyzer.analyzers.lean import TreeSitterLeanAnalyzer
-
-        analyzer = TreeSitterLeanAnalyzer(str(file_path), content, repo_path=repo_dir)
-        for func in analyzer.nodes:
-            self.functions[func.id] = func
-        self.call_relationships.extend(analyzer.call_relationships)
-        self._lean_files[analyzer.relative_path] = analyzer.scan
-        self._lean_scopes.update(analyzer.scopes)
-        for alias, node_id in analyzer.aliases.items():
-            self._lean_aliases[alias].append(node_id)
-        self._lean_private.update(analyzer.private_ids)
-        self._lean_protected.update(analyzer.protected_ids)
 
     def _resolve_lean_callee(self, callee: str, caller: Node) -> Optional[str]:
         from codewiki.src.be.dependency_analyzer.analyzers.lean_resolution import LeanNameResolver
@@ -804,16 +525,6 @@ class CallGraphAnalyzer:
                     self.call_relationships.append(
                         CallRelationship(caller=node.id, callee=callee, is_resolved=True)
                     )
-
-    def _analyze_vue_file(self, file_path: str, content: str, repo_dir: str):
-        """分析 Vue SFC，保留组件、脚本函数与模板引用的原始身份。"""
-        from codewiki.src.be.dependency_analyzer.analyzers.vue import analyze_vue_file
-
-        functions, relationships = analyze_vue_file(file_path, content, repo_path=repo_dir)
-        for func in functions:
-            func_id = func.id if func.id else f"{file_path}:{func.name}"
-            self.functions[func_id] = func
-        self.call_relationships.extend(relationships)
 
     def _merge_cached_go_components(self, cached_components: Optional[Dict[str, Node]]) -> None:
         """让增量解析的变更文件仍能解析到未变更的 Go package。"""
@@ -1015,7 +726,7 @@ class CallGraphAnalyzer:
                 )
             )
 
-    def _extract_routes(self, file_path: str, content: str, language: str):
+    def _extract_routes(self, file_path: str, content: str, language: str, base_dir: str = ""):
         """Post-pass: extract HTTP/MQ routes for cross-service analysis.
 
         Dispatches to the language-specific route extractor (if available)
@@ -1028,14 +739,14 @@ class CallGraphAnalyzer:
         extractor = get_extractor(ext)
         if extractor:
             try:
-                routes = extractor(file_path, content, repo_name)
+                routes = extractor(file_path, content, repo_name, base_dir)
                 self.routes.extend(routes)
             except Exception as e:
                 logger.debug(f"Route extraction failed for {file_path}: {e}")
 
         # MQ pattern extraction (language-agnostic)
         try:
-            mq_routes = extract_mq_routes(file_path, content, repo_name)
+            mq_routes = extract_mq_routes(file_path, content, repo_name, base_dir)
             self.routes.extend(mq_routes)
         except Exception as e:
             logger.debug(f"MQ route extraction failed for {file_path}: {e}")
