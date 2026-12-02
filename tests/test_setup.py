@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml  # type: ignore[import-untyped]
 from click.testing import CliRunner
 
 from codewiki.cli.commands.setup import setup
@@ -38,6 +39,17 @@ def _fix_lang(monkeypatch):
 
 def _read_mcp_json(repo):
     return json.loads((repo / ".mcp.json").read_text(encoding="utf-8"))
+
+
+def _write_project_schema(repo: Path, data: dict) -> Path:
+    path = repo / "repowiki" / "schema.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def _section_titles(value) -> list[str]:
+    return [item if isinstance(item, str) else item["title"] for item in value]
 
 
 # ---------------------------------------------------------------------------
@@ -130,6 +142,54 @@ def test_setup_mcp_json_invalid_json_hard_fails(tmp_path):
     assert (tmp_path / ".mcp.json").read_text(encoding="utf-8") == "{ not json"
     # skill 段不受 mcp 段失败影响，仍成功
     assert (tmp_path / ".trae" / "skills" / "codewiki-setup" / "SKILL.md").is_file()
+
+
+def test_setup_schema_sync_adds_missing_but_preserves_legacy_sections(tmp_path):
+    legacy = ["Architecture Overview", "Component Responsibilities", "Cross-References"]
+    path = _write_project_schema(
+        tmp_path,
+        {
+            "lint": {"high_impact_threshold": 7},
+            "page_types": {"module": {"required_sections": legacy}},
+        },
+    )
+
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path)])
+
+    assert result.exit_code == 0, result.output
+    assert "[schema]" in result.output
+    assert "[updated]" in result.output
+    schema = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert schema["lint"]["high_impact_threshold"] == 7
+    assert schema["lint"]["documentation_depth"]["enabled"] is True
+    assert schema["lint"]["page_degeneration"]["enabled"] is True
+    assert _section_titles(schema["page_types"]["module"]["required_sections"]) == legacy
+
+
+def test_setup_upgrade_schema_flag_replaces_known_legacy_sections(tmp_path):
+    legacy = ["Architecture Overview", "Component Responsibilities", "Cross-References"]
+    path = _write_project_schema(
+        tmp_path,
+        {"page_types": {"module": {"required_sections": legacy}}},
+    )
+
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path), "--upgrade-schema"])
+
+    assert result.exit_code == 0, result.output
+    schema = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert len(schema["page_types"]["module"]["required_sections"]) == 8
+
+
+def test_setup_invalid_schema_fails_without_rewriting(tmp_path):
+    path = tmp_path / "repowiki" / "schema.yaml"
+    path.parent.mkdir()
+    path.write_text("lint: [unterminated", encoding="utf-8")
+
+    result = CliRunner().invoke(setup, ["--repo-path", str(tmp_path)])
+
+    assert result.exit_code != 0
+    assert "schema" in result.output
+    assert path.read_text(encoding="utf-8") == "lint: [unterminated"
 
 
 # ---------------------------------------------------------------------------
