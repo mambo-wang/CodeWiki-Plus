@@ -2652,7 +2652,7 @@
 {"t": "hit", "doc": "wiki/modules/MCP_Tools_Dependency.md", "at": "2026-12-01", "n": 2}
 {"t": "hit", "doc": "notes/2026-11-29-write-guard-enforce-下更新既有页必须走-view-repo-file-加-edit-doc-file.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "notes/2026-10-21-codewiki-mcp-工具必须显式传-repo-path缺省时-list-tasks-返回空set-session.md", "at": "2026-12-01", "n": 3}
-{"t": "hit", "doc": "notes/2026-10-31-skill-creator-增加技能包-scripts-资产通道15-项设计决策全部定案.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-10-31-skill-creator-增加技能包-scripts-资产通道15-项设计决策全部定案.md", "at": "2026-12-01", "n": 2}
 {"t": "hit", "doc": "notes/2026-09-07-硬编码中文常量承载可派生数据必然漂移i18n-集中化时应顺带根除.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "notes/2026-09-27-prompt-文案硬编码-registry-数量23-个再次出现用户已确认修复.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "notes/2026-11-27-ruby-analyzer-应保留命名空间与调用身份并保守推断接收者.md", "at": "2026-12-01", "n": 1}
@@ -2676,12 +2676,12 @@
 {"t": "hit", "doc": "wiki/modules/MCP_Prompts.md", "at": "2026-12-01", "n": 3}
 {"t": "hit", "doc": "notes/2026-12-01-知识聚合实操两坑write-doc-file-不覆盖已有场景块reject-退役前须核对源笔记确已落块.md", "at": "2026-12-01", "n": 2}
 {"t": "hit", "doc": "notes/2026-10-30-skillmd-正文的-get-promptname-调用块必须恒为英文-kebab.md", "at": "2026-12-01", "n": 1}
-{"t": "hit", "doc": "wiki/team-memory-fusion.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "wiki/team-memory-fusion.md", "at": "2026-12-01", "n": 2}
 {"t": "hit", "doc": "notes/2026-11-28-distill-conversations-自动触发是-doctrine触发永远显式边界的用户点名例外需观察误触发回退只.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "notes/2026-09-07-skill-candidate-hint-设计裁决进展蒸馏session-start-双提醒按主题去抖容量硬顶静音后台静.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "notes/2026-11-30-okf-落后断言修复须逐个核对产品行为区分测试落后改断言与产品缺陷修产品两种修法.md", "at": "2026-12-01", "n": 2}
 {"t": "hit", "doc": "wiki/modules/MCP_Tools_Knowledge.md", "at": "2026-12-01", "n": 5}
-{"t": "hit", "doc": "wiki/scenarios/任务记忆系统设计方法.md", "at": "2026-12-01", "n": 2}
+{"t": "hit", "doc": "wiki/scenarios/任务记忆系统设计方法.md", "at": "2026-12-01", "n": 3}
 {"t": "hit", "doc": "wiki/modules/MCP_Tools_Analysis.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "notes/2026-10-21-历史会话回填方法论走-handle-capture-conversation-正典路径先核-git-sync-模式与-t.md", "at": "2026-12-01", "n": 2}
 {"t": "hit", "doc": "wiki/modules/MCP_Tools_Quality.md", "at": "2026-12-01", "n": 5}
@@ -2698,3 +2698,12 @@
 {"t": "hit", "doc": "notes/2026-11-14-溯源审计脚本三个口径坑reject-reason-在顶层且中英并存空串链接严格与宽松解析.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "notes/2026-09-30-hook-命令硬编码-python-导致-macos-下-exit-127任务管理静默失效.md", "at": "2026-12-01", "n": 1}
 {"t": "hit", "doc": "wiki/modules/SharedConfig.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "wiki/scenarios/对话蒸馏管线与raw暂存区.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "wiki/modules/ConversationMemory.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-09-26-windows-无控制台宿主启动控制台程序会闪窗mcp-server-内-git-子进程用-create-no-wind.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "wiki/scenarios/技能提取与注入资产治理.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-09-26-ci-只做增量-lint本次变更的-py-文件本地-ruff-全量跑出的历史遗留错误不算回归.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-10-31-技能-skillmd-正文引用外部本机脚本导致不可移植linseer-案例.md", "at": "2026-12-01", "n": 1}
+{"t": "hit", "doc": "notes/2026-08-26-github-竞品分层调研tencentdb-agent-memory-为直接竞品llm-wiki-家族为理念源头.md", "at": "2026-12-01", "n": 1}
+{"t": "adopted", "doc": "wiki/modules/ConversationMemory.md", "at": "2026-12-01T20:24:19", "key": "iamwangbao-163-com/296bd45f93d34a51a8ba90f4d0043893"}
+{"t": "adopted", "doc": "wiki/scenarios/对话蒸馏管线与raw暂存区.md", "at": "2026-12-01T20:24:19", "key": "iamwangbao-163-com/296bd45f93d34a51a8ba90f4d0043893"}
