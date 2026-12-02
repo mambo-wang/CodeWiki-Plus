@@ -13,11 +13,13 @@ import click
 from codewiki.cli.utils.ide_config import IDE_SPECS, detect_ide_dirs, install_for_ide
 from codewiki.cli.utils.skill_sync import SkillSyncError, SkillSyncOptions, sync_repo
 from codewiki.mcp import i18n
+from codewiki.mcp.tools.schema_sync import sync_schema_defaults
 from codewiki.mcp.tools.workspace_bootstrap import (
     handle_add_workspace_repo,
     handle_init_workspace,
     redact_git_url,
 )
+from codewiki.mcp.tools.workspace_layout import default_output_dir
 from codewiki.utils.workspace_setup import (
     WorkspaceSetupError,
     is_legacy_multi_workspace,
@@ -286,6 +288,11 @@ def _run_workspace_stages(
 )
 @click.option("--update", is_flag=True, help="显式快进更新已登记业务仓；默认只校验不拉取")
 @click.option("--force", is_flag=True, help="允许覆盖被手工修改的 CodeWiki 托管内容")
+@click.option(
+    "--upgrade-schema",
+    is_flag=True,
+    help="显式把仍匹配历史默认值的 schema 章节升级为当前默认；默认只补缺失键",
+)
 @click.option("--workspace-only", is_flag=True, help="只执行多仓工作区初始化与业务仓克隆")
 @click.option(
     "--ide",
@@ -317,6 +324,7 @@ def setup(
     repos: tuple[str, ...],
     update: bool,
     force: bool,
+    upgrade_schema: bool,
     workspace_only: bool,
     ide: Optional[str],
     capture: Optional[str],
@@ -421,6 +429,37 @@ def setup(
         )
 
     if not workspace_only:
+        click.secho("\n[schema]", fg="blue")
+        try:
+            schema_result = sync_schema_defaults(
+                default_output_dir(repo),
+                upgrade_known_defaults=upgrade_schema,
+                dry_run=dry_run,
+            )
+            if schema_result.status == "missing":
+                click.echo(f"  [skip] {schema_result.path} (run analyze_repo to create it)")
+            elif schema_result.status == "invalid":
+                failures.append("schema")
+                detail = (
+                    schema_result.warnings[0] if schema_result.warnings else "invalid schema.yaml"
+                )
+                click.secho(f"  FAILED: {schema_result.path}: {detail}", fg="red")
+            else:
+                counts = []
+                if schema_result.added:
+                    counts.append(f"+{len(schema_result.added)} missing")
+                if schema_result.upgraded:
+                    counts.append(f"^{len(schema_result.upgraded)} upgraded")
+                suffix = f" ({', '.join(counts)})" if counts else ""
+                click.echo(f"  [{schema_result.status}] {schema_result.path}{suffix}")
+                for item in schema_result.preserved:
+                    click.echo(f"    preserved: {item}")
+                for warning in schema_result.warnings:
+                    click.echo(f"    warning: {warning}")
+        except Exception as exc:
+            failures.append("schema")
+            click.secho(f"  FAILED: {exc}", fg="red")
+
         click.secho("\n[hooks & capture]", fg="blue")
         try:
             _run_hook_segment(repo, selected_ide, selected_capture, dry_run, force=force)
