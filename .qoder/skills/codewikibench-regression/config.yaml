@@ -1,0 +1,43 @@
+skill_version: "3.0.0"
+
+# 本地评测 harness 与官方数据集（首次/换机器按 README 准备）
+harness_root: /Users/kirito/repos/_eval/codewikibench
+dataset_path: /Users/kirito/repos/_eval/codewikibench/codewikibench-dataset
+hf_dataset: anhnh2002/codewikibench
+
+# 各仓独立的固定 commit checkout；未列出的仓库按 repos_dir/<repo> 查找
+repo_checkouts:
+  ml-agents: /Users/kirito/repos/ml-agents
+repos_dir: /Users/kirito/repos
+
+# 必须先由用户多选；可把用户确认后的列表写在这里，或用 pipeline --repos 传入
+repos: []
+
+language: en
+gen_model: deepseek/deepseek-chat
+judge_model: deepseek/deepseek-chat
+
+thresholds:
+  score_drop: 2.0
+  theme_score_drop: 2.0
+  time_increase: 0.30
+  min_theme_leaves: 3
+
+# 生成入口因 harness 而异，必须保持 rubric-blind。
+# 占位符：{repo} {repo_url} {commit} {repo_dir} {run_dir} {docs_dir} {docs_tree_dir}
+#         {raw_score} {score_json} {harness_root} {version} {date} {python}
+commands:
+  # 示例：
+  # generate: [python, "{harness_root}/run_C_5.17.0.py", "--repo", "{repo_dir}", "--out", "{docs_dir}"]
+  generate: []
+  # 留空则默认：{python} {harness_root}/build_arm_docs.py --input {docs_dir} --output {docs_tree_dir}
+  convert: []
+  # 留空则默认：{python} {harness_root}/judge_arms.py --arm {run_dir} --output {raw_score}
+  # 判分输出必须是逐条 rubric 明细（list 或 {"rubrics": [...]}），否则无法生成主题维度。
+  judge: []
+
+theme:
+  # 判分明细/rubric 中显式主题字段优先（theme/category/topic/dimension/area/domain）
+  rules: scripts/theme_rules.json
+  # 可选：外部主题映射（path/requirements -> theme），例如另一线程导出的按主题映射
+  map: null
