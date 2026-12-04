@@ -21,10 +21,111 @@ from codewiki.mcp.workspace import SessionWorkspace
 from codewiki.src.config import (
     FIRST_MODULE_TREE_FILENAME,
     MODULE_TREE_FILENAME,
+    MODULE_SUMMARIES_FILENAME,
     meta_join,
 )
 
 logger = logging.getLogger(__name__)
+
+# Dependency-summary injection budget (ticket 02): per-module cap and total
+# cap in characters (~4 chars/token). Excess dependencies are truncated in
+# processing-order position (near dependencies first).
+_MODULE_SUMMARY_CHAR_CAP = 800
+_MODULE_SUMMARY_TOTAL_CHAR_CAP = 6000
+
+
+def _load_module_summaries(output_dir: str | _Path) -> dict[str, str]:
+    """Read persisted module summaries (module name → summary text).
+
+    Missing file or malformed JSON degrades to an empty mapping — summary
+    injection is best-effort by design (ticket 02: missing → crosslinks-only).
+    """
+    path = meta_join(str(output_dir), MODULE_SUMMARIES_FILENAME)
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return {str(k): str(v) for k, v in data.items() if isinstance(v, str)}
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def _build_dependency_summaries(
+    module_tree: dict[str, Any],
+    summaries: dict[str, str],
+    components: dict[str, Any] | None = None,
+) -> dict[str, list[dict[str, str]]]:
+    """Map each module to the persisted summaries of its dependencies.
+
+    Dependency edges come from the same source as crosslink injection
+    (``_inject_crosslinks`` in doc_writer.py): component-level ``depends_on``
+    aggregated to module level via the tree's component→module ownership.
+    ``components`` is the session's component registry (id → node with
+    ``depends_on``); when absent the result is empty (degrade gracefully).
+    """
+    result: dict[str, list[dict[str, str]]] = {}
+    if not summaries or not components:
+        return result
+
+    # Inverted index: component id → module name (same walk as crosslinks).
+    # Ownership is unique per save_module_tree contract; when a component is
+    # listed by both a parent and its child, the parent wins (first-walk
+    # setdefault) — matching the tree's top-down display semantics.
+    comp_to_module: dict[str, str] = {}
+
+    def _index(tree: dict[str, Any]) -> dict[str, list[str]]:
+        """Return module name → its component ids (flat across children)."""
+        ownership: dict[str, list[str]] = {}
+        for name, info in tree.items():
+            ids = info.get("components", [])
+            if isinstance(ids, list):
+                ownership[name] = [str(c) for c in ids]
+                for cid in ownership[name]:
+                    comp_to_module.setdefault(cid, name)
+            children = info.get("children", {})
+            if isinstance(children, dict) and children:
+                for cname, cids in _index(children).items():
+                    ownership.setdefault(cname, cids)
+                    for cid in cids:
+                        comp_to_module.setdefault(cid, cname)
+        return ownership
+
+    ownership = _index(module_tree)
+
+    # Summary keys come from doc filenames (Path.stem, e.g. "MCP_Tools_Knowledge");
+    # module names may contain spaces. Normalize both sides for lookup.
+    def _norm(name: str) -> str:
+        return name.lower().replace(" ", "_")
+
+    norm_summaries = {_norm(k): v for k, v in summaries.items()}
+
+    for module_name, comp_ids in ownership.items():
+        deps: set[str] = set()
+        for cid in comp_ids:
+            node = components.get(cid)
+            if node is None:
+                continue
+            for dep_id in getattr(node, "depends_on", None) or ():
+                dep_mod = comp_to_module.get(str(dep_id))
+                if dep_mod and dep_mod != module_name:
+                    deps.add(dep_mod)
+        injected = []
+        total_chars = 0
+        for dep in sorted(deps):
+            text = norm_summaries.get(_norm(dep))
+            if not text:
+                continue
+            if len(text) > _MODULE_SUMMARY_CHAR_CAP:
+                text = text[:_MODULE_SUMMARY_CHAR_CAP] + "…"
+            # Check BEFORE appending so the total cap is never exceeded.
+            if total_chars + len(text) > _MODULE_SUMMARY_TOTAL_CHAR_CAP:
+                break
+            injected.append({"module": dep, "summary": text})
+            total_chars += len(text)
+        if injected:
+            result[module_name] = injected
+    return result
 
 
 def _get_processing_order(
@@ -549,6 +650,16 @@ def handle_get_processing_order(
 
     order = _get_processing_order(module_tree)
 
+    # Dependency-summary injection (ticket 02): attach persisted per-module
+    # summaries so the host can reference dependency API semantics when
+    # writing each module's documentation. Missing summaries → empty map
+    # (degrades to crosslinks-only, no behavior change).
+    dependency_summaries = _build_dependency_summaries(
+        module_tree,
+        _load_module_summaries(output_dir),
+        components=getattr(session, "components", None),
+    )
+
     # Write to workspace file
     order_file = None
     if workspace is not None:
@@ -568,6 +679,7 @@ def handle_get_processing_order(
     result = {
         "module_count": _count_modules(module_tree),
         "processing_order_file": order_file,
+        "dependency_summaries": dependency_summaries,
         "hint": "Read the processing_order.json file for the full leaf-first order.",
     }
     return json.dumps(result, indent=2, ensure_ascii=False)

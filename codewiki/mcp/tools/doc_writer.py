@@ -1193,6 +1193,37 @@ def _record_page_manifest(
         logger.debug("change plan op mark skipped", exc_info=True)
 
 
+def _save_module_summary(output_dir: str | Path, filename: str, summary: str) -> str | None:
+    """Ticket 02: persist a module's API summary to .meta/module_summaries.json.
+
+    Keyed by the module page's basename without extension (e.g. ``CLI_Commands``),
+    matching the module names used in the module tree. Best-effort: a failed
+    save must not fail the document write. Returns the persisted key or None.
+    """
+    key = Path(filename).stem
+    try:
+        from codewiki.src.config import MODULE_SUMMARIES_FILENAME, meta_join
+        from codewiki.src.store import atomic_write
+
+        path = Path(meta_join(str(output_dir), MODULE_SUMMARIES_FILENAME))
+        data: dict[str, str] = {}
+        if path.exists():
+            try:
+                with open(path, encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    data = {str(k): str(v) for k, v in loaded.items()}
+            except (OSError, ValueError):
+                logger.warning("module_summaries.json malformed; rewriting", exc_info=True)
+        data[key] = summary
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        return key
+    except Exception:
+        logger.warning("module summary save failed (non-fatal)", exc_info=True)
+        return None
+
+
 def _collect_wiki_terms(output_dir: Path, exclude: Path | None = None) -> dict[str, str]:
     """Build a {term_lower: slug} map from existing wiki pages.
 
@@ -1521,6 +1552,12 @@ async def handle_write_doc_file(
     page_type = arguments.get("page_type", "module")
     frontmatter_extra = arguments.get("frontmatter_extra") or None
     strict = bool(arguments.get("strict", False))
+    # Dependency-summary injection (ticket 02): optional 2-3 sentence API
+    # summary persisted to .meta/module_summaries.json for later modules'
+    # generation context (consumed by get_processing_order).
+    module_summary = arguments.get("summary")
+    if module_summary is not None and not isinstance(module_summary, str):
+        return json.dumps({"error": "summary must be a string."}, ensure_ascii=False)
 
     # Layout-aware write routing (ticket 04): under a centralized workspace,
     # module pages land in the wiki/modules/<repo>/ partition and shared-pool
@@ -1727,6 +1764,12 @@ async def handle_write_doc_file(
     # D2: record/refresh page baseline after the page reached final content.
     _record_page_manifest(output_dir, doc_path, session, filename, page_type, repo_path)
 
+    # Dependency-summary injection (ticket 02): persist the module's API
+    # summary so later modules (and get_processing_order) can reference it.
+    summary_saved = None
+    if module_summary is not None and page_type == "module":
+        summary_saved = _save_module_summary(output_dir, filename, module_summary)
+
     # Phase 3 (D15): stamp the code fingerprint onto the new page so the
     # NEXT overwrite can detect drift.  Best-effort; pages without local
     # analysis artifacts simply carry no fingerprint (skip-compare).
@@ -1748,6 +1791,8 @@ async def handle_write_doc_file(
         "mermaid_validation": mermaid_result,
         "mermaid_auto_fixes": mermaid_fixes,
     }
+    if summary_saved is not None:
+        result["summary_saved"] = summary_saved
     _attach_write_guard(
         result,
         guard_decision,

@@ -140,3 +140,43 @@ HL-Mem 调研（docs/HL-Mem-调研与借鉴分析.md，基线 v1.1.7/aa5d0688）
 六参考项目（hl_mem/claude-mem/mem0/CBM/OpenViking/teamai-cli）存储与压缩机制对比已完成，产出 repowiki/wiki/queries/参考项目记忆存储与压缩机制对比-2026-09.md。要点：①「压缩」四分类（写入时/归纳式/上下文预算/衰减）不可混用；②全场只有 teamai-cli self 模式与本仓一样知识随业务仓 git 版本化；③OpenViking merge_policy 与本仓 Doctrine 合并纪律几乎逐句对应（独立收敛互证）；④HL-Mem Mental Model 归纳 ⇔ compact_task_memories 同一形态。
 
 **重要修正（作废一条转注）**：整体调研报告 deferred #10「CBM workspace manifest 审批键」系误读——CBM 的 workspace manifest 实为 Rust Cargo.toml workspace 清单（跨 crate 导入解析，pass_lsp_cross.c:478-488），与审批/多仓无关。此前转注到「多仓工作区」任务的这条参考已失效，实施多仓工作区时勿再消费该参考。
+
+### 2026-12-03 10:09 #g7i4
+
+完成未覆盖竞品六项调研（PorunC/CodeWiki、codealmanac、ai-doc-gen、AutoDocs、open-repo-wiki、autodoc），报告落盘 docs/未覆盖竞品六项调研报告-2026-12.md。核心结论：P0 借鉴两项——PorunC 的增量更新管线（git diff→受影响模块→局部重生成）与 AutoDocs 的 DAG 分层并行摘要（SCC 缩点+拓扑分层+依赖摘要注入）；P1 为 codealmanac 健康度视图驱动维护队列与 lite 模式；P2 为检索图扩展与 wiki 派生 agent 规则文件。open-repo-wiki 已归档、autodoc 停更两年，均不借。六项目无一具备知识飞轮能力，我们的差异化护城河确认。
+
+### 2026-12-03 17:31 #0utk
+
+wayfinder 地图已建：.scratch/competitor-adoption-2026-12/map.md，5 张决策票（01 跨模块 stale 传播、02 依赖摘要注入、03 健康度维护队列、04 lite 模式、05 宿主导并行）。Charting 裁决：Q1(b) 筛选+落地路径；Q2(b) P0/P1 开票、P2/P3 留雾区；Q3(c) 跨模块传播替代符号级传播（SQLite 缓存已覆盖符号级收益主体）；Q4(c) 摘要注入先行、05 票为后续并行协议设计。下一步：按 01→02→04→03→05 顺序逐票解决。
+
+### 2026-12-03 19:25 #byi2
+
+01 票（跨模块 stale 传播）设计定案并关闭：①触发条件=reason 区分制，牵连模块标 dependent_stale（区别于 changed_files/stale_page），宿主按 reason 排序；②传播深度=1 跳+父级联（复用 _parent_keys cascade），传递闭包不追、二跳靠 lint_wiki 兜底；③数据源=build_dependency_graph 落盘时顺带产出模块级聚合图 module_dependency_graph.json，build_plan 只消费聚合图；④执行语义=op extra 注入 triggered_by + triggered_by_changed_files，宿主聚焦检查引用而非全量重写；⑤测试=A→B→C fixture 单测 + 本仓真实 .meta 数据回放（传播覆盖率 ≤30% 防爆炸）。下一步：02 票（依赖摘要注入）。
+
+### 2026-12-03 19:40 #29ze
+
+02 票（依赖摘要注入）设计定案并关闭：①摘要为管线产物——generate_module_documentation 契约加 summary 字段（2-3 句 API 语义摘要），save 落盘 .meta/module_summaries.json；②工具内组装注入，摘要缺失降级为 crosslinks-only（渐进增强零破坏）；③双限预算：单模块 200 / 总 1500 token，超出按拓扑距离近依赖优先截断；④循环依赖零特殊处理——串行下先生成者摘要自然可被后生成者引用；⑤prompts.py 指引同步更新。下一步：04 票（lite 模式）。
+
+### 2026-12-03 20:28 #ybhi
+
+04 票（lite 模式）关闭（dropped）：代码核对推翻票的前提——analyze_repo 本身已无 LLM（analysis.py:4 docstring），PorunC 的 lite 成立是因为其管线内置 LLM，我们 LLM 外置架构下“跳过 LLM”是空集；CI diff 用现有确定性产物即可。唯一真缺口（目录聚类树作为聚类起点）转注 01 票。地图进度：01/02 设计定案关闭，04 dropped，剩 03 健康度队列、05 宿主导并行（02 已关，05 可毕业）。
+
+### 2026-12-03 21:28 #f72y
+
+03 票（健康度维护队列）设计定案并关闭：①交付形态=扩展 lint_wiki 返回加 maintenance_queue 字段（页面聚合+健康分排序+修复动作建议），不新建工具；②页面评分复用全局模型按页聚合（error -10/warning -3/info -1，与 wiki_lint.py:3223-3232 同构），维度加权留作后续调优；③修复动作=检查项静态映射（fix_action 模板与 _CHECK_RUNNERS 注册表同处定义）；④队列只建议不执行，lint 保持只读契约；⑤测试=fixture 单测+本仓 repowiki 真实回放。地图进度：01/02/03 设计定案关闭，04 dropped，剩 05 宿主导并行待毕业评估。
+
+### 2026-12-03 21:39 #n2d4
+
+05 票（宿主导并行）毕业评估后暂缓回雾区：02 落地前无实测数据支撑协议设计（违反「先实测再下结论」），再入场条件=01/02 实现落地后实测串行生成质量与耗时。设计上下文封存于票内。地图收整完毕：01/02/03 设计定案关闭、04 dropped、05 暂缓，地图 status=closed。下一步：三张定案票可拆实现工单进入排期（建议顺序 01→02→03，01 与 02 正交可并行）。
+
+### 2026-12-04 11:47 #o7ki
+
+特性价值复评（2026-12-04）：①01 跨模块 stale 传播降级回雾区——真实案例核查（note_query.py 分页切片属模块内变更，现有机制已覆盖）证伪“跨模块失真高频”假设，lint_wiki stale_refs/stale_evidence 已事后兜底，再入场条件=lint 实际报出跨模块失真案例；②02 依赖摘要注入维持 P0——高频（每次生成）+结构性口径漂移+双竞品验证；③03 健康度队列保留但瘦身——交付重点改为页面聚合队列+fix_action，健康分降为内部排序依据。当前可实施：02（P0）→03（P1）。
+
+### 2026-12-04 16:09 #m9vf
+
+02/03 票实现完成（2026-12-04）：①02 依赖摘要注入——write_doc_file 加 summary 参数落盘 .meta/module_summaries.json，get_processing_order 返回 dependency_summaries（组件 depends_on+模块树归属聚合，单模块 800/总 6000 字符预算），USER_PROMPT 加 DEPENDENCY_SUMMARIES 注入块，LEAF_SYSTEM_PROMPT WORKFLOW 教宿主产出 summary；②03 健康度维护队列——lint_wiki 返回加 maintenance_queue（按 file 聚合、健康分排序、14 个 check 的 fix_action 静态映射、repo 级 issue 归 <repo>）。测试 87 项全绿（含 22 项新增单测）。实现中修复一个自引入回归：_save_module_summary 插入时截断了 _record_page_manifest 的 job ledger 段导致 close_session 误报 degraded。
+
+### 2026-12-04 18:09 #h0ok
+
+OCR 审查完成（12/12 文件覆盖）：0 Critical/High、2 Medium（已修复：①_build_dependency_summaries 总预算改为 append 前检查+O(1) 累计，不再超出 6000 字符上限；②_index 归属语义加注释）、3 Low（保持现状：排序稳定性、非 module 页 summary 静默忽略、空 entries 防御）。修复后 22 项单测全绿。schema.yaml 等 repowiki 数据文件确认为上一会话 analyze_repo 重生成产物，非本次改动。02/03 票实现+审查+修复全部完成，可提交。

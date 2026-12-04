@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "skill_version": "3.0.0",
+  "version": "5.17.0",
+  "arm": "C",
+  "target": "ml-agents@4cf2f49",
+  "repo": "ml-agents",
+  "repo_url": "https://github.com/Unity-Technologies/ml-agents",
+  "commit": "4cf2f49",
+  "date": "2026-12-03",
+  "weighted_score": 61.95,
+  "coverage": "25/46",
+  "strict": "18/46",
+  "covered_leaves": 25,
+  "leaves": 46,
+  "strict_leaves": 18,
+  "error_leaves": null,
+  "missing_leaves": null,
+  "pages": 14,
+  "chars": 175725,
+  "duration_s": 485.2,
+  "tokens": 187399,
+  "model": "deepseek-chat",
+  "judge": "deepseek/deepseek-chat",
+  "repos": [
+    "ml-agents"
+  ],
+  "aggregation": "single_repo",
+  "by_repo": {
+    "ml-agents": {
+      "schema": 2,
+      "version": "5.17.0",
+      "repo": "ml-agents",
+      "repo_url": "https://github.com/Unity-Technologies/ml-agents",
+      "commit": "4cf2f49",
+      "target": "ml-agents@4cf2f49",
+      "date": "2026-12-03",
+      "weighted_score": 61.95,
+      "coverage": "25/46",
+      "strict": "18/46",
+      "covered_leaves": 25,
+      "leaves": 46,
+      "strict_leaves": 18,
+      "error_leaves": null,
+      "missing_leaves": null,
+      "pages": 14,
+      "chars": 175725,
+      "duration_s": 485.2,
+      "tokens": 187399,
+      "model": "deepseek-chat",
+      "judge": "deepseek/deepseek-chat",
+      "by_theme": null,
+      "by_theme_status": "unavailable"
+    }
+  },
+  "by_theme": null,
+  "by_theme_status": "unavailable",
+  "by_theme_note": "5.17.0 基线只保存了汇总分，没有逐条判分明细，无法在不重跑判分的前提下补出主题维度；by_theme 如实标记为 unavailable，不补造。用新版 skill 跑出的 score.json（含逐条明细）存档为 latest 后，主题维度即可对比；也可用 summarize.py --theme-map 从外部主题映射重建本基线。",
+  "notes": [
+    "官方 46 条 rubric，官方分层加权计分，单一 DeepSeek judge（deepseek-chat）。",
+    "error_leaves/missing_leaves 为 null：旧基线未记录这两项，不补造。"
+  ]
+}

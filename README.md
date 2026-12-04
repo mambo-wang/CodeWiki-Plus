@@ -65,7 +65,7 @@ CodeWiki-Plus 是一个由 AI IDE（CodeBuddy、Qoder、Trae 等）自身模型�
 
 实际上，CodeWiki 的核心工具链——AST 解析、依赖图、Mermaid 校验——完全不需要 LLM。真正需要 LLM 智能的 4 个环节（模块聚类、文档撰写、子模块递归、总览合成），恰好是 AI IDE 的 Agent 最擅长做的事情。
 
-因此，我们将 CodeWiki 的 MCP Server 从"黑盒式一键生成"拆分为**53 个细粒度工具**，让它退化为纯工具链服务器。AI IDE 的 Agent 通过 MCP 协议调用这些工具，用自己的推理能力完成全部文档生成工作：
+因此，我们将 CodeWiki 的 MCP Server 从"黑盒式一键生成"拆分为**54 个细粒度工具**，让它退化为纯工具链服务器。AI IDE 的 Agent 通过 MCP 协议调用这些工具，用自己的推理能力完成全部文档生成工作：
 
 ```
 改造前：
@@ -81,7 +81,7 @@ CodeWiki-Plus 是一个由 AI IDE（CodeBuddy、Qoder、Trae 等）自身模型�
 | 能力维度 | 上游 CodeWiki | CodeWiki-Plus |
 |----------|--------------|---------------|
 | LLM 配置 | 必须自行配置 API Key | 零配置，IDE 自身模型驱动 |
-| 生成模式 | 黑盒一键生成 | 53 个细粒度工具，Agent 全程可控 |
+| 生成模式 | 黑盒一键生成 | 54 个细粒度工具，Agent 全程可控 |
 | 文档质量 | 通用描述 | Evidence-Based 断言（代码引用 + 置信度） |
 | 生成效率 | 所有组件同等处理 | 代码路由分类，boilerplate 仅保留签名 |
 | 上下文精度 | 模块内组件 | BFS 1-hop 调用图扩展 + 约束索引表 |
@@ -111,10 +111,22 @@ CodeWiki-Plus 是一个由 AI IDE（CodeBuddy、Qoder、Trae 等）自身模型�
 pip install codewiki-plus
 ```
 
+如果 `pip` 不在 PATH 中，改用：
+
+```bash
+python -m pip install --upgrade codewiki-plus
+```
+
 验证安装：
 
 ```bash
 codewiki --version
+```
+
+如果命令行入口脚本未进入 PATH，改用：
+
+```bash
+python -m codewiki --version
 ```
 
 > **开发者选项**：如需从源码开发（获取最新未发布改动），推荐使用 [uv](https://docs.astral.sh/uv/) 按 `uv.lock` 精确复现开发环境（`pyproject.toml:106` `tool.uv.default-groups = ["dev"]` 已包含 dev 工具）：
@@ -136,6 +148,35 @@ codewiki --version
 >
 > 已有克隆默认只校验 `origin`；`--update` 仅对干净工作区执行 `fetch origin` + `merge --ff-only @{upstream}`。`--force` 只覆盖被修改的托管 AGENTS/MCP/hook/skill 内容，不删目录、不重置 Git、不切换布局、不 commit/push。不在克隆 URL/登记配置中保存 token，日志脱敏；setup/bootstrap 不自动分析代码或生成 Wiki。`--lang zh|en` 设置技能与 MCP 语言，`--dry-run` 仅预览。生成的 MCP 解释器按平台选择（Windows `python`，macOS/Linux `python3`）。以下为手工等价步骤。
 
+**命令行安装与初始化**
+
+安装完成后，可直接用 CLI 完成首次接线：
+
+```bash
+# 当前项目作为单仓工作区
+codewiki setup --mode single
+
+# 指定项目目录（适合脚本或 CI 调用）
+codewiki setup --repo-path /path/to/project --mode single
+
+# 多仓工作区：初始化根目录并登记、克隆业务仓
+codewiki setup --repo-path /path/to/workspace --mode multi \
+  --repo https://github.com/org/repo-a.git \
+  --repo https://github.com/org/repo-b.git
+
+# 多仓工作区：只初始化，不登记业务仓
+codewiki setup --repo-path /path/to/workspace --mode multi
+
+# 只预览计划，不写盘、不克隆、不初始化 Git
+codewiki setup --repo-path /path/to/workspace --mode multi --dry-run
+```
+
+如果 `codewiki` 命令不在 PATH 中，把上面的 `codewiki setup` 替换为 `python -m codewiki setup`。
+
+- `--repo` 不是必填项，可重复传入；首次可以只初始化工作区，后续再通过 `codewiki setup --repo <URL>` 或 `add_workspace_repo` 追加登记。
+- `--layout` 不是必填项；新多仓工作区默认 `centralized`，存量无配置多仓默认 `colocated`，已经保存过布局的工作区不能原地切换。
+- setup 只负责安装后的工作区确认、hook/采集接线、`.mcp.json` 合并和技能快照刷新，不会自动分析代码或生成 Wiki。
+
 在 CodeBuddy 的 MCP 设置中添加以下配置（通常在设置界面的"工具"或"MCP"板块）：
 
 ```json
@@ -151,7 +192,7 @@ codewiki --version
     }
 ```
 
-配置完成后，CodeBuddy 的 MCP 工具列表中应出现 `codewiki` 相关的 53 个工具。
+配置完成后，CodeBuddy 的 MCP 工具列表中应出现 `codewiki` 相关的 54 个工具。
 
 #### 环境变量配置
 
@@ -237,6 +278,13 @@ pip install --upgrade codewiki-plus
 codewiki setup
 ```
 
+如果 `pip` 或 `codewiki` 不在 PATH 中，改用：
+
+```bash
+python -m pip install --upgrade codewiki-plus
+python -m codewiki setup
+```
+
 重跑 `codewiki setup` 是幂等的：它会自动刷新 `codewiki-*` 技能快照、AGENTS.md 中由 CodeWiki 托管的标记块（任务记忆引导段与「CodeWiki LLM Wiki」使用段）以及 hook 接线，使这些内容与安装的包版本对齐。被手工修改过的托管内容会被拦下并提示——确认放弃手工改动请加 `--force` 覆盖。多仓工作区的 AGENTS.md 由 `init_workspace` 在 setup 的 multi 流程中刷新。
 
 生成的文档结构：
@@ -315,14 +363,15 @@ repowiki/
 | `get_prompt` | 获取各阶段的提示词模板（含 23 种 prompt_type） |
 | `close_session` | 关闭会话释放资源，构建 BM25 索引 + wikilink 图谱，写入生成元数据 |
 
-**知识管理（13 个）：**
+**知识管理（14 个）：**
 
 | 工具 | 用途 |
 |------|------|
 | `query_wiki` | BM25 全文搜索 + wikilink 图谱多跳扩展 + **渐进式阅读**（mode=overview/directory/detail）；返回 source_type 与 confidence 标注；默认过滤 shadow 资产（`include_shadow` 显式开启） |
 | `ingest_note` | 将开发笔记归档到 notes/，支持 8 种类型 + aliases + source_ref；默认写入 draft 状态（置信 weak，检索带 [unconfirmed] 前缀） |
 | `confirm_note` | 将 draft 笔记升级为 stable（写 verified 审核事件）；可带 evidence（test_ref/commit_ref/reviewed_by）升 strong 置信 |
-| `reject_note` | 否决笔记（降为 deprecated，置信降 shadow，默认不再被检索返回） |
+| `reject_note` | 评审拒绝笔记：文件软删除移入 `repowiki/.trash/`（reject_reason 写入副本 frontmatter 供审计），搜索索引与 index.md 同步清理 |
+| `retire_note` | 退役笔记（被场景块吸收/被取代/过时）：文件保留 notes/ 标记 deprecated + 置信降 shadow，从检索剔除但保留溯源链；吸收退役约定 reason='consolidated into <场景块标题>' |
 | `batch_set_status` | 批量流转笔记状态（确认/否决多条笔记一次完成） |
 | `stamp_evidence` | 为页面断言补盖证据戳（Evidence-Based 审计链） |
 | `ingest_source` | 导入第三方文档到 `raw/sources/`，注册到 `source_registry.json` |
@@ -340,7 +389,7 @@ repowiki/
 | `consolidate_notes` | 把已确认笔记归纳为 L2 场景块（wiki/scenarios/，Mode C prepare/submit，带容量门控与处置审计） |
 | `refresh_doctrine` | 从共识笔记刷新团队工作方式共识（L3 doctrine.md） |
 | `flag_conflict` | 声明两条笔记矛盾（顶级 conflicts/ 案卷，手动声明幂等，ADR-0007） |
-| `adjudicate_conflict` | 裁决冲突案卷（keep_a / keep_b / coexist / reject，复用 reject_note 原语） |
+| `adjudicate_conflict` | 裁决冲突案卷（keep_a / keep_b / coexist / reject，败方复用 retire_note 退役原语） |
 
 **质量保障（2 个）：**
 
@@ -484,7 +533,8 @@ LLM 发现跨功能约束
   → query_wiki 返回时标注 [unconfirmed]
   → 研发确认：confirm_note → 升级为 stable，记录 verified 审核事件
       └ 带证据确认（test_ref/commit_ref/reviewed_by）→ 置信升 strong
-  → 研发否决：reject_note → 标记 deprecated、置信降 shadow，默认不再被搜索返回（保留记录）
+  → 研发否决：reject_note → 文件软删除移入 .trash/（reject_reason 留档审计）
+  → 研发退役：retire_note → 标记 deprecated、置信降 shadow，从检索剔除但保留溯源链
 ```
 
 检索排序叠加置信权重（strong +0.10 / weak 0 / shadow −0.30）；`wiki_stats` 的 confidence 段监控 strong 占比（北极星指标 >60%）。使用侧还有第三环信号——**outcome 遥测**：任务收尾时 `report_outcome` 报告成败，失败用例自动进入蒸馏提示（negative_examples），让「用错的知识」在新知识提取时被规避。
@@ -904,9 +954,10 @@ CodeWiki-Plus 的核心工具链（Tree-sitter AST 解析、依赖图构建、�
 - [codebase-memory-mcp](https://github.com/nicobailon/codebase-memory-mcp) — SQLite 持久化缓存架构、跨会话复用、三层降级模式
 - [nashsu/llm_wiki](https://github.com/nashsu/llm_wiki) — 结构化知识层设计、页面类型路由、交叉链接
 - [Tencent/WeKnora](https://github.com/Tencent/WeKnora) — 外部文档管理、文档健康检查、自适应分块思路
+- [TencentCloud/TencentDB-Agent-Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory) — 团队记忆融合（从对话中提取可检索经验的蒸馏思路）
 - [CodingHub](https://github.com/mambo-wang/CodingHub) — MCP Server 最佳实践（instructions / prompts / resources）
 
-我们在上游基础上将 MCP Server 从黑盒模式拆分为 **53 个细粒度工具**，并新增结构化 Wiki、Evidence-Based 断言、代码路由分类、知识飞轮（OKF v0.2 + 置信分层 + 冲突治理 + 使用结果信号）、渐进式阅读、方法级增量检测、monorepo 跨服务分析、团队记忆融合（采集 → 蒸馏 → 归纳 → 技能编译）、任务记忆（条目级检索 + 自动压缩）等能力。
+我们在上游基础上将 MCP Server 从黑盒模式拆分为 **54 个细粒度工具**，并新增结构化 Wiki、Evidence-Based 断言、代码路由分类、知识飞轮（OKF v0.2 + 置信分层 + 冲突治理 + 使用结果信号）、渐进式阅读、方法级增量检测、monorepo 跨服务分析、团队记忆融合（采集 → 蒸馏 → 归纳 → 技能编译）、任务记忆（条目级检索 + 自动压缩）等能力。
 
 上游论文：[CodeWiki: Evaluating AI's Ability to Generate Holistic Documentation for Large-Scale Codebases](https://arxiv.org/abs/2510.24428)
 
@@ -944,7 +995,7 @@ The original CodeWiki is an excellent repository-level documentation framework. 
 
 In practice, CodeWiki's core toolchain—Tree-sitter AST parsing, dependency graph construction, topological sorting, and Mermaid validation—does not need an LLM at all. The 4 stages that do require LLM intelligence (module clustering, document writing, sub-module recursion, and overview synthesis) are exactly what AI IDE Agents excel at.
 
-We refactored CodeWiki's MCP Server from a "one-click black box" into **53 fine-grained tools**, turning it into a pure toolchain server. The AI IDE's Agent calls these tools via MCP and uses its own reasoning to complete all documentation work:
+We refactored CodeWiki's MCP Server from a "one-click black box" into **54 fine-grained tools**, turning it into a pure toolchain server. The AI IDE's Agent calls these tools via MCP and uses its own reasoning to complete all documentation work:
 
 ```
 Before:
@@ -960,7 +1011,7 @@ After:
 | Dimension | Upstream CodeWiki | CodeWiki-Plus |
 |-----------|------------------|---------------|
 | LLM config | Must configure API key | Zero-config, IDE model driven |
-| Generation mode | Black-box one-click | 53 fine-grained tools, full Agent control |
+| Generation mode | Black-box one-click | 54 fine-grained tools, full Agent control |
 | Doc quality | Generic descriptions | Evidence-Based assertions (code quotes + confidence) |
 | Generation efficiency | All components equal | Code routing: boilerplate gets signature-only |
 | Context precision | Intra-module components | BFS 1-hop call graph + constraint index table |
@@ -990,10 +1041,22 @@ After:
 pip install codewiki-plus
 ```
 
+If `pip` is not on PATH, use:
+
+```bash
+python -m pip install --upgrade codewiki-plus
+```
+
 Verify:
 
 ```bash
 codewiki --version
+```
+
+If the installed CLI entry point is not on PATH, use:
+
+```bash
+python -m codewiki --version
 ```
 
 > **For developers** (latest unreleased changes) — [uv](https://docs.astral.sh/uv/) is recommended to reproduce the dev environment exactly as locked by `uv.lock` (`tool.uv.default-groups = ["dev"]` includes dev tools):
@@ -1014,6 +1077,35 @@ codewiki --version
 > New multi-repo workspaces default to `centralized` (knowledge under `<workspace>/repowiki`; independent business clones at `<workspace>/<repo>/`, with no new in-repo repowiki). Pass `--layout colocated` for per-repo repowikis. Existing multi-repo workspaces without config default to `colocated`, backfill the config, and are not migrated in place. The `bootstrap.sh/ps1` registration tables are the business-repo source of truth; after cloning the root repo, a new member runs setup or bootstrap to fill in missing clones. Re-runs are idempotent: successful steps are never rolled back and failures can be retried; MCP init/add clone/update failures return `partial` plus `errors` while keeping registrations, and CLI setup reports partial failure.
 >
 > Existing clones are origin-validated only by default; `--update` runs `fetch origin` + `merge --ff-only @{upstream}` only for clean working trees. `--force` overwrites only modified CodeWiki-managed AGENTS/MCP/hook/skill content; it never deletes directories, resets Git, switches layout, commits, or pushes. Do not store tokens in clone URLs or registration config, and logs redact sensitive URL fields. setup/bootstrap never analyze code or generate Wiki automatically. `--lang zh|en` sets skill/MCP language and `--dry-run` previews only. The generated MCP interpreter is platform-specific (`python` on Windows, `python3` on macOS/Linux). The steps below are the manual equivalent.
+
+**CLI install and initialization**
+
+After installation, complete first-time wiring from the command line:
+
+```bash
+# Wire the current project as a single-repo workspace
+codewiki setup --mode single
+
+# Target a specific project directory (useful for scripts or CI)
+codewiki setup --repo-path /path/to/project --mode single
+
+# Initialize a multi-repo workspace and register/clone business repos
+codewiki setup --repo-path /path/to/workspace --mode multi \
+  --repo https://github.com/org/repo-a.git \
+  --repo https://github.com/org/repo-b.git
+
+# Initialize a multi-repo workspace without registering business repos
+codewiki setup --repo-path /path/to/workspace --mode multi
+
+# Preview without writing files, cloning, or initializing Git
+codewiki setup --repo-path /path/to/workspace --mode multi --dry-run
+```
+
+If `codewiki` is not on PATH, replace `codewiki setup` with `python -m codewiki setup`.
+
+- `--repo` is optional and repeatable. The first run can initialize the workspace without any repo, and repos can be registered later with `codewiki setup --repo <URL>` or `add_workspace_repo`.
+- `--layout` is optional. New multi-repo workspaces default to `centralized`; existing unconfigured multi-repo workspaces default to `colocated`; once a layout is saved, it cannot be switched in place.
+- setup only confirms workspace mode, wires hooks/session capture, merges `.mcp.json`, and refreshes skill snapshots. It does not analyze code or generate Wiki content.
 
 Add the following to your CodeBuddy MCP settings:
 
@@ -1063,6 +1155,13 @@ pip install --upgrade codewiki-plus
 codewiki setup
 ```
 
+If `pip` or `codewiki` is not on PATH, use:
+
+```bash
+python -m pip install --upgrade codewiki-plus
+python -m codewiki setup
+```
+
 Re-running `codewiki setup` is idempotent: it refreshes the `codewiki-*` skill snapshots, the CodeWiki-managed marked blocks in AGENTS.md (task-memory guidance block and the "CodeWiki LLM Wiki" usage block), and hook wiring, keeping them aligned with the installed package version. Manually modified managed content is blocked with a hint — pass `--force` to overwrite if you accept losing your edits. For multi-repo workspaces, AGENTS.md is refreshed by `init_workspace` during setup's multi flow.
 
 ### MCP Tools
@@ -1095,14 +1194,15 @@ All tools require zero LLM config. The IDE Agent invokes them via MCP. The serve
 | `get_prompt` | Retrieve prompt templates (23 prompt_types) |
 | `close_session` | Close session, build BM25 index + wikilink graph, write metadata |
 
-**Knowledge Management (13):**
+**Knowledge Management (14):**
 
 | Tool | Purpose |
 |------|---------|
 | `query_wiki` | BM25 search + wikilink graph multi-hop + **progressive reading** (mode=overview/directory/detail); source_type and confidence annotation; shadow assets gated behind include_shadow |
 | `ingest_note` | File structured notes (8 types) with aliases + source_ref; default draft status (weak confidence, [unconfirmed] prefix in search) |
 | `confirm_note` | Promote draft note to stable (records a verified event); with evidence (test_ref/commit_ref/reviewed_by) promotes confidence to strong |
-| `reject_note` | Reject note (deprecated + shadow confidence, excluded from search by default) |
+| `reject_note` | Reject a draft after review: soft-delete the file into `repowiki/.trash/` (reject_reason stamped into the trashed copy for audit); search index and index.md cleaned up |
+| `retire_note` | Retire a note (absorbed into a scene block / superseded / outdated): keep the file in notes/ marked deprecated with shadow confidence, excluded from search but provenance preserved; absorption convention reason='consolidated into <scene title>' |
 | `batch_set_status` | Batch transition note statuses (confirm/reject multiple at once) |
 | `stamp_evidence` | Stamp evidence onto page assertions (Evidence-Based audit chain) |
 | `ingest_source` | Import third-party docs into `raw/sources/` |
@@ -1120,7 +1220,7 @@ All tools require zero LLM config. The IDE Agent invokes them via MCP. The serve
 | `consolidate_notes` | Consolidate confirmed notes into L2 scenario blocks (wiki/scenarios/, Mode C prepare/submit, capacity gating + disposition audit) |
 | `refresh_doctrine` | Refresh team working-conventions consensus (L3 doctrine.md) from consensus notes |
 | `flag_conflict` | Declare two notes contradictory (top-level conflicts/ case file, manual idempotent declaration, ADR-0007) |
-| `adjudicate_conflict` | Adjudicate a conflict case (keep_a / keep_b / coexist / reject, reuses the reject_note primitive) |
+| `adjudicate_conflict` | Adjudicate a conflict case (keep_a / keep_b / coexist / reject, the losing side reuses the retire_note primitive) |
 
 **Quality Assurance (2):**
 
@@ -1221,7 +1321,8 @@ LLM discovers cross-cutting constraint
   → query_wiki annotates [unconfirmed]
   → Developer confirms: confirm_note → promoted to stable, records a verified event
       └ with evidence (test_ref/commit_ref/reviewed_by) → confidence promoted to strong
-  → Developer rejects: reject_note → marked deprecated, confidence drops to shadow, excluded from search (record preserved)
+  → Developer rejects: reject_note → file soft-deleted into .trash/ (reject_reason kept for audit)
+  → Developer retires: retire_note → marked deprecated, confidence drops to shadow, excluded from search (provenance preserved)
 ```
 
 Retrieval ranking folds confidence weight (strong +0.10 / weak 0 / shadow −0.30); `wiki_stats` tracks the strong ratio as a north-star metric (>60%). A third usage signal closes the loop — **outcome telemetry**: `report_outcome` records whether using a doc led to success or failure at task wrap-up; recent failures feed distillation prompts (negative_examples) so the same misuse patterns are avoided when extracting new knowledge.
@@ -1339,6 +1440,7 @@ The core toolchain (Tree-sitter AST parsing, dependency graph, topological sort,
 - [codebase-memory-mcp](https://github.com/nicobailon/codebase-memory-mcp) — SQLite persistent cache, cross-session reuse
 - [nashsu/llm_wiki](https://github.com/nashsu/llm_wiki) — Structured knowledge layer, page type routing
 - [Tencent/WeKnora](https://github.com/Tencent/WeKnora) — External doc management, health checks
+- [TencentCloud/TencentDB-Agent-Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory) — Team memory fusion (distilling retrievable experience from conversations)
 - [CodingHub](https://github.com/mambo-wang/CodingHub) — MCP Server best practices
 
 Paper: [CodeWiki: Evaluating AI's Ability to Generate Holistic Documentation for Large-Scale Codebases](https://arxiv.org/abs/2510.24428)

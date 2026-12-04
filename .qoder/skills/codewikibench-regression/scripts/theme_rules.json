@@ -1,0 +1,63 @@
+{
+  "themes": ["架构", "功能", "运维", "构建部署", "安全", "测试", "性能"],
+  "unclassified": "未分类",
+  "rules": {
+    "架构": [
+      "architect", "component", "module", "subsystem", "sub-system", "layer",
+      "data flow", "dataflow", "event bus", "event-driven", "event stream",
+      "streaming", "websocket", "message passing", "design pattern", "dependenc",
+      "plugin", "extension point", "abstraction", "interface", "protocol",
+      "schema", "lifecycle", "state management", "state machine", "orchestrat",
+      "schedul", "dispatch", "event processing", "message bus", "routing",
+      "middleware", "framework", "core system", "system architecture",
+      "internal structure", "hierarch", "module tree", "workflow engine",
+      "execution engine", "runtime", "pluggable", "unified api"
+    ],
+    "功能": [
+      "feature", "functionality", "functional", "capabilit", "support",
+      "provide", "enable", "allow", "implement", "usage", "user guide",
+      "command", "\\bcli\\b", "\\bapi\\b", "endpoint", "integration",
+      "automation", "workflow", "task", "action", "agent", "tool",
+      "conversation", "chat", "\\bui\\b", "editor", "preview", "terminal",
+      "management", "create", "configur", "customiz", "option", "setting",
+      "\\bmode\\b", "webhook", "notification", "\\bsearch\\b", "query",
+      "trajectory", "history", "workspace"
+    ],
+    "运维": [
+      "operation", "\\bops\\b", "maintenance", "monitor", "observability",
+      "logging", "log management", "metric", "alert", "health check",
+      "healthcheck", "troubleshoot", "diagnos", "backup", "restore", "upgrade",
+      "migration", "scaling", "resource management", "service management",
+      "admin", "dashboard", "status", "incident", "recovery", "failover",
+      "retry", "rate limit", "pool", "tenant", "high availability"
+    ],
+    "构建部署": [
+      "build", "compile", "packag", "install", "setup", "set up", "deploy",
+      "ci/cd", "continuous integration", "continuous delivery", "container",
+      "docker", "image", "release", "versioning", "publish", "distribution",
+      "environment setup", "dependency installation", "makefile", "cmake",
+      "gradle", "maven", "\\bnpm\\b", "\\bpip\\b", "wheel", "artifact",
+      "registry", "kubernetes", "helm", "terraform", "provision", "reproducib"
+    ],
+    "安全": [
+      "security", "secure", "safety", "\\bauth\\b", "authentication",
+      "authorization", "permission", "access control", "\\brbac\\b",
+      "credential", "secret", "encrypt", "decrypt", "\\btls\\b", "\\bssl\\b",
+      "certificate", "vulnerab", "risk", "threat", "isolation", "approval",
+      "privacy", "sanitiz", "sql injection", "prompt injection",
+      "code injection", "command injection", "\\bxss\\b", "\\bcsrf\\b",
+      "audit", "whitelist", "allowlist", "sandbox"
+    ],
+    "测试": [
+      "\\btest", "benchmark", "evaluation", "\\beval\\b", "assert", "coverage",
+      "\\bqa\\b", "quality assurance", "fixture", "mock", "regression",
+      "test suite", "test case", "harness"
+    ],
+    "性能": [
+      "performance", "latency", "throughput", "cache", "caching", "optimi",
+      "scalab", "concurren", "parallel", "memory", "\\bcpu\\b", "\\bgpu\\b",
+      "speed", "efficien", "resource usage", "load balancing", "acceleration",
+      "bottleneck"
+    ]
+  }
+}

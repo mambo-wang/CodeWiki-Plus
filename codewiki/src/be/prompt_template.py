@@ -184,6 +184,10 @@ Rules:
 1. Analyze provided code components and module structure
 2. Explore dependencies between components if needed
 3. Generate complete {module_name}.md documentation file
+4. After writing the doc via `write_doc_file`, pass a 2-3 sentence API summary
+   in the `summary` parameter — it is persisted to .meta/module_summaries.json
+   and injected into later modules' generation context (dependency-summary
+   injection), keeping cross-module API descriptions consistent.
 </WORKFLOW>
 
 <AVAILABLE_TOOLS>
@@ -200,6 +204,11 @@ Generate comprehensive documentation for the {module_name} module using the prov
 {module_tree}
 </MODULE_TREE>
 * NOTE: You can refer the other modules in the module tree based on the dependencies between their core components to make the documentation more structured and avoid repeating the same information. Know that all documentation files are saved in the same folder not structured as module tree. e.g. [alt text]([ref_module_name].md)
+
+<DEPENDENCY_SUMMARIES>
+{dependency_summaries}
+</DEPENDENCY_SUMMARIES>
+* NOTE: The summaries above describe the API semantics of modules this module depends on (from get_processing_order's dependency_summaries field). Use them to keep cross-module API references consistent — do not contradict or re-derive them; link to the dependency's doc instead of duplicating details. If empty, proceed without this context.
 
 <CORE_COMPONENT_CODES>
 {formatted_core_component_codes}
@@ -535,12 +544,36 @@ EXTENSION_TO_LANGUAGE = {
 }
 
 
+def _format_dependency_summaries(
+    dependency_summaries: dict[str, list[dict[str, str]]] | None,
+) -> str:
+    """Render dependency summaries for USER_PROMPT injection (ticket 02).
+
+    Input shape matches get_processing_order's ``dependency_summaries``:
+    module name → list of ``{"module": ..., "summary": ...}``. Returns a
+    compact readable block; empty string when nothing to inject (degrades
+    to crosslinks-only behavior).
+    """
+    if not dependency_summaries:
+        return "(no dependency summaries available yet — proceed without them)"
+    lines: list[str] = []
+    for module, entries in dependency_summaries.items():
+        for entry in entries:
+            lines.append(f"- {entry.get('module', '?')}: {entry.get('summary', '')}")
+    return (
+        "\n".join(lines)
+        if lines
+        else "(no dependency summaries available yet — proceed without them)"
+    )
+
+
 def format_user_prompt(
     module_name: str,
     core_component_ids: list[str],
     components: Dict[str, Any],
     module_tree: dict[str, any],
     project_constraints: str = "",
+    dependency_summaries: dict[str, list[dict[str, str]]] | None = None,
 ) -> str:
     """
     Format the user prompt with module name and organized core component codes.
@@ -689,6 +722,7 @@ def format_user_prompt(
         formatted_core_component_codes=core_component_codes,
         module_tree=formatted_module_tree,
         project_constraints=constraints_block,
+        dependency_summaries=_format_dependency_summaries(dependency_summaries),
     )
     return prompt + call_context
 
