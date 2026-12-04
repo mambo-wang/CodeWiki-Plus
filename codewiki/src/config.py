@@ -11,6 +11,10 @@ DOCS_DIR = "docs"
 META_DIR = ".meta"
 FIRST_MODULE_TREE_FILENAME = "first_module_tree.json"
 MODULE_TREE_FILENAME = "module_tree.json"
+# Dependency-summary injection (2026-12 ticket 02): per-module API summaries
+# persisted by write_doc_file(summary=...) and consumed by
+# get_processing_order for cross-module context injection.
+MODULE_SUMMARIES_FILENAME = "module_summaries.json"
 OVERVIEW_FILENAME = "overview.md"
 # LLM Wiki constants
 SCHEMA_FILENAME = "schema.yaml"

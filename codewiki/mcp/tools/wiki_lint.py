@@ -3074,6 +3074,75 @@ _CHECK_RUNNERS: Dict[str, Any] = {
 }
 
 
+# Maintenance queue (ticket 03): static per-check fix-action templates.
+# Repair knowledge lives with the check definition — extend this map when
+# adding checks. Actions advise the host; lint stays read-only.
+_FIX_ACTION_TEMPLATES: Dict[str, str] = {
+    "stale_refs": "Fix the broken reference (update target or remove), then re-run lint_wiki.",
+    "broken_links": "Fix the link path or remove the link, then re-run lint_wiki.",
+    "orphan_pages": "Add an incoming link from a related page, or archive the page if obsolete.",
+    "no_outlinks": "Add cross-references to related pages for navigation.",
+    "stale_sources": "Update or remove the retracted-source reference.",
+    "stale_evidence": "Re-verify the code evidence (source changed since last check); update quotes/line refs.",
+    "overview_stale": "Regenerate overview.md to reflect changes in referenced modules.",
+    "superseded_pages": "Archive or remove the superseded page (see superseded_by).",
+    "unsupported_claims": "Add '> Evidence: `<code quote>` — <reason>' lines after unsupported assertions.",
+    "repetitive_content": "Deduplicate the overlapping content; link to the canonical page instead.",
+    "documentation_depth": "Expand the page to meet the depth contract (see suggestion).",
+    "page_degeneration": "Restore the degenerated page structure (see suggestion).",
+    "undocumented": "Document the high-impact component in its module page.",
+    "missing_aliases": "Add 'aliases' to the page's frontmatter.",
+}
+
+
+def _build_maintenance_queue(
+    issues: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Ticket 03: aggregate issues by page into a severity-sorted repair queue.
+
+    Each entry: {file, issue_count, by_severity, health_score, fix_actions}.
+    Health score reuses the global deduction model per page (error -10 /
+    warning -3 / info -1, floor 0) as the internal ordering signal — the
+    deliverable is the aggregated queue + fix actions, not the score itself.
+    Issues without a ``file`` (repo-level checks like cycles/coverage) are
+    grouped under "<repo>".
+    """
+    pages: Dict[str, Dict[str, Any]] = {}
+    for issue in issues:
+        page = str(issue.get("file") or "<repo>")
+        entry = pages.setdefault(
+            page,
+            {
+                "file": page,
+                "issue_count": 0,
+                "by_severity": {"error": 0, "warning": 0, "info": 0},
+                "health_score": 100,
+                "fix_actions": [],
+            },
+        )
+        entry["issue_count"] += 1
+        sev = str(issue.get("severity") or "info")
+        entry["by_severity"][sev] = entry["by_severity"].get(sev, 0) + 1
+        if sev == "error":
+            entry["health_score"] -= 10
+        elif sev == "warning":
+            entry["health_score"] -= 3
+        else:
+            entry["health_score"] -= 1
+        check = str(issue.get("check") or "")
+        action = _FIX_ACTION_TEMPLATES.get(check)
+        if action and action not in entry["fix_actions"]:
+            entry["fix_actions"].append(action)
+
+    queue = sorted(
+        pages.values(),
+        key=lambda e: (e["health_score"], -e["by_severity"]["error"]),
+    )
+    for entry in queue:
+        entry["health_score"] = max(0, entry["health_score"])
+    return queue
+
+
 def handle_lint_wiki(
     arguments: Dict[str, Any],
     store: SessionStore,
@@ -3246,6 +3315,12 @@ def handle_lint_wiki(
         except Exception:
             pass
 
+    # Maintenance queue (ticket 03): page-aggregated repair queue sorted by
+    # severity (health score as internal ordering signal). fix_action comes
+    # from a static per-check mapping — repair knowledge lives with the check
+    # definition. Read-only: the queue advises, the host decides.
+    maintenance_queue = _build_maintenance_queue(filtered)
+
     result = {
         "total_issues": len(filtered),
         "by_severity": by_severity,
@@ -3253,6 +3328,7 @@ def handle_lint_wiki(
         "issues": filtered,
         "summary": summary,
         "health_score": health_score,
+        "maintenance_queue": maintenance_queue,
     }
 
     # Write to workspace file when session is available

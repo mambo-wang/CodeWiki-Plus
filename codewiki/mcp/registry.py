@@ -251,6 +251,15 @@ _register(
                     "type": "string",
                     "description": "Alternative to content: absolute path to a text file. Use for large docs (>200 lines).",
                 },
+                "summary": {
+                    "type": "string",
+                    "description": (
+                        "Optional 2-3 sentence API summary for module pages. Persisted to "
+                        ".meta/module_summaries.json and injected into later modules' "
+                        "generation context via get_processing_order (dependency-summary "
+                        "injection). Omit for non-module pages."
+                    ),
+                },
                 "source_char_count": {
                     "type": "integer",
                     "minimum": 1,

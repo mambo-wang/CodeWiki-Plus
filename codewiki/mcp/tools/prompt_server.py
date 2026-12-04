@@ -26,6 +26,7 @@ from codewiki.src.be.prompt_template import (
     format_system_prompt,
     format_leaf_system_prompt,
     format_cluster_prompt,
+    _format_dependency_summaries,
 )
 from codewiki.src.doc_depth import (
     render_depth_contract,
@@ -737,6 +738,7 @@ def _resolve_prompt(prompt_type: str, variables: Dict[str, Any]) -> str:
         module_name = variables.get("module_name", "MODULE_NAME")
         module_tree = variables.get("module_tree", {})
         project_constraints = _tagged_constraints(_project_constraints(variables, "module"))
+        dependency_summaries = variables.get("dependency_summaries") or {}
 
         # Return the template with placeholders filled as possible
         return USER_PROMPT.format(
@@ -749,6 +751,7 @@ def _resolve_prompt(prompt_type: str, variables: Dict[str, Any]) -> str:
                 "<CORE_COMPONENT_CODES placeholder — use read_code_components to get source code>",
             ),
             project_constraints=project_constraints,
+            dependency_summaries=_format_dependency_summaries(dependency_summaries),
         )
 
     elif prompt_type == "overview_module":
