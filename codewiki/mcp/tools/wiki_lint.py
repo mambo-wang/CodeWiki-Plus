@@ -103,6 +103,7 @@ class _LintContext:
             self._anchor_map = _build_anchor_map(self.output_dir) if self.output_dir else None
         return self._anchor_map
 
+
 # 归档/调试暂存目录不参与 wiki 一致性审计：.trash/（deprecated 笔记归档区，
 # 历史快照的相对链接随迁移自然失效，不应误报）与 .hook-debug/（抓包调试输出）。
 _SCRATCH_DIR_NAMES = {".trash", ".hook-debug", ".meta"}

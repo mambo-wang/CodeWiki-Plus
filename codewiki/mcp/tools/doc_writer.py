@@ -1193,9 +1193,7 @@ def _record_page_manifest(
         logger.debug("change plan op mark skipped", exc_info=True)
 
 
-def _save_module_summary(
-    output_dir: str | Path, filename: str, summary: str
-) -> str | None:
+def _save_module_summary(output_dir: str | Path, filename: str, summary: str) -> str | None:
     """Ticket 02: persist a module's API summary to .meta/module_summaries.json.
 
     Keyed by the module page's basename without extension (e.g. ``CLI_Commands``),

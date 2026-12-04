@@ -98,9 +98,7 @@ def test_build_injects_summary_for_direct_dependency():
 
     result = _build_dependency_summaries(tree, summaries, components)
 
-    assert result == {
-        "App": [{"module": "Auth", "summary": "Handles auth tokens."}]
-    }
+    assert result == {"App": [{"module": "Auth", "summary": "Handles auth tokens."}]}
 
 
 def test_build_skips_dependency_without_summary():
@@ -162,9 +160,7 @@ def test_build_normalizes_space_and_case_in_module_names():
 
     result = _build_dependency_summaries(tree, summaries, components)
 
-    assert result == {
-        "App": [{"module": "Auth Service", "summary": "Handles auth tokens."}]
-    }
+    assert result == {"App": [{"module": "Auth Service", "summary": "Handles auth tokens."}]}
 
 
 def test_build_without_components_returns_empty():
@@ -192,9 +188,7 @@ def test_build_walks_children_modules():
 
     result = _build_dependency_summaries(tree, summaries, components)
 
-    assert result == {
-        "App": [{"module": "Auth", "summary": "Handles auth tokens."}]
-    }
+    assert result == {"App": [{"module": "Auth", "summary": "Handles auth tokens."}]}
 
 
 def test_build_excludes_self_dependency():

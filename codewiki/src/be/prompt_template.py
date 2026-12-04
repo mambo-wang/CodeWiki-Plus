@@ -560,7 +560,11 @@ def _format_dependency_summaries(
     for module, entries in dependency_summaries.items():
         for entry in entries:
             lines.append(f"- {entry.get('module', '?')}: {entry.get('summary', '')}")
-    return "\n".join(lines) if lines else "(no dependency summaries available yet — proceed without them)"
+    return (
+        "\n".join(lines)
+        if lines
+        else "(no dependency summaries available yet — proceed without them)"
+    )
 
 
 def format_user_prompt(
