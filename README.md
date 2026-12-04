@@ -111,10 +111,22 @@ CodeWiki-Plus 是一个由 AI IDE（CodeBuddy、Qoder、Trae 等）自身模型�
 pip install codewiki-plus
 ```
 
+如果 `pip` 不在 PATH 中，改用：
+
+```bash
+python -m pip install --upgrade codewiki-plus
+```
+
 验证安装：
 
 ```bash
 codewiki --version
+```
+
+如果命令行入口脚本未进入 PATH，改用：
+
+```bash
+python -m codewiki --version
 ```
 
 > **开发者选项**：如需从源码开发（获取最新未发布改动），推荐使用 [uv](https://docs.astral.sh/uv/) 按 `uv.lock` 精确复现开发环境（`pyproject.toml:106` `tool.uv.default-groups = ["dev"]` 已包含 dev 工具）：
@@ -135,6 +147,35 @@ codewiki --version
 > 新多仓工作区默认 `centralized`（知识集中在 `<workspace>/repowiki`，业务仓为 `<workspace>/<repo>/` 独立 clone，不新建仓内 repowiki）；可用 `--layout colocated` 选择各仓自带 repowiki。存量无配置多仓默认 `colocated` 并补写配置，不原地迁移。`bootstrap.sh/ps1` 的登记表是业务仓事实源；新成员拉取根仓后运行 setup 或 bootstrap 会自动补克隆。重复执行幂等，成功步骤不回滚，失败可续跑；MCP init/add 的 clone/update 失败返回 `partial` + `errors` 并保留登记，CLI setup 报告部分失败。
 >
 > 已有克隆默认只校验 `origin`；`--update` 仅对干净工作区执行 `fetch origin` + `merge --ff-only @{upstream}`。`--force` 只覆盖被修改的托管 AGENTS/MCP/hook/skill 内容，不删目录、不重置 Git、不切换布局、不 commit/push。不在克隆 URL/登记配置中保存 token，日志脱敏；setup/bootstrap 不自动分析代码或生成 Wiki。`--lang zh|en` 设置技能与 MCP 语言，`--dry-run` 仅预览。生成的 MCP 解释器按平台选择（Windows `python`，macOS/Linux `python3`）。以下为手工等价步骤。
+
+**命令行安装与初始化**
+
+安装完成后，可直接用 CLI 完成首次接线：
+
+```bash
+# 当前项目作为单仓工作区
+codewiki setup --mode single
+
+# 指定项目目录（适合脚本或 CI 调用）
+codewiki setup --repo-path /path/to/project --mode single
+
+# 多仓工作区：初始化根目录并登记、克隆业务仓
+codewiki setup --repo-path /path/to/workspace --mode multi \
+  --repo https://github.com/org/repo-a.git \
+  --repo https://github.com/org/repo-b.git
+
+# 多仓工作区：只初始化，不登记业务仓
+codewiki setup --repo-path /path/to/workspace --mode multi
+
+# 只预览计划，不写盘、不克隆、不初始化 Git
+codewiki setup --repo-path /path/to/workspace --mode multi --dry-run
+```
+
+如果 `codewiki` 命令不在 PATH 中，把上面的 `codewiki setup` 替换为 `python -m codewiki setup`。
+
+- `--repo` 不是必填项，可重复传入；首次可以只初始化工作区，后续再通过 `codewiki setup --repo <URL>` 或 `add_workspace_repo` 追加登记。
+- `--layout` 不是必填项；新多仓工作区默认 `centralized`，存量无配置多仓默认 `colocated`，已经保存过布局的工作区不能原地切换。
+- setup 只负责安装后的工作区确认、hook/采集接线、`.mcp.json` 合并和技能快照刷新，不会自动分析代码或生成 Wiki。
 
 在 CodeBuddy 的 MCP 设置中添加以下配置（通常在设置界面的"工具"或"MCP"板块）：
 
@@ -235,6 +276,13 @@ Agent 会自动按照以下流程工作：
 ```bash
 pip install --upgrade codewiki-plus
 codewiki setup
+```
+
+如果 `pip` 或 `codewiki` 不在 PATH 中，改用：
+
+```bash
+python -m pip install --upgrade codewiki-plus
+python -m codewiki setup
 ```
 
 重跑 `codewiki setup` 是幂等的：它会自动刷新 `codewiki-*` 技能快照、AGENTS.md 中由 CodeWiki 托管的标记块（任务记忆引导段与「CodeWiki LLM Wiki」使用段）以及 hook 接线，使这些内容与安装的包版本对齐。被手工修改过的托管内容会被拦下并提示——确认放弃手工改动请加 `--force` 覆盖。多仓工作区的 AGENTS.md 由 `init_workspace` 在 setup 的 multi 流程中刷新。
@@ -993,10 +1041,22 @@ After:
 pip install codewiki-plus
 ```
 
+If `pip` is not on PATH, use:
+
+```bash
+python -m pip install --upgrade codewiki-plus
+```
+
 Verify:
 
 ```bash
 codewiki --version
+```
+
+If the installed CLI entry point is not on PATH, use:
+
+```bash
+python -m codewiki --version
 ```
 
 > **For developers** (latest unreleased changes) — [uv](https://docs.astral.sh/uv/) is recommended to reproduce the dev environment exactly as locked by `uv.lock` (`tool.uv.default-groups = ["dev"]` includes dev tools):
@@ -1017,6 +1077,35 @@ codewiki --version
 > New multi-repo workspaces default to `centralized` (knowledge under `<workspace>/repowiki`; independent business clones at `<workspace>/<repo>/`, with no new in-repo repowiki). Pass `--layout colocated` for per-repo repowikis. Existing multi-repo workspaces without config default to `colocated`, backfill the config, and are not migrated in place. The `bootstrap.sh/ps1` registration tables are the business-repo source of truth; after cloning the root repo, a new member runs setup or bootstrap to fill in missing clones. Re-runs are idempotent: successful steps are never rolled back and failures can be retried; MCP init/add clone/update failures return `partial` plus `errors` while keeping registrations, and CLI setup reports partial failure.
 >
 > Existing clones are origin-validated only by default; `--update` runs `fetch origin` + `merge --ff-only @{upstream}` only for clean working trees. `--force` overwrites only modified CodeWiki-managed AGENTS/MCP/hook/skill content; it never deletes directories, resets Git, switches layout, commits, or pushes. Do not store tokens in clone URLs or registration config, and logs redact sensitive URL fields. setup/bootstrap never analyze code or generate Wiki automatically. `--lang zh|en` sets skill/MCP language and `--dry-run` previews only. The generated MCP interpreter is platform-specific (`python` on Windows, `python3` on macOS/Linux). The steps below are the manual equivalent.
+
+**CLI install and initialization**
+
+After installation, complete first-time wiring from the command line:
+
+```bash
+# Wire the current project as a single-repo workspace
+codewiki setup --mode single
+
+# Target a specific project directory (useful for scripts or CI)
+codewiki setup --repo-path /path/to/project --mode single
+
+# Initialize a multi-repo workspace and register/clone business repos
+codewiki setup --repo-path /path/to/workspace --mode multi \
+  --repo https://github.com/org/repo-a.git \
+  --repo https://github.com/org/repo-b.git
+
+# Initialize a multi-repo workspace without registering business repos
+codewiki setup --repo-path /path/to/workspace --mode multi
+
+# Preview without writing files, cloning, or initializing Git
+codewiki setup --repo-path /path/to/workspace --mode multi --dry-run
+```
+
+If `codewiki` is not on PATH, replace `codewiki setup` with `python -m codewiki setup`.
+
+- `--repo` is optional and repeatable. The first run can initialize the workspace without any repo, and repos can be registered later with `codewiki setup --repo <URL>` or `add_workspace_repo`.
+- `--layout` is optional. New multi-repo workspaces default to `centralized`; existing unconfigured multi-repo workspaces default to `colocated`; once a layout is saved, it cannot be switched in place.
+- setup only confirms workspace mode, wires hooks/session capture, merges `.mcp.json`, and refreshes skill snapshots. It does not analyze code or generate Wiki content.
 
 Add the following to your CodeBuddy MCP settings:
 
@@ -1064,6 +1153,13 @@ Regardless of how you installed (codewiki-setup skill or manual), upgrading foll
 ```bash
 pip install --upgrade codewiki-plus
 codewiki setup
+```
+
+If `pip` or `codewiki` is not on PATH, use:
+
+```bash
+python -m pip install --upgrade codewiki-plus
+python -m codewiki setup
 ```
 
 Re-running `codewiki setup` is idempotent: it refreshes the `codewiki-*` skill snapshots, the CodeWiki-managed marked blocks in AGENTS.md (task-memory guidance block and the "CodeWiki LLM Wiki" usage block), and hook wiring, keeping them aligned with the installed package version. Manually modified managed content is blocked with a hint — pass `--force` to overwrite if you accept losing your edits. For multi-repo workspaces, AGENTS.md is refreshed by `init_workspace` during setup's multi flow.
