@@ -821,3 +821,136 @@ def test_corrupt_plan_is_fail_open(tmp_path, content):
     assert cp.load_plan(repo, docs) is None
     assert cp.execute_deletions(repo, docs) == []
     assert cp.finalize_plan(repo, docs) is None
+
+
+# --------------------------------------------------------------------------- #
+# S1: analysis basis on the plan (fingerprint / reason / replay gate)
+# --------------------------------------------------------------------------- #
+
+
+def test_plan_basis_fingerprint_is_deterministic():
+    first = _build(code_fingerprint="sha256:code", schema_fingerprint="sha256:schema")
+    second = _build(code_fingerprint="sha256:code", schema_fingerprint="sha256:schema")
+
+    assert first["basis"]["fingerprint"] == second["basis"]["fingerprint"]
+    assert first["basis"]["fingerprint"].startswith("sha256:")
+    assert first["basis"]["reason"] is None
+
+
+def test_plan_hash_covers_basis_fingerprint():
+    base = _build(schema_fingerprint="sha256:schema-1")
+    drifted = _build(schema_fingerprint="sha256:schema-2")
+
+    assert base["plan_hash"] != drifted["plan_hash"]
+
+
+def test_basis_reason_set_on_previous_mismatch():
+    current = _build(schema_fingerprint="sha256:schema-1")["basis"]["fingerprint"]
+
+    blocked = _build(schema_fingerprint="sha256:schema-2", previous_basis_fingerprint=current)
+    assert blocked["basis"]["reason"] == "basis_changed"
+
+    same = _build(schema_fingerprint="sha256:schema-1", previous_basis_fingerprint=current)
+    assert same["basis"]["reason"] is None
+    assert _build(schema_fingerprint="sha256:schema-1")["basis"]["reason"] is None
+
+
+def _save_tree(repo: Path, store, tree: dict) -> dict:
+    from codewiki.mcp.tools.module_tree import handle_save_module_tree
+
+    return json.loads(handle_save_module_tree({"repo_path": str(repo), "module_tree": tree}, store))
+
+
+_TREE_BASIS = {
+    "core": {"components": ["a.py::func_a"], "children": {}},
+    "mid": {"components": ["b.py::func_b"], "children": {}},
+}
+
+
+def test_replay_blocked_when_changed_files_grow(analyzed_repo):
+    """缺口 1 回归：同 job、同树，但未提交改动变多 → 旧计划不得重放。"""
+    repo, store = analyzed_repo
+
+    _save_tree(repo, store, _TREE_BASIS)  # first tree: no plan
+    planned = _save_tree(repo, store, _TREE_BASIS)
+    assert "change_plan" in planned, planned
+    assert planned["change_plan"]["pending_pages"] == []
+
+    # 第二次未提交改动：b.py 属于 mid 模块，旧计划必须被拒绝重放。
+    (repo / "b.py").write_text(
+        '"""module b"""\nimport a\n\ndef func_b():\n    return a.func_a() + 1\n',
+        encoding="utf-8",
+    )
+    replayed = _save_tree(repo, store, _TREE_BASIS)
+
+    assert replayed["change_plan"]["basis_reason"] == "basis_changed", replayed["change_plan"]
+    assert "mid" in replayed["change_plan"]["pending_pages"]
+    assert "skip page generation" not in replayed["hint"]
+
+
+def test_replay_preserved_when_basis_matches(analyzed_repo):
+    repo, store = analyzed_repo
+    output = repo / "repowiki"
+
+    _save_tree(repo, store, {"core": {"components": ["a.py::func_a"], "children": {}}})
+    tree_v2 = {
+        "core": {"components": ["a.py::func_a"], "children": {}},
+        "extra": {"components": ["c.py::func_c"], "children": {}},
+    }
+    planned = _save_tree(repo, store, tree_v2)
+    plan = planned["change_plan"]
+    assert plan["pending_pages"], plan
+
+    cp.mark_op_done(repo, output, "extra", page_key="wiki/modules/extra.md")
+
+    replayed = _save_tree(repo, store, tree_v2)["change_plan"]
+    assert replayed["plan_hash"] == plan["plan_hash"]
+    assert replayed["done"] >= 1
+    assert "extra" not in replayed["pending_pages"]
+
+
+def test_legacy_plan_without_fingerprint_rebuilds_once(analyzed_repo):
+    repo, store = analyzed_repo
+    output = repo / "repowiki"
+
+    _save_tree(repo, store, {"core": {"components": ["a.py::func_a"], "children": {}}})
+    tree_v2 = {
+        "core": {"components": ["a.py::func_a"], "children": {}},
+        "extra": {"components": ["c.py::func_c"], "children": {}},
+    }
+    _save_tree(repo, store, tree_v2)
+
+    # 升级前落盘的计划：basis 里没有 fingerprint。
+    path = cp.plan_path(repo, output)
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    stored["basis"].pop("fingerprint", None)
+    stored["basis"].pop("reason", None)
+    path.write_text(json.dumps(stored, ensure_ascii=False), encoding="utf-8")
+
+    rebuilt = _save_tree(repo, store, tree_v2)["change_plan"]
+    on_disk = json.loads(path.read_text(encoding="utf-8"))
+    assert on_disk["basis"]["fingerprint"].startswith("sha256:")
+    assert rebuilt["plan_hash"] == on_disk["plan_hash"]
+
+    # 第二次同输入：指纹已存在 → 正常重放，不再重建。
+    again = _save_tree(repo, store, tree_v2)["change_plan"]
+    assert again["plan_hash"] == rebuilt["plan_hash"]
+
+
+def test_resolve_page_keys_uses_current_partition(tmp_path):
+    repo, docs = _repo(tmp_path)
+    _manifest_on_disk(
+        docs,
+        {
+            "wiki/modules/Core.md": {"files": ["core.py"]},
+            "wiki/overview.md": {"files": []},
+            "wiki/entities/Auth.md": {"files": ["auth.py"]},
+        },
+    )
+
+    assert cp.resolve_page_keys(repo, docs, ["Core", "overview"]) == [
+        "wiki/modules/Core.md",
+        "wiki/overview.md",
+    ]
+    # 无法解析的名字被跳过，而不是猜一个同名页。
+    assert cp.resolve_page_keys(repo, docs, ["missing"]) == []

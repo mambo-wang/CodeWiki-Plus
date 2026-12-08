@@ -478,8 +478,18 @@ def build_plan(
     surface: str = "mcp",
     job_id: str | None = None,
     module_repo: str | None = None,
+    code_fingerprint: str | None = None,
+    schema_fingerprint: str | None = None,
+    previous_basis_fingerprint: str | None = None,
 ) -> dict[str, Any]:
-    """Produce the plan for one tree transition. Pure and deterministic."""
+    """Produce the plan for one tree transition. Pure and deterministic.
+
+    The three basis arguments are fingerprints computed by the caller — this
+    function performs no IO. ``previous_basis_fingerprint`` is the fingerprint
+    of the plan being replaced; when it differs from the new one the plan
+    records ``basis.reason = "basis_changed"`` so a blocked replay is visible
+    instead of silent.
+    """
     changed = sorted(
         {str(f).replace("\\", "/").strip() for f in changed_files or () if str(f).strip()}
     )
@@ -502,6 +512,15 @@ def build_plan(
             ops.append(_overview_op(pages))
         ops.sort(key=_sort_key)
 
+    from codewiki.mcp.tools import basis as basis_mod
+
+    basis_fingerprint = basis_mod.plan_fingerprint(
+        base_commit=base_commit,
+        code_fingerprint=code_fingerprint,
+        schema_fingerprint=schema_fingerprint,
+        changed_files=changed,
+    )
+
     plan: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "surface": surface,
@@ -512,6 +531,12 @@ def build_plan(
             "changed_files": len(changed),
             "stale_pages": len(stale),
             "page_manifest_pages": len(pages),
+            "fingerprint": basis_fingerprint,
+            "reason": (
+                "basis_changed"
+                if previous_basis_fingerprint and previous_basis_fingerprint != basis_fingerprint
+                else None
+            ),
         },
         "summary": _counts(ops),
         "ops": ops,
@@ -560,7 +585,50 @@ def plan_summary(plan: dict[str, Any] | None) -> dict[str, Any] | None:
         view["blocked_write_count"] = sum(
             isinstance(event, dict) and event.get("outcome") == "blocked" for event in events
         )
+    raw_basis = plan.get("basis")
+    basis = raw_basis if isinstance(raw_basis, dict) else {}
+    basis_reason = basis.get("reason")
+    if basis_reason:
+        # Only surfaced when a replay was actually refused — no response noise.
+        view["basis_reason"] = basis_reason
     return view
+
+
+def resolve_page_keys(
+    repo_path: str | Path | None,
+    output_dir: str | Path,
+    names: Iterable[str],
+) -> list[str]:
+    """Resolve module names / page stems to canonical page keys of this partition.
+
+    Public on purpose: the publish gate and tests need the same resolution the
+    plan uses, without reaching into the private helpers. Names that cannot be
+    resolved are skipped rather than guessed.
+    """
+    from codewiki.mcp.tools.page_manifest import load_manifest
+    from codewiki.mcp.tools.workspace_layout import routing_for_write
+
+    try:
+        pages = (load_manifest(Path(output_dir)) or {}).get("pages") or {}
+    except Exception:
+        logger.warning("page manifest unreadable; no page keys resolved", exc_info=True)
+        return []
+    if not isinstance(pages, dict):
+        return []
+    module_repo = routing_for_write(Path(output_dir), repo_path)
+
+    resolved: list[str] = []
+    for name in names:
+        stem = _stem(str(name))
+        if not stem:
+            continue
+        if stem == "overview":
+            key = _page_key_for(pages, "overview")
+        else:
+            key = _module_page_key_for(pages, stem, module_repo)
+        if key and key not in resolved:
+            resolved.append(key)
+    return resolved
 
 
 def record_unplanned_write(

@@ -132,15 +132,54 @@ def decide_resume(job: dict[str, Any] | None, base_commit: str | None) -> str:
     ``rebuild`` — no job, terminal job, or the repository moved off the job's
     baseline commit. ``partial`` — unfinished job with planned pages still
     missing. ``persisted`` — unfinished job with nothing missing.
+
+    Thin wrapper over :func:`decide_resume_detailed` kept for the original
+    two-argument signature (existing callers and tests).
+    """
+    return decide_resume_detailed(job, base_commit, basis=None)[0]
+
+
+def decide_resume_detailed(
+    job: dict[str, Any] | None,
+    base_commit: str | None,
+    *,
+    basis: dict[str, Any] | None = None,
+) -> tuple[str, str, list[str]]:
+    """Return ``(tier, resume_reason, basis_changed)`` for a new attempt.
+
+    *resume_reason* answers "why did we not just continue the previous
+    attempt"; *basis_changed* lists the analysis-basis components that drifted
+    (S1). A schema-only drift keeps the tier and only blocks plan replay —
+    forcing a rebuild there would empty ``written_keys`` and demand a full
+    regeneration after a mere ``codewiki setup --sync-schema``.
     """
     if not job:
-        return "rebuild"
+        return "rebuild", "no_job", []
     if job.get("phase") in TERMINAL_PHASES:
-        return "rebuild"
+        return "rebuild", "terminal", []
+
     old = job.get("base_commit")
     if base_commit and old and str(base_commit) != str(old):
-        return "rebuild"
-    return "partial" if missing_pages(job) else "persisted"
+        return "rebuild", "moved_baseline", ["base_commit"]
+
+    changed: list[str] = []
+    try:
+        from codewiki.mcp.tools import basis as basis_mod
+
+        changed = basis_mod.diff_basis(job.get("basis"), basis)
+    except Exception:  # pragma: no cover - fingerprinting must never break resume
+        logger.debug("basis diff failed; treating as unknown", exc_info=True)
+        changed = []
+
+    # base_commit / code_fingerprint drift invalidates the analysis the job
+    # was started from; schema-only drift is reported, not acted on (D2).
+    hard = [c for c in changed if c in ("base_commit", "code_fingerprint")]
+    if hard:
+        return "rebuild", "basis_changed", changed
+
+    if missing_pages(job):
+        return "partial", "missing_pages", changed
+    return "persisted", "complete", changed
 
 
 def _artifact_pointers(repo_path: str | Path | None, output_dir: str | Path) -> dict[str, str]:
@@ -169,6 +208,9 @@ def _new_job(
     base_commit: str | None,
     surface: str,
     resume: str,
+    basis: dict[str, Any] | None = None,
+    resume_reason: str | None = None,
+    basis_changed: list[str] | None = None,
 ) -> dict[str, Any]:
     now = _now()
     return {
@@ -181,6 +223,9 @@ def _new_job(
         "attempt": 1,
         "resume": resume,
         "base_commit": base_commit,
+        "basis": dict(basis or {}),
+        "resume_reason": resume_reason,
+        "basis_changed": list(basis_changed or []),
         "started_at": now,
         "updated_at": now,
         "finished_at": None,
@@ -203,13 +248,19 @@ def start_job(
     *,
     base_commit: str | None = None,
     surface: str = "mcp",
+    basis: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Start or resume a job at the beginning of ``analyze_repo``."""
+    """Start or resume a job at the beginning of ``analyze_repo``.
+
+    *basis* is the analysis basis sampled **before** any artifact is rewritten
+    (S1). A resumed job adopts the newly sampled basis too: drift is reported
+    once, on the attempt that detected it, and never repeats forever.
+    """
     try:
         path = job_path(repo_path, output_dir)
         with _LOCK:
             existing = _read(path)
-            resume = decide_resume(existing, base_commit)
+            resume, reason, changed = decide_resume_detailed(existing, base_commit, basis=basis)
             if existing is not None and resume != "rebuild":
                 job = existing
                 job["attempt"] = int(job.get("attempt") or 1) + 1
@@ -218,6 +269,8 @@ def start_job(
                 job["finished_at"] = None
                 if base_commit:
                     job["base_commit"] = base_commit
+                if basis:
+                    job["basis"] = dict(basis)
             else:
                 job = _new_job(
                     repo_path=repo_path,
@@ -225,12 +278,49 @@ def start_job(
                     base_commit=base_commit,
                     surface=surface,
                     resume=resume,
+                    basis=basis,
+                    resume_reason=reason,
+                    basis_changed=changed,
                 )
+            job["resume_reason"] = reason
+            job["basis_changed"] = list(changed)
             _write(path, job)
             return job
     except Exception:
         logger.warning("job ledger start failed (non-fatal)", exc_info=True)
         return None
+
+
+def refresh_basis(
+    repo_path: str | Path | None,
+    output_dir: str | Path,
+    basis: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Re-sample and store the basis after this attempt rewrote the artifacts.
+
+    ``code_fingerprint`` hashes ``module_tree.json`` + ``symbol_map.json``,
+    which the pipeline itself rewrites (``analyze_repo`` writes the symbol map,
+    ``save_module_tree`` writes the tree). Without this refresh the next
+    attempt would read its own previous writes as external drift and rebuild.
+    ``resume_reason`` / ``basis_changed`` are deliberately untouched: the
+    drift this attempt detected has already been reported.
+    """
+    try:
+        if basis is None:
+            from codewiki.mcp.tools import basis as basis_mod
+
+            basis = basis_mod.current_basis(repo_path, output_dir)
+    except Exception:
+        logger.warning("basis refresh sampling failed (non-fatal)", exc_info=True)
+        return None
+
+    def _apply(job: dict[str, Any]) -> bool:
+        if not basis:
+            return False
+        job["basis"] = dict(basis)
+        return True
+
+    return _mutate(repo_path, output_dir, _apply)
 
 
 def _mutate(
@@ -421,7 +511,9 @@ def job_summary(job: dict[str, Any] | None) -> dict[str, Any] | None:
     """Compact, response-safe view of the ledger.
 
     ``missing_pages`` is the actionable subset the host agent needs to run a
-    ``partial`` resume; the full planned/written key lists stay on disk.
+    ``partial`` resume; the full planned/written key lists stay on disk. The
+    basis fingerprints stay on disk too — the response only carries *which*
+    component drifted, never the hashes themselves.
     """
     if not job:
         return None
@@ -432,6 +524,8 @@ def job_summary(job: dict[str, Any] | None) -> dict[str, Any] | None:
         "phase": job.get("phase"),
         "attempt": job.get("attempt"),
         "resume": job.get("resume"),
+        "resume_reason": job.get("resume_reason"),
+        "basis_changed": list(job.get("basis_changed") or []),
         "base_commit": job.get("base_commit"),
         "pages": {
             "planned": int(pages.get("planned") or 0),

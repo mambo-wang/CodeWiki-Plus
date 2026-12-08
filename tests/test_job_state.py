@@ -429,3 +429,114 @@ def test_no_changes_run_closes_the_ledger(analyzed_repo, monkeypatch):
     assert resp["changes"]["no_changes"] is True, resp.get("changes")
     assert resp["job"]["phase"] == "done"
     assert js.load_job(repo, output)["phase"] == "done"
+
+
+# --- S1: analysis basis (resume_reason / basis_changed) ---------------------
+
+
+def _basis(**overrides) -> dict:
+    parts = {
+        "base_commit": "abc123",
+        "code_fingerprint": "sha256:code-1",
+        "schema_fingerprint": "sha256:schema-1",
+    }
+    parts.update(overrides)
+    return {**parts, "fingerprint": "sha256:" + json.dumps(parts, sort_keys=True)[:8]}
+
+
+def test_code_fingerprint_drift_forces_rebuild(tmp_path):
+    repo, output = _paths(tmp_path)
+    first = js.start_job(repo, output, base_commit="abc123", basis=_basis())
+    js.record_planned(repo, output, ["a", "b"])
+
+    second = js.start_job(
+        repo, output, base_commit="abc123", basis=_basis(code_fingerprint="sha256:code-2")
+    )
+
+    assert second is not None
+    assert second["resume"] == "rebuild"
+    assert second["resume_reason"] == "basis_changed"
+    assert second["basis_changed"] == ["code_fingerprint"]
+    assert second["job_id"] != first["job_id"]
+    assert second["attempt"] == 1
+
+
+def test_schema_only_drift_keeps_tier_and_reports(tmp_path):
+    repo, output = _paths(tmp_path)
+    first = js.start_job(repo, output, base_commit="abc123", basis=_basis())
+    js.record_planned(repo, output, ["a", "b"])
+    js.mark_page_written(repo, output, "a.md")
+
+    second = js.start_job(
+        repo, output, base_commit="abc123", basis=_basis(schema_fingerprint="sha256:schema-2")
+    )
+
+    assert second is not None
+    # 约定变更不推翻档位：rebuild 会清空 written_keys，等于逼一次全量重生成。
+    assert second["resume"] == "partial"
+    assert second["job_id"] == first["job_id"]
+    assert second["basis_changed"] == ["schema_fingerprint"]
+    assert second["resume_reason"] == "missing_pages"
+
+
+def test_legacy_job_without_basis_is_not_rebuilt(tmp_path):
+    repo, output = _paths(tmp_path)
+    first = js.start_job(repo, output, base_commit="abc123")
+    js.record_planned(repo, output, ["a"])
+    # 模拟升级前落盘的账本：没有 basis 字段。
+    path = js.job_path(repo, output)
+    legacy = json.loads(path.read_text(encoding="utf-8"))
+    legacy.pop("basis", None)
+    legacy.pop("resume_reason", None)
+    legacy.pop("basis_changed", None)
+    path.write_text(json.dumps(legacy), encoding="utf-8")
+
+    second = js.start_job(repo, output, base_commit="abc123", basis=_basis())
+
+    assert second is not None
+    assert second["job_id"] == first["job_id"]
+    assert second["resume"] == "partial"
+    assert second["basis_changed"] == []
+    assert second["basis"]["code_fingerprint"] == "sha256:code-1"
+
+
+def test_resume_refreshes_basis_and_clears_flag(tmp_path):
+    repo, output = _paths(tmp_path)
+    js.start_job(repo, output, base_commit="abc123", basis=_basis())
+    js.record_planned(repo, output, ["a"])
+
+    drifted = js.start_job(
+        repo, output, base_commit="abc123", basis=_basis(schema_fingerprint="sha256:schema-2")
+    )
+    assert drifted["basis_changed"] == ["schema_fingerprint"]
+
+    again = js.start_job(
+        repo, output, base_commit="abc123", basis=_basis(schema_fingerprint="sha256:schema-2")
+    )
+    # 漂移只报一次：账本已采纳新基准，下一次尝试不再重复告警。
+    assert again["basis_changed"] == []
+    assert again["basis"]["schema_fingerprint"] == "sha256:schema-2"
+
+
+def test_job_summary_hides_fingerprints(tmp_path):
+    repo, output = _paths(tmp_path)
+    job = js.start_job(
+        repo, output, base_commit="abc123", basis=_basis(code_fingerprint="sha256:code-2")
+    )
+
+    summary = js.job_summary(job)
+
+    assert summary["resume_reason"] == "no_job"
+    assert summary["basis_changed"] == []
+    blob = json.dumps(summary, ensure_ascii=False)
+    assert "sha256:" not in blob
+
+
+def test_decide_resume_old_signature_still_works(tmp_path):
+    repo, output = _paths(tmp_path)
+    js.start_job(repo, output, base_commit="abc123")
+    job = js.load_job(repo, output)
+
+    assert js.decide_resume(None, "abc123") == "rebuild"
+    assert js.decide_resume(job, "abc123") == "persisted"
+    assert js.decide_resume(job, "def456") == "rebuild"
