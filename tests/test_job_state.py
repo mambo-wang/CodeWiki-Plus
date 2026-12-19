@@ -19,6 +19,26 @@ def _paths(tmp_path):
     return repo, output
 
 
+def _page_body(title: str) -> str:
+    """A realistic page body — long enough to clear the publish gate.
+
+    ``close_session`` runs the publish gate (ADR-0021), which blocks any page
+    whose body is under ``conventions.publish.min_page_bytes`` (200 bytes). A
+    stub body would roll the page back and close the job ``degraded``, hiding
+    what the ledger wiring test is actually about.
+    """
+    return (
+        f"# {title}\n\n"
+        "## Positioning and Boundaries\n\n"
+        f"The {title} page owns one slice of the pipeline and exposes a small, stable "
+        "surface to its callers; it never reaches into sibling modules and keeps no "
+        "state outside the wiki output directory.\n\n"
+        "## Component Responsibilities\n\n"
+        "Every component is documented with its entry points, the data it reads and "
+        "the failure modes it must tolerate, so a reader can change it safely.\n"
+    )
+
+
 def test_start_job_creates_ledger(tmp_path):
     repo, output = _paths(tmp_path)
     job = js.start_job(repo, output, base_commit="abc123")
@@ -367,7 +387,7 @@ def test_ledger_is_wired_through_analyze_plan_write_close(analyzed_repo):
                         "repo_path": str(repo),
                         "filename": filename,
                         "page_type": page_type,
-                        "content": f"# {filename[:-3]}\n\nbody\n",
+                        "content": _page_body(filename[:-3]),
                     },
                     store,
                 )
@@ -384,6 +404,9 @@ def test_ledger_is_wired_through_analyze_plan_write_close(analyzed_repo):
     assert closed["job"]["phase"] == "done"
     assert closed["job"]["pages"] == {"planned": 2, "written": 2, "other_written": 0, "missing": 0}
     assert closed["job"]["missing_pages"] == []
+    # The publish gate ran and found nothing to roll back.
+    assert closed["publish"]["blocked"] == 0
+    assert closed["publish"]["validated"] == 2
 
     metadata = json.loads((output / ".meta" / "metadata.json").read_text(encoding="utf-8"))
     assert metadata["job_id"] == closed["job"]["job_id"]

@@ -147,6 +147,30 @@ def _write_metadata_json(output_dir: str, repo_path: str, commit_id: str | None)
 # ------------------------------------------------------------------
 
 
+def _run_publish_gate(repo_path: str, output_dir: str) -> dict | None:
+    """Publish gate + rollback for this attempt (S2-B, ADR-0021).
+
+    Deliberately runs **before** every derived artifact (index.md, BM25 index,
+    reading guide, HTML export, AGENTS.md) so nothing downstream is rebuilt
+    from a page the gate is about to roll back. Fail-open: any failure means
+    "no gate", never a failed close.
+    """
+    try:
+        from codewiki.mcp.tools import change_plan, job_state, publish_gate
+
+        job = job_state.load_job(repo_path, output_dir)
+        if not job or job.get("phase") in job_state.TERMINAL_PHASES:
+            return None
+        stems = ((job.get("pages") or {}).get("planned_keys") or []) or []
+        if not stems:
+            return None
+        owed_keys = change_plan.resolve_page_keys(repo_path, output_dir, stems, fallback=True)
+        return publish_gate.publish_or_rollback(repo_path, output_dir, job=job, owed_keys=owed_keys)
+    except Exception:
+        logger.debug("publish gate skipped (non-fatal)", exc_info=True)
+        return None
+
+
 def handle_close_session(arguments: dict, store: "SessionStore") -> str:
     """Close and clean up an analysis session, returning a JSON status string."""
     repo_path = arguments.get("repo_path")
@@ -181,6 +205,10 @@ def handle_close_session(arguments: dict, store: "SessionStore") -> str:
     from codewiki.mcp.tools.store_bridge import resolve_output_dir
 
     output_dir = str(resolve_output_dir(session, arguments))
+
+    # Publish gate (S2-B): validate the pages this attempt owes and roll back
+    # the ones that fail, before anything downstream is rebuilt from them.
+    publish_info = _run_publish_gate(rp, output_dir)
 
     # Determine if docs were written
     docs_generated = False
@@ -322,6 +350,8 @@ def handle_close_session(arguments: dict, store: "SessionStore") -> str:
     }
     if job is not None:
         resp["job"] = job_state.job_summary(job)
+    if publish_info:
+        resp["publish"] = publish_info
     if plan_info and plan_info.get("total"):
         resp["change_plan"] = plan_info
         if incomplete_ops:

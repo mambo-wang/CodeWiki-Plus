@@ -70,6 +70,7 @@ TEAM_LAYOUT_REBUILDABLE_FILES = [
     ".meta/user_id",  # repo-local identity pin (see resolve_user_id); machine-local
     ".meta/task_bindings/",  # session-scoped one-shot vouchers, no repo value
     ".meta/locks/",  # centralized cross-process lock files, machine-local runtime
+    ".meta/publish/",  # S2-B rollback journal + pre-attempt page backups, machine-local runtime
     "tasks/.index.json",  # self-heals from tasks/*/task.md frontmatter scan
     "distill-jobs.json",  # local runtime state, restartable
 ]

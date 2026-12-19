@@ -36,6 +36,26 @@ def _leaf(*components: str, children: dict | None = None) -> dict:
     return {"components": list(components), "children": children or {}}
 
 
+def _page_body(title: str) -> str:
+    """A realistic page body — long enough to clear the publish gate.
+
+    ``close_session`` runs the publish gate (ADR-0021), which blocks any page
+    whose body is under ``conventions.publish.min_page_bytes`` (200 bytes) and
+    rolls it back; a stub would close the job ``degraded`` and mask the plan
+    behaviour this test pins.
+    """
+    return (
+        f"# {title}\n\n"
+        "## Positioning and Boundaries\n\n"
+        f"The {title} page owns one slice of the pipeline and exposes a small, stable "
+        "surface to its callers; it never reaches into sibling modules and keeps no "
+        "state outside the wiki output directory.\n\n"
+        "## Component Responsibilities\n\n"
+        "Every component is documented with its entry points, the data it reads and "
+        "the failure modes it must tolerate, so a reader can change it safely.\n"
+    )
+
+
 TREE_V1 = {
     "Core": {
         "components": ["core.py::Core"],
@@ -607,7 +627,7 @@ def test_update_with_a_new_top_level_module_plans_and_closes_done(analyzed_repo)
                         "repo_path": str(repo),
                         "filename": filename,
                         "page_type": page_type,
-                        "content": f"# {filename[:-3]}\n\nbody\n",
+                        "content": _page_body(filename[:-3]),
                     },
                     store,
                 )
@@ -671,7 +691,7 @@ def test_update_with_a_new_top_level_module_plans_and_closes_done(analyzed_repo)
                         "repo_path": str(repo),
                         "filename": filename,
                         "page_type": page_type,
-                        "content": f"# {filename[:-3]}\n\nbody\n",
+                        "content": _page_body(filename[:-3]),
                     },
                     store,
                 )

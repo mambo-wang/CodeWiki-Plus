@@ -348,3 +348,50 @@ def test_hint_does_not_say_skip_when_basis_changed(analyzed_repo):
     assert replayed["change_plan"]["pending_pages"] == []
     assert "skip page generation" not in replayed["hint"]
     assert "分析基准已变化" in replayed["hint"]
+
+
+# --- S2-B: publish gate + rollback journal ---------------------------------
+
+
+def test_close_rolls_back_a_page_that_fails_the_gate(analyzed_repo):
+    """PG13：端到端——本次新建的页面未过闸门时必须回滚，job 记为 degraded。"""
+    from codewiki.mcp.tools import publish_gate
+    from codewiki.mcp.tools.close_session import handle_close_session
+    from codewiki.mcp.tools.doc_writer import handle_write_doc_file
+
+    repo, store = analyzed_repo
+    output = repo / "repowiki"
+
+    _save_tree(repo, store, {"core": {"components": ["a.py::func_a"], "children": {}}})
+
+    written = json.loads(
+        asyncio.run(
+            handle_write_doc_file(
+                {
+                    "repo_path": str(repo),
+                    "filename": "core.md",
+                    "page_type": "module",
+                    "content": "# core\n\nstub\n",
+                },
+                store,
+            )
+        )
+    )
+    assert written.get("status") == "created", written
+    page = output / "wiki" / "modules" / "core.md"
+    assert page.is_file()
+
+    closed = json.loads(handle_close_session({"repo_path": str(repo)}, store))
+
+    assert closed["publish"]["mode"] == "enforce"
+    # core is a stub (too small) and overview never reached disk — both block.
+    assert closed["publish"]["blocked"] == 2
+    assert closed["publish"]["rolled_back"] == 1
+    assert not page.exists()  # created by this attempt → rolled back to "absent"
+    assert closed["job"]["phase"] == "degraded"
+    # The rolled-back page re-enters missing; overview was never written.
+    assert closed["job"]["missing_pages"] == ["core", "overview"]
+    assert "publish" in {e["stage"] for e in js.load_job(repo, output)["degraded"]}
+    # The journal is consumed by the gate.
+    job_id = closed["job"]["job_id"]
+    assert not publish_gate.journal_path(repo, output, job_id).exists()

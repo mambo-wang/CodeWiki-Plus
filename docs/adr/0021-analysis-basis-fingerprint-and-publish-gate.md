@@ -1,6 +1,6 @@
 # ADR-0021: 分析基准指纹与发布闸门
 
-- 状态：已接受（S1 已落地；S2 决策已定，实施待启动）
+- 状态：已接受（S1 已落地并提交 `a5f30b6`；S2-B 已落地，待提交）
 - 日期：2026-12-08
 - 决策人：用户（grill-with-docs 第一轮「按推荐」；落地范围由用户选定为「先 S1，提交后再接 S2-B」）
 - 关联：ADR-0020（生成状态收敛到 job、算子计划）· ADR-0005（增量决策静默边界）· `docs/生成可信闭环-S1分析基准与S2发布闸门-设计方案.md`
@@ -83,6 +83,20 @@ ADR-0020 落地后，生成路径上仍有三个已核实的缺口：
 闸门口径（D8）：客观缺陷（页缺失 / 过小 / frontmatter 不可解析 / 退化 severity=error）阻断并
 回滚；深度与退化告警只提示。`conventions.publish.mode` 首版 `enforce`/`observe` 可配。
 
+**落地补充（2026-12-19）**：
+
+- 闸门跑在 `handle_close_session` **最开头**，早于索引重建 / BM25 / reading guide / HTML 导出 /
+  AGENTS.md——否则派生产物会把即将回滚的页编进去。
+- 阻断项**按页分组**处理；`blocked` / `kept` / `rolled_back` 都是页数。一页可同时命中多条原因码
+  （如又小又缺 frontmatter），逐条处理会重复回滚并把计数放大。
+- `action=create` 但**从未落盘**的页：尝试前状态本就是「不存在」，没有东西可撤销 → 只做账本纠正
+  （`revoke_written` + `record_degraded`），**不计入** `rolled_back`。
+- 快照与闸门解析欠账 key 时必须用 `change_plan.resolve_page_keys(..., fallback=True)`：首次生成
+  的 `page_manifest` 里没有页面，纯 manifest 解析会解析不到任何 key，两处钩子都会退化成 no-op。
+- **闸门与账本的衔接靠 `job_state.revoke_written`**：回滚页的 stem 早在 `mark_page_written` 时就
+  进了 `written_keys`，`record_degraded` 不影响 `finish_job` 的缺失判定，不显式撤销会让 job 误关成
+  `done`。这是初稿设计漏掉的一环。
+
 ### 8. schema 变更驱动重生成本期不做（D9）
 
 需要先定义"哪些 schema 键属于生成相关投影"，否则补键即全量重建。留 S1.1 单独决策。
@@ -96,6 +110,12 @@ ADR-0020 落地后，生成路径上仍有三个已核实的缺口：
   `module_tree.json` 落在按仓命名空间的子目录里，取不到 → `code_fingerprint` 为 `None` →
   该分量不参与判定（不是漂移）。本期不在 S1 里改布局。
 - 风险：`pages.missing` 与 `page_manifest` 可能漂移——仍以 manifest 为准（ADR-0020）。
+- 代价（S2-B）：每轮尝试在计划点做一次快照，`<meta>/publish/<job_id>/backup/` 占用与本次欠账页
+  字节数同量级的磁盘；快照与闸门均 fail-open，任何异常都退化为「不启用闸门」而不阻断生成。
+- 已知限制（S2-B）：闸门只覆盖 job 的 `planned_keys`；计划外写入与 shared-pool 页不回滚、不校验。
+  回滚是 job 级操作、不写 `edit_history.json`，用户在此期间的页级 undo 历史可能与磁盘不一致——
+  S2 不解决。
+- 已知限制（S2-B）：B 方案**不提供生成期间的读隔离**，读者可能看到中间态（D7 的明确代价）。
 
 ## 复核
 
@@ -103,3 +123,8 @@ ADR-0020 落地后，生成路径上仍有三个已核实的缺口：
 - 为什么排除 `page_manifest`：它在执行中变化，纳入即自我失效。
 - 为什么不一律 rebuild：见决策 2 的代价论证。
 - 为什么 S2 不做真 staging：见决策 7 的读通道证据。
+- 为什么回滚页要显式 `revoke_written` 而不是「自然回到 missing」：stem 已进 `written_keys`，
+  `finish_job` 只看 planned − written；`record_degraded` 只记历史不改判定。闸门若不撤销写入，
+  会把「页面已被回滚」记成「已写完」，job 以 `done` 关闭而 wiki 缺页。
+- 为什么闸门必须在 `close_session` 最开头：派生产物（索引、BM25、reading guide、HTML、AGENTS.md）
+  一旦基于待回滚页重建，回滚后它们就成了指向已撤销内容的脏索引。

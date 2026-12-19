@@ -523,6 +523,33 @@ def _save_and_compute_order(
             [entry["module"] for entry in order] + ["overview"],
         )
 
+    # Publish gate (S2-B, ADR-0021): snapshot the pre-attempt image of every
+    # page this attempt owes, so close_session can roll back the ones that fail
+    # the gate. The snapshot must be taken here — after the planned set is known
+    # and before any page is rewritten. Only the MCP path has a job; a legacy
+    # CLI run has no job and therefore no gate.
+    publish_snapshot = None
+    if repo_path:
+        try:
+            from codewiki.mcp.tools import publish_gate
+            from codewiki.mcp.tools.change_plan import resolve_page_keys
+
+            job_now = job_state.load_job(repo_path, output_dir)
+            job_id = str((job_now or {}).get("job_id") or "")
+            stems = ((job_now or {}).get("pages") or {}).get("planned_keys") or []
+            if job_id and stems:
+                owed_keys = resolve_page_keys(repo_path, output_dir, stems, fallback=True)
+                snapshot = publish_gate.snapshot_owed_pages(
+                    repo_path, output_dir, owed_keys, job_id=job_id
+                )
+                if snapshot.get("enabled"):
+                    publish_snapshot = {
+                        "pages": snapshot.get("entries", 0),
+                        "new": len(snapshot.get("created") or []),
+                    }
+        except Exception:
+            logger.debug("publish snapshot hook skipped (non-fatal)", exc_info=True)
+
     result: dict[str, Any] = {
         "status": "saved",
         "module_count": total_modules,
@@ -543,6 +570,8 @@ def _save_and_compute_order(
         result["clustering_validation"] = clustering_validation
     if repair_plan is not None:
         result["tree_repair"] = repair_plan
+    if publish_snapshot is not None:
+        result["publish_snapshot"] = publish_snapshot
     if warning:
         result["warning"] = warning
     if plan_info is not None:

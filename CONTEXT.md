@@ -242,6 +242,21 @@ _Avoid_: 用 HEAD commit 单独代表分析基准、把执行期会变的产物�
 诊断 warning 回传，不阻断生成（与写入检查同一纪律）。_Avoid_: 为兼容 Qoder 再引入
 `wiki_plan.yaml` 作为第二种项目级配置格式。
 
+**publish gate（发布闸门）** — `close_session` 最开头对本次尝试「欠下的页」做的一次客观校验
+（ADR-0021 D7/D8）。校验对象是 job 的 `planned_keys` 全集而非只取缺失页——已写成的页同样要过
+闸门。客观缺陷阻断（`page_missing` / `page_unreadable` / `frontmatter_invalid` /
+`page_too_small` / `page_degenerated`），深度与退化告警只提示。`conventions.publish.mode`
+默认 `enforce`（拦截并回滚），`observe` 只出报告。它跑在索引重建、BM25、reading guide、HTML
+导出与 AGENTS.md 之前，避免派生产物把待回滚页编进去。_Avoid_: 把 `blocked` / `kept` /
+`rolled_back` 当问题条数（它们是页数）、把闸门当生成期间的读隔离（B 方案不提供）。
+
+**rollback journal（回滚日志）** — `<meta>/publish/<job_id>/` 下的尝试前页面镜像：每轮尝试在
+计划点（`save_module_tree` 之后）快照一次，`journal.json` 记 `overwrite` / `create`、备份路径与
+尝试前指纹。同 `job_id` + 同 `page_key` 只保留**首次**镜像（续跑不能把上一轮写坏的内容当基线）。
+本机运行态：登记进 `TEAM_LAYOUT_REBUILDABLE_FILES`、`.gitignore` 与 `git_sync.auto_stage` 的
+目录守卫（`_STAGE_NEVER_META_DIRS`）。回滚是 job 级操作，不写 `edit_history.json`。
+_Avoid_: 逐个写入点挂钩备份（`doc_writer` 有多处落盘位置，易漏且贵）。
+
 ## Key decisions
 
 - [ADR-0001 — 任务记忆保持 Markdown，不迁移 JSONL](docs/adr/0001-task-memory-stays-markdown.md)（2026-08-24）
@@ -258,4 +273,4 @@ _Avoid_: 用 HEAD commit 单独代表分析基准、把执行期会变的产物�
 - [ADR-0018 — 二进制源文件保留 + markitdown 转换 sidecar](docs/adr/0018-binary-source-keep-and-markitdown-sidecar.md)（2026-09-27）
 - [ADR-0019 — MCP prompt 编译为宿主技能文件（sync-skills）](docs/adr/0019-sync-skills-compile-mcp-prompts.md)（2026-10-20）
 - [ADR-0020 — 生成状态收敛到 job，更新路径采用算子计划](docs/adr/0020-update-path-operator-plan-and-job-state.md)（2026-10-25）
-- [ADR-0021 — 分析基准指纹与发布闸门](docs/adr/0021-analysis-basis-fingerprint-and-publish-gate.md)（2026-12-08；S1 已落地，S2 待实施）
+- [ADR-0021 — 分析基准指纹与发布闸门](docs/adr/0021-analysis-basis-fingerprint-and-publish-gate.md)（2026-12-08；S1 已提交 `a5f30b6`，S2-B 已落地待提交）

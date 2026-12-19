@@ -455,6 +455,37 @@ def mark_page_written(
     return _mutate(repo_path, output_dir, _apply)
 
 
+def revoke_written(
+    repo_path: str | Path | None,
+    output_dir: str | Path,
+    page_keys: Iterable[str],
+) -> dict[str, Any] | None:
+    """Drop rolled-back pages from ``written_keys`` (publish gate, S2-B).
+
+    A page the gate rolled back was NOT delivered by this attempt. Leaving it in
+    ``written_keys`` would let ``finish_job`` close the job ``done`` on content
+    that no longer exists (or is stale), so the ledger is corrected here and the
+    page re-enters ``missing``. Terminal jobs stay untouched.
+    """
+    stems = {Path(str(k).replace("\\", "/")).stem for k in page_keys if str(k).strip()}
+    stems.discard("")
+    if not stems:
+        return load_job(repo_path, output_dir)
+
+    def _apply(job: dict[str, Any]) -> bool:
+        if job.get("phase") in TERMINAL_PHASES:
+            return False
+        pages = job.setdefault("pages", {})
+        written = sorted(k for k in pages.get("written_keys") or [] if k not in stems)
+        pages["written_keys"] = written
+        pages["written"] = len(written)
+        planned = pages.get("planned_keys") or []
+        pages["missing"] = sorted(k for k in planned if k not in set(written))
+        return True
+
+    return _mutate(repo_path, output_dir, _apply)
+
+
 def record_degraded(
     repo_path: str | Path | None,
     output_dir: str | Path,

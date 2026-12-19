@@ -594,16 +594,41 @@ def plan_summary(plan: dict[str, Any] | None) -> dict[str, Any] | None:
     return view
 
 
+def _routed_page_key(output_dir: str | Path, stem: str, module_repo: str | None) -> str | None:
+    """Canonical routed key for a page the manifest does not know yet.
+
+    ``resolve_doc_path`` is the same router ``write_doc_file`` uses, so the key
+    matches where the page will actually land. It creates the target directory
+    as a side effect — harmless at plan time, since generation writes there.
+    """
+    try:
+        from codewiki.mcp.tools.page_router import resolve_doc_path
+
+        target = resolve_doc_path(f"{stem}.md", "module", output_dir, repo_name=module_repo)
+        return target.resolve().relative_to(Path(output_dir).resolve()).as_posix()
+    except Exception:
+        logger.warning("routed page key unresolved for %s", stem, exc_info=True)
+        return None
+
+
 def resolve_page_keys(
     repo_path: str | Path | None,
     output_dir: str | Path,
     names: Iterable[str],
+    *,
+    fallback: bool = False,
 ) -> list[str]:
     """Resolve module names / page stems to canonical page keys of this partition.
 
     Public on purpose: the publish gate and tests need the same resolution the
     plan uses, without reaching into the private helpers. Names that cannot be
     resolved are skipped rather than guessed.
+
+    With ``fallback=True`` an unresolvable name falls back to the canonical
+    routed path, which is what a *first* generation has — the plan is built
+    before any page exists, so a manifest-only lookup would resolve nothing and
+    leave the publish gate with no owed pages. The default stays manifest-only:
+    a replay gate must never invent a key it cannot see.
     """
     from codewiki.mcp.tools.page_manifest import load_manifest
     from codewiki.mcp.tools.workspace_layout import routing_for_write
@@ -612,10 +637,14 @@ def resolve_page_keys(
         pages = (load_manifest(Path(output_dir)) or {}).get("pages") or {}
     except Exception:
         logger.warning("page manifest unreadable; no page keys resolved", exc_info=True)
-        return []
+        pages = {}
     if not isinstance(pages, dict):
-        return []
-    module_repo = routing_for_write(Path(output_dir), repo_path)
+        pages = {}
+    try:
+        module_repo = routing_for_write(Path(output_dir), repo_path)
+    except Exception:
+        logger.debug("routing_for_write failed; resolving without partition", exc_info=True)
+        module_repo = None
 
     resolved: list[str] = []
     for name in names:
@@ -626,6 +655,8 @@ def resolve_page_keys(
             key = _page_key_for(pages, "overview")
         else:
             key = _module_page_key_for(pages, stem, module_repo)
+        if not key and fallback:
+            key = _routed_page_key(output_dir, stem, module_repo)
         if key and key not in resolved:
             resolved.append(key)
     return resolved

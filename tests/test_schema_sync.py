@@ -128,3 +128,18 @@ def test_sync_missing_and_invalid_schema_are_non_destructive(tmp_path):
     assert invalid.status == "invalid"
     assert invalid.warnings
     assert path.read_bytes() == before
+
+
+def test_sync_fills_publish_conventions_without_leaking_internal_defaults(tmp_path):
+    """S2-B：`codewiki setup` 补齐 conventions.publish，内部默认值不外泄。"""
+    path = _write_schema(tmp_path, {"conventions": {"module_naming": "snake_case"}})
+
+    result = sync_schema_defaults(path.parent)
+
+    assert result.status == "updated"
+    assert "conventions.publish" in result.added
+    schema = _read_schema(path)
+    assert schema["conventions"]["publish"] == {"mode": "enforce", "min_page_bytes": 200}
+    # Existing values are user customization and must survive.
+    assert schema["conventions"]["module_naming"] == "snake_case"
+    assert "code_routing" not in schema

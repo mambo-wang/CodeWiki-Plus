@@ -498,6 +498,18 @@ _STAGE_NEVER_IN_NAME = (".tmp.",)
 # Runtime ledgers rewritten on every page write: a repo whose .gitignore
 # predates ADR-0020 must not start staging them (index churn + conflicts).
 _STAGE_NEVER_NAMES = frozenset({"job.json", "change_plan.json"})
+# Machine-local runtime directories under ``.meta/`` (S2-B / ADR-0021). The
+# publish journal holds byte-exact copies of wiki pages; staging them would
+# duplicate every page in the index for a repo whose .gitignore predates it.
+_STAGE_NEVER_META_DIRS = frozenset({"publish"})
+
+
+def _under_never_stage_meta_dir(path: Path) -> bool:
+    """True when *path* lives under ``.meta/<runtime dir>/``."""
+    parts = path.parts
+    return any(
+        part == ".meta" and nxt in _STAGE_NEVER_META_DIRS for part, nxt in zip(parts, parts[1:])
+    )
 
 
 def _wiki_root_for(path: Path) -> Optional[Path]:
@@ -559,6 +571,7 @@ def auto_stage(path: str | Path, *, removed: bool = False, _force: bool = False)
       ``_force=True`` bypasses this for auto_stage's own unit tests.
     - lock/residue names (``*.lck``, ``*.tmp.<pid>.<tid>``) → never staged,
       even when a repo's .gitignore predates the team layout.
+    - ``.meta/publish/`` (S2-B rollback journal + page backups) → never staged.
     - no repowiki root / no enclosing git repo → nothing to stage.
     - ``conventions.git_sync.auto_stage: false`` → off; ``auto_push: true``
       → off (push supersedes; see :func:`_resolve_auto_stage`).
@@ -576,6 +589,8 @@ def auto_stage(path: str | Path, *, removed: bool = False, _force: bool = False)
         or name.endswith(_STAGE_NEVER_SUFFIX)
         or any(s in name for s in _STAGE_NEVER_IN_NAME)
     ):
+        return
+    if _under_never_stage_meta_dir(p):
         return
     wiki_root = _wiki_root_for(p)
     if wiki_root is None or not _resolve_auto_stage(wiki_root):
