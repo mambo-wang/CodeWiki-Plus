@@ -1,22 +1,22 @@
-"""Publish gate + rollback journal (S2-B, ADR-0021).
+"""发布闸门 + 回滚日志（S2-B，ADR-0021）。
 
-A generation attempt writes pages straight into the live wiki — B方案 deliberately
-does **not** isolate readers (see ADR-0021 决策 7). What it does give back:
+生成尝试把页面直接写进正式 wiki——B 方案刻意**不做**生成期间的读隔离
+（见 ADR-0021 决策 7）。它换回来的是三件事：
 
-* one snapshot per attempt, taken when the plan is built, of every page this
-  attempt owes (its pre-attempt image);
-* one objective gate at ``close_session``, before the plan and job are settled;
-* a rollback that touches **only** the pages that failed the gate — qualified
-  pages keep their new content.
+* 每轮尝试在计划点（``save_module_tree`` 之后）拍一次快照，记录本轮欠下的每个页面
+  的「尝试前镜像」；
+* ``close_session`` 最开头跑一道客观校验闸门；
+* 回滚**只碰**未通过闸门的页面，合格页保留新内容。
 
-Everything here is fail-open: a missing/corrupt journal means "no gate", never
-"generation breaks". The journal lives under ``<meta>/publish/<job_id>/`` and is
-machine-local runtime state (git-ignored, never staged).
+全程 fail-open：日志缺失/损坏都等于「没有闸门」，绝不让生成失败。日志落在
+``<meta>/publish/<job_id>/``，属本机运行态（gitignore，永不暂存）。
 
-Boundaries (ADR-0021 后果): rollback restores the pre-attempt image, so edits
-made *before* the attempt survive while edits made *during* it are overwritten;
-unplanned writes and shared-pool pages are outside the snapshot; a run without a
-job (legacy CLI) has no gate at all.
+边界（ADR-0021 后果）：回滚恢复的是「尝试前镜像」——尝试前的手改被保住，尝试
+期间的手改会被覆盖；计划外写入与 shared-pool 页不在快照范围；没有 job 的运行
+（legacy CLI）完全没有闸门。
+
+配置走 ``schema.yaml`` 的 ``conventions.publish``：``mode`` 三态
+``off`` / ``observe`` / ``enforce``（默认 ``enforce``；``min_page_bytes`` 默认 200）。
 """
 
 from __future__ import annotations
@@ -43,14 +43,15 @@ DEFAULT_MIN_PAGE_BYTES = 200
 MAX_ISSUES = 20
 _HASH_PREFIX = "sha256:"
 
-# Required OKF frontmatter keys — the two every generated page carries.
+# 必需 frontmatter 键——每张生成页都带的两个。
 _REQUIRED_FRONTMATTER_KEYS = ("type", "title")
 
+# 进程内串行化快照读改写；跨进程的读改写走 store.locked。
 _LOCK = threading.RLock()
 
 
 # --------------------------------------------------------------------------- #
-# Paths and journal IO
+# 路径与日志读写
 # --------------------------------------------------------------------------- #
 
 
@@ -59,19 +60,19 @@ def _now() -> str:
 
 
 def _meta_dir(repo_path: str | Path | None, output_dir: str | Path) -> Path:
-    """Same analysis-state dir the job ledger uses (centralized layout aware)."""
+    """与 job 账本同一个分析状态目录（集中式布局下自动落到对应位置）。"""
     if repo_path:
         try:
             from codewiki.mcp.cache import analysis_meta_dir
 
             return Path(analysis_meta_dir(Path(repo_path), Path(output_dir)))
-        except Exception:  # pragma: no cover - layout must never break the gate
+        except Exception:  # pragma: no cover - 布局解析失败绝不能弄坏闸门
             logger.debug("analysis_meta_dir failed; falling back to .meta", exc_info=True)
     return Path(output_dir) / ".meta"
 
 
 def journal_dir(repo_path: str | Path | None, output_dir: str | Path, job_id: str) -> Path:
-    """``<meta>/publish/<job_id>/`` — one directory per generation attempt."""
+    """``<meta>/publish/<job_id>/``——一次生成尝试一个目录。"""
     return _meta_dir(repo_path, output_dir) / PUBLISH_DIRNAME / str(job_id)
 
 
@@ -84,14 +85,14 @@ def _normalize_key(page_key: str) -> str:
 
 
 def _is_overview_key(page_key: str) -> bool:
-    """True for the repository overview, whether routed (``wiki/overview.md``) or legacy."""
+    """是否仓库总览页——路由后的 ``wiki/overview.md`` 或旧布局的都算。"""
     from codewiki.src.config import OVERVIEW_FILENAME
 
     return Path(_normalize_key(page_key)).name == OVERVIEW_FILENAME
 
 
 def _target_path(output_dir: str | Path, page_key: str) -> Path | None:
-    """Absolute page path, or None when the key escapes the wiki root."""
+    """页面绝对路径；键越出知识库根目录时返回 None。"""
     od = Path(output_dir).resolve()
     key = _normalize_key(page_key)
     if not key:
@@ -105,7 +106,7 @@ def _target_path(output_dir: str | Path, page_key: str) -> Path | None:
 
 
 def _read_journal(path: Path) -> dict[str, Any] | None:
-    """Parsed journal, or None when missing/corrupt (both mean "no gate")."""
+    """解析后的日志；缺失或损坏返回 None（两者都表示「没有闸门」）。"""
     if not path.is_file():
         return None
     try:
@@ -130,7 +131,7 @@ def _write_journal(path: Path, journal: dict[str, Any]) -> None:
 
 
 def _atomic_write_bytes(path: Path, data: bytes) -> None:
-    """Byte-exact atomic replace (backups must round-trip arbitrary encodings)."""
+    """逐字节原子替换（镜像必须原样往返，可能不是 UTF-8 文本）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.parent / f"{path.name}.tmp.{os.getpid()}.{threading.get_ident()}"
     try:
@@ -149,8 +150,19 @@ def _fingerprint(data: bytes) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Snapshot (one hook, at plan time)
+# 快照（一个钩子，在计划点）
 # --------------------------------------------------------------------------- #
+
+
+def _mode_from_schema(output_dir: str | Path) -> str:
+    """读 ``conventions.publish.mode``；读不到按默认值处理（fail-open）。"""
+    try:
+        from codewiki.mcp.tools.page_router import load_schema
+
+        return _publish_config(load_schema(output_dir))[0]
+    except Exception:
+        logger.debug("publish mode unreadable; using default", exc_info=True)
+        return DEFAULT_MODE
 
 
 def snapshot_owed_pages(
@@ -160,14 +172,16 @@ def snapshot_owed_pages(
     *,
     job_id: str,
 ) -> dict[str, Any]:
-    """Record the pre-attempt image of every page this attempt owes.
+    """记录本轮尝试欠下的每个页面的「尝试前镜像」。
 
-    Idempotent per ``(job_id, page_key)``: the FIRST image is the correct
-    "before the attempt" baseline, so a resumed attempt must never overwrite it
-    with content an earlier attempt already damaged.
+    按 ``(job_id, page_key)`` 幂等：**首个镜像**才是正确的「尝试前」基准，
+    续跑尝试绝不能把上一轮已经写坏的内容覆盖成基线。``mode=off`` 时整个快照
+    不启用（直接返回 ``enabled=False``）。
     """
-    result: dict[str, Any] = {"entries": 0, "created": [], "skipped": [], "enabled": False}
+    result: dict[str, Any] = {"entries": 0, "recorded": [], "skipped": [], "enabled": False}
     if not job_id:
+        return result
+    if _mode_from_schema(output_dir) == "off":
         return result
     keys = [k for k in (_normalize_key(p) for p in page_keys) if k]
     if not keys:
@@ -224,7 +238,7 @@ def snapshot_owed_pages(
                         }
                     )
                 known.add(key)
-                result["created"].append(key)
+                result["recorded"].append(key)
             journal["entries"] = entries
             _write_journal(jpath, journal)
             result["entries"] = len(entries)
@@ -238,7 +252,11 @@ def snapshot_owed_pages(
 def _cleanup_stale_journals(
     repo_path: str | Path | None, output_dir: str | Path, *, keep_job_id: str
 ) -> None:
-    """Drop journal directories left by earlier jobs (best-effort)."""
+    """清掉更早 job 留下的日志目录（尽力而为）。
+
+    新 job（rebuild）会换 job_id、换新目录；上一轮被中断或失败而没走到
+    ``cleanup_journal`` 的旧目录若不在这里清，镜像会随尝试次数无限堆积。
+    """
     try:
         root = _meta_dir(repo_path, output_dir) / PUBLISH_DIRNAME
         if not root.is_dir():
@@ -251,22 +269,26 @@ def _cleanup_stale_journals(
 
 
 def cleanup_journal(repo_path: str | Path | None, output_dir: str | Path, job_id: str) -> None:
-    """Remove one job's journal + backups (never raises)."""
+    """删除一个 job 的日志与镜像（绝不抛异常）。"""
     if not job_id:
         return
     try:
         shutil.rmtree(journal_dir(repo_path, output_dir, job_id), ignore_errors=True)
-    except OSError:  # pragma: no cover - rmtree already ignores most errors
+    except OSError:  # pragma: no cover - rmtree 已吞掉大多数错误
         logger.debug("publish journal cleanup failed", exc_info=True)
 
 
 # --------------------------------------------------------------------------- #
-# Validation
+# 校验
 # --------------------------------------------------------------------------- #
 
 
 def _publish_config(schema: dict[str, Any] | None) -> tuple[str, int]:
-    """``(mode, min_page_bytes)`` from ``conventions.publish`` with defaults."""
+    """从 ``conventions.publish`` 读 ``(mode, min_page_bytes)``，缺省值兜底。
+
+    ``mode`` 三态：``off``（不启用闸门）/ ``observe``（只报告）/ ``enforce``
+    （拦截并回滚）。未知取值回落到默认 ``enforce``。
+    """
     mode = DEFAULT_MODE
     min_bytes = DEFAULT_MIN_PAGE_BYTES
     conventions = (schema or {}).get("conventions") if isinstance(schema, dict) else None
@@ -274,7 +296,7 @@ def _publish_config(schema: dict[str, Any] | None) -> tuple[str, int]:
     if not isinstance(publish, dict):
         return mode, min_bytes
     raw_mode = str(publish.get("mode") or "").strip().lower()
-    if raw_mode in ("enforce", "observe"):
+    if raw_mode in ("off", "observe", "enforce"):
         mode = raw_mode
     raw_min = publish.get("min_page_bytes")
     if isinstance(raw_min, int) and not isinstance(raw_min, bool) and raw_min >= 0:
@@ -287,10 +309,10 @@ def _issue(page_key: str, code: str, severity: str, detail: str) -> dict[str, An
 
 
 def _frontmatter_error(text: str) -> tuple[str | None, str]:
-    """``(error, body)`` — mirrors ``doc_writer``'s check plus required keys.
+    """``(错误信息, 正文)``——等价于 ``doc_writer`` 的校验，另加必需键检查。
 
-    ``doc_writer._frontmatter_error`` is a closure inside ``_inject_evidence``
-    and cannot be imported, so the same rules are restated here.
+    ``doc_writer._frontmatter_error`` 是 ``_inject_evidence`` 里的闭包，无法
+    import，所以这里把同一套规则重述一遍。
     """
     from codewiki.src.frontmatter import find_frontmatter_end
 
@@ -311,7 +333,7 @@ def _frontmatter_error(text: str) -> tuple[str | None, str]:
         import yaml  # type: ignore[import-untyped]
 
         data = yaml.safe_load(text[3:end])
-    except Exception as exc:  # YAMLError and friends
+    except Exception as exc:  # YAMLError 等
         return f"frontmatter 不是可解析的 YAML：{exc}", _body(end)
     if not isinstance(data, dict):
         return "frontmatter 必须是 YAML mapping", _body(end)
@@ -327,12 +349,11 @@ def validate_pages(
     *,
     schema: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Objective gate over *page_keys*; returns ``[{page_key, code, severity, detail}]``.
+    """对 *page_keys* 做客观校验，返回 ``[{page_key, code, severity, detail}]``。
 
-    Blocking codes: ``page_missing`` / ``page_unreadable`` / ``frontmatter_invalid``
-    / ``page_too_small`` / ``page_degenerated`` (only when the degeneration
-    inspector reports ``severity: error``). Depth findings are advisory only —
-    the depth inspector itself only ever warns.
+    阻断码：``page_missing`` / ``page_unreadable`` / ``frontmatter_invalid`` /
+    ``page_too_small`` / ``page_degenerated``（仅当退化检查报 ``severity: error``）。
+    深度告警只做提示——深度检查器本身也只出 warning。
     """
     od = Path(output_dir)
     if schema is None:
@@ -393,8 +414,7 @@ def validate_pages(
         except Exception:
             logger.debug("page degeneration check skipped for %s", key, exc_info=True)
 
-        page_type = "overview" if _is_overview_key(key) else "module"
-        if page_type == "module":
+        if _page_type_for(key) == "module":
             try:
                 from codewiki.src.doc_depth import inspect_document
 
@@ -415,7 +435,7 @@ def validate_pages(
 
 
 # --------------------------------------------------------------------------- #
-# Publish / rollback
+# 发布 / 回滚
 # --------------------------------------------------------------------------- #
 
 
@@ -441,7 +461,7 @@ def _drop_manifest_page(output_dir: str | Path, page_key: str) -> None:
 def _refresh_manifest_page(
     output_dir: str | Path, repo_path: str | Path | None, page_key: str, target: Path
 ) -> None:
-    """Re-stamp the manifest entry for a page whose content was restored."""
+    """正文被回滚后重新登记 manifest 条目，让它反映回滚后的内容。"""
     try:
         from codewiki.mcp.tools.page_manifest import upsert_page_manifest
         from codewiki.mcp.tools.workspace_layout import routing_for_write
@@ -461,7 +481,7 @@ def _refresh_manifest_page(
 
 
 def _stage_removal(target: Path) -> None:
-    """Keep the index ghost-free after a rolled-back create (best-effort)."""
+    """回滚删除新建页后，把删除也暂存掉，避免索引里留下幽灵条目（尽力而为）。"""
     try:
         from codewiki.src.git_sync import auto_stage
 
@@ -477,10 +497,10 @@ def publish_or_rollback(
     job: dict[str, Any] | None,
     owed_keys: list[str],
 ) -> dict[str, Any] | None:
-    """Validate this job's pages; roll back the failures; return the report.
+    """校验本轮 job 的页面；回滚未通过的；返回报告。
 
-    ``None`` means "no gate ran" (no job id, no journal, or an unreadable
-    journal) — callers must then leave the response untouched.
+    返回 ``None`` 表示「闸门没跑」——没有 job_id、没有日志、日志损坏，或
+    ``mode=off``；调用方据此保持响应不变。
     """
     job_id = str((job or {}).get("job_id") or "")
     if not job_id:
@@ -497,12 +517,15 @@ def publish_or_rollback(
     except Exception:
         schema = {}
     mode, _min_bytes = _publish_config(schema)
+    if mode == "off":
+        cleanup_journal(repo_path, output_dir, job_id)
+        return None
 
     keys = [k for k in dict.fromkeys(_normalize_key(p) for p in owed_keys) if k]
     if not keys:
         return None
     issues = validate_pages(output_dir, keys, schema=schema)
-    # One page may carry several blocking findings; the gate acts per page.
+    # 一页可能同时命中多条阻断项；闸门按页处理、按页计数。
     blocked_by_page: dict[str, list[dict[str, Any]]] = {}
     for issue in issues:
         if issue["severity"] == "block":
@@ -518,13 +541,14 @@ def publish_or_rollback(
     }
 
     if not blocked_keys:
-        if mode == "enforce":
-            cleanup_journal(repo_path, output_dir, job_id)
+        cleanup_journal(repo_path, output_dir, job_id)
         if issues:
             report["hint"] = "发布闸门通过，仅有提示级告警。"
         return report
 
     if mode == "observe":
+        # 只报告：不回滚，也不留日志——本轮尝试到此结束，镜像没有用处了。
+        cleanup_journal(repo_path, output_dir, job_id)
         report["hint"] = (
             "conventions.publish.mode=observe：只报告不回滚。"
             f"{len(blocked_keys)} 个页面未通过发布校验。"
@@ -535,83 +559,65 @@ def publish_or_rollback(
         str(e.get("page_key") or ""): e for e in journal.get("entries") or [] if isinstance(e, dict)
     }
     from codewiki.mcp.tools import job_state
+    from codewiki.src.store import locked
+
+    def note_degraded(code: str, detail: str) -> None:
+        job_state.record_degraded(repo_path, output_dir, stage="publish", code=code, detail=detail)
 
     rolled_back = 0
-    revoked: list[str] = []
-    for key in blocked_keys:
-        code = str(blocked_by_page[key][0].get("code") or "publish_blocked")
-        entry = entries.get(key)
-        target = _target_path(output_dir, key)
-        if entry is None or target is None:
-            job_state.record_degraded(
-                repo_path,
-                output_dir,
-                stage="publish",
-                code=code,
-                detail=f"{key}（无尝试前镜像，未回滚）",
-            )
-            continue
-        if str(entry.get("action")) == "overwrite":
-            backup_rel = str(entry.get("backup") or "")
-            backup_path = (jdir / backup_rel).resolve() if backup_rel else None
-            if backup_path is None or not backup_path.is_file():
-                job_state.record_degraded(
-                    repo_path,
-                    output_dir,
-                    stage="publish",
-                    code=code,
-                    detail=f"{key}（备份缺失，未回滚）",
-                )
+    revoked_stems: list[str] = []
+    # 跨进程串行化整段回滚（恢复/删除/清单刷新/台账撤销），与 store.locked 同一把锁。
+    with locked(jdir / JOURNAL_FILENAME):
+        for key in blocked_keys:
+            code = str(blocked_by_page[key][0].get("code") or "publish_blocked")
+            entry = entries.get(key)
+            target = _target_path(output_dir, key)
+            if entry is None or target is None:
+                note_degraded(code, f"{key}（无尝试前镜像，未回滚）")
                 continue
-            try:
-                _atomic_write_bytes(target, backup_path.read_bytes())
-            except OSError:
-                logger.warning("publish rollback write failed: %s", target, exc_info=True)
-                job_state.record_degraded(
-                    repo_path,
-                    output_dir,
-                    stage="publish",
-                    code=code,
-                    detail=f"{key}（回滚写入失败）",
-                )
-                continue
-            _refresh_manifest_page(output_dir, repo_path, key, target)
-        else:
-            existed = target.is_file()
-            try:
-                if existed:
-                    target.unlink()
-                    _stage_removal(target)
-            except OSError:
-                logger.warning("publish rollback delete failed: %s", target, exc_info=True)
-                job_state.record_degraded(
-                    repo_path,
-                    output_dir,
-                    stage="publish",
-                    code=code,
-                    detail=f"{key}（回滚删除失败）",
-                )
-                continue
-            _drop_manifest_page(output_dir, key)
-            if not existed:
-                # Never reached disk: its pre-attempt state (absent) is already
-                # in place, so there is nothing to undo — only the ledger needs
-                # correcting (below).
-                revoked.append(key)
-                job_state.record_degraded(
-                    repo_path, output_dir, stage="publish", code=code, detail=key
-                )
-                continue
-        revoked.append(key)
-        rolled_back += 1
-        job_state.record_degraded(repo_path, output_dir, stage="publish", code=code, detail=key)
+            if str(entry.get("action")) == "overwrite":
+                backup_rel = str(entry.get("backup") or "")
+                backup_path = (jdir / backup_rel).resolve() if backup_rel else None
+                if backup_path is None or not backup_path.is_file():
+                    note_degraded(code, f"{key}（备份缺失，未回滚）")
+                    continue
+                try:
+                    _atomic_write_bytes(target, backup_path.read_bytes())
+                except OSError:
+                    logger.warning("publish rollback write failed: %s", target, exc_info=True)
+                    note_degraded(code, f"{key}（回滚写入失败）")
+                    continue
+                _refresh_manifest_page(output_dir, repo_path, key, target)
+            else:
+                existed = target.is_file()
+                try:
+                    if existed:
+                        target.unlink()
+                        _stage_removal(target)
+                except OSError:
+                    logger.warning("publish rollback delete failed: %s", target, exc_info=True)
+                    note_degraded(code, f"{key}（回滚删除失败）")
+                    continue
+                _drop_manifest_page(output_dir, key)
+                if not existed:
+                    # 从未落盘：尝试前状态（不存在）本来就在位，没什么可撤销的，
+                    # 只需要纠正台账（下方统一 revoke）。
+                    revoked_stems.append(_stem_for(key))
+                    note_degraded(code, key)
+                    continue
+            revoked_stems.append(_stem_for(key))
+            rolled_back += 1
+            note_degraded(code, key)
 
-    if revoked:
-        # The attempt did not deliver these pages: without revoking them the
-        # ledger would still claim them written and close the job ``done``.
-        job_state.revoke_written(repo_path, output_dir, [_stem_for(k) for k in revoked])
+        if revoked_stems:
+            # 本轮尝试没有交付这些页面：不撤销的话账本仍会认为它们已写完，
+            # job 会以 done 关闭，而 wiki 缺页。
+            job_state.revoke_written(repo_path, output_dir, revoked_stems)
 
+    # 锁外清理：日志目录里可能住着锁文件（无 .meta 祖先时的 sidecar 兜底），
+    # 持锁时删它会让第三方对着新文件再拿一把「独占」锁。
     cleanup_journal(repo_path, output_dir, job_id)
+
     report["rolled_back"] = rolled_back
     report["hint"] = (
         f"{len(blocked_keys)} 个页面未通过发布校验，{rolled_back} 个已回滚到本次尝试前的内容；"

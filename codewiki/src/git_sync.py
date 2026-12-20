@@ -498,14 +498,13 @@ _STAGE_NEVER_IN_NAME = (".tmp.",)
 # Runtime ledgers rewritten on every page write: a repo whose .gitignore
 # predates ADR-0020 must not start staging them (index churn + conflicts).
 _STAGE_NEVER_NAMES = frozenset({"job.json", "change_plan.json"})
-# Machine-local runtime directories under ``.meta/`` (S2-B / ADR-0021). The
-# publish journal holds byte-exact copies of wiki pages; staging them would
-# duplicate every page in the index for a repo whose .gitignore predates it.
+# ``.meta/`` 下的本机运行时目录（S2-B / ADR-0021）：发布日志里是与页面逐字节
+# 相同的镜像，一旦被暂存，.gitignore 落后的仓库就会把每个页面复制一份进索引。
 _STAGE_NEVER_META_DIRS = frozenset({"publish"})
 
 
 def _under_never_stage_meta_dir(path: Path) -> bool:
-    """True when *path* lives under ``.meta/<runtime dir>/``."""
+    """路径位于 ``.meta/<运行时目录>/`` 之下时返回 True。"""
     parts = path.parts
     return any(
         part == ".meta" and nxt in _STAGE_NEVER_META_DIRS for part, nxt in zip(parts, parts[1:])

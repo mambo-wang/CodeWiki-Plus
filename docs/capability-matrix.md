@@ -22,6 +22,7 @@
 | operator plan（更新算子计划） | beta | `observe`（MCP 路径按计划驱动；计划构建/执行失败 fail-open，回落到全量 planned） | `.meta/change_plan.json` 与 job 同目录；树未变且 job 未换时重放原计划不重置状态，否则按 changed files + 新树 + manifest 重建；删除算子由 Python 立即执行，其余算子随页面写入置 `done`，`close_session` 把剩余算子结算为 `failed`/`skipped` 并令 job `degraded`；CLI（`--update`）仍只做页面删除 + 覆盖率缺口重聚类，新模块已能进树但无计划 | 「新增顶层模块后更新产生 `add_subtree` 且新页生成」「同输入计划字节一致」已由 `tests/test_change_plan.py` 验收；剩余 CLI 抽公共层 | ADR-0020、`codewiki/mcp/tools/change_plan.py`、`codewiki/mcp/tools/module_tree.py`（`_change_plan_info`）、`codewiki/mcp/tools/doc_writer.py:1052-1100`、`codewiki/mcp/tools/close_session.py:286-322`、`codewiki/src/be/cluster_modules.py`（`module_tree_coverage_gap`）、`tests/test_change_plan.py` |
 | 增量降级原因码 | planned | 计划 `observe` 先行 | 阈值只记 `would_downgrade`，不改判定 | 离线证明「降级省下的钱 > 多生成的钱」后再议 `enforce` | ADR-0020、`mcp/tools/analysis.py:114-155` |
 | schema 诊断列表 | planned | 计划 fail-open（warning） | 现状：解析失败静默返回 `{}`，页面路由被关掉 | 损坏 `schema.yaml` 返回诊断且生成不中断 | ADR-0020、`mcp/tools/page_router.py:66-69` |
+| 发布闸门 + 回滚日志（S2-B） | beta | `enforce`（三态 `off`/`observe`/`enforce` 可配；默认 `enforce`——客观缺陷不是阈值判断，D8 不设 observe 观察期，豁免理由见 `CONTEXT.md`「publish gate」） | 快照/闸门/回滚全链路 fail-open（无 job、无日志、坏日志 → 视同无闸门）；只覆盖 job 的 `planned_keys` 全集；`observe` 只报告不回滚；`off` 不建快照也不校验；B 方案不提供生成期间读隔离 | 多轮真实任务观察误拦率；「回滚 → 补齐 → `done`」已由 PG13 与 `test_job_state` e2e 验收 | ADR-0021、`codewiki/mcp/tools/publish_gate.py`、`tests/test_publish_gate.py`、`tests/test_generation_gaps.py` |
 
 ## 检索与排序
 

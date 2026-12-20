@@ -245,17 +245,22 @@ _Avoid_: 用 HEAD commit 单独代表分析基准、把执行期会变的产物�
 **publish gate（发布闸门）** — `close_session` 最开头对本次尝试「欠下的页」做的一次客观校验
 （ADR-0021 D7/D8）。校验对象是 job 的 `planned_keys` 全集而非只取缺失页——已写成的页同样要过
 闸门。客观缺陷阻断（`page_missing` / `page_unreadable` / `frontmatter_invalid` /
-`page_too_small` / `page_degenerated`），深度与退化告警只提示。`conventions.publish.mode`
-默认 `enforce`（拦截并回滚），`observe` 只出报告。它跑在索引重建、BM25、reading guide、HTML
-导出与 AGENTS.md 之前，避免派生产物把待回滚页编进去。_Avoid_: 把 `blocked` / `kept` /
-`rolled_back` 当问题条数（它们是页数）、把闸门当生成期间的读隔离（B 方案不提供）。
+`page_too_small` / `page_degenerated`），深度与退化告警只提示。`conventions.publish.mode` 三态
+`off`（不建快照、不校验）/ `observe`（只出报告）/ `enforce`（拦截并回滚），默认 `enforce`——这是
+对「tri-state gate 新能力默认 observe」的**显式豁免**：阻断项全是客观缺陷而非阈值判断，不存在
+「误伤待观察」的收益区间（设计 D8）；登记见 `docs/capability-matrix.md`「生成与更新」节。它跑在
+索引重建、BM25、reading guide、HTML 导出与 AGENTS.md 之前，避免派生产物把待回滚页编进去。
+_Avoid_: 把 `blocked` / `kept` / `rolled_back` 当问题条数（它们是页数）、把闸门当生成期间的读隔离
+（B 方案不提供）。
 
 **rollback journal（回滚日志）** — `<meta>/publish/<job_id>/` 下的尝试前页面镜像：每轮尝试在
 计划点（`save_module_tree` 之后）快照一次，`journal.json` 记 `overwrite` / `create`、备份路径与
-尝试前指纹。同 `job_id` + 同 `page_key` 只保留**首次**镜像（续跑不能把上一轮写坏的内容当基线）。
-本机运行态：登记进 `TEAM_LAYOUT_REBUILDABLE_FILES`、`.gitignore` 与 `git_sync.auto_stage` 的
-目录守卫（`_STAGE_NEVER_META_DIRS`）。回滚是 job 级操作，不写 `edit_history.json`。
-_Avoid_: 逐个写入点挂钩备份（`doc_writer` 有多处落盘位置，易漏且贵）。
+尝试前指纹。同 `job_id` + 同 `page_key` 只保留**首次**镜像（续跑不能把上一轮写坏的内容当基线）；
+新 job 快照时清掉更早 job 的日志目录（防中断尝试把镜像攒成垃圾）。本机运行态：登记进
+`TEAM_LAYOUT_REBUILDABLE_FILES`、`.gitignore` 与 `git_sync.auto_stage` 的目录守卫
+（`_STAGE_NEVER_META_DIRS`）。回滚是 job 级操作（`_atomic_write_bytes` 逐字节恢复，在
+`store.locked` 内），不写 `edit_history.json`。_Avoid_: 逐个写入点挂钩备份（`doc_writer` 有多处
+落盘位置，易漏且贵）。
 
 ## Key decisions
 
@@ -273,4 +278,4 @@ _Avoid_: 逐个写入点挂钩备份（`doc_writer` 有多处落盘位置，易�
 - [ADR-0018 — 二进制源文件保留 + markitdown 转换 sidecar](docs/adr/0018-binary-source-keep-and-markitdown-sidecar.md)（2026-09-27）
 - [ADR-0019 — MCP prompt 编译为宿主技能文件（sync-skills）](docs/adr/0019-sync-skills-compile-mcp-prompts.md)（2026-10-20）
 - [ADR-0020 — 生成状态收敛到 job，更新路径采用算子计划](docs/adr/0020-update-path-operator-plan-and-job-state.md)（2026-10-25）
-- [ADR-0021 — 分析基准指纹与发布闸门](docs/adr/0021-analysis-basis-fingerprint-and-publish-gate.md)（2026-12-08；S1 已提交 `a5f30b6`，S2-B 已落地待提交）
+- [ADR-0021 — 分析基准指纹与发布闸门](docs/adr/0021-analysis-basis-fingerprint-and-publish-gate.md)（2026-12-08；S1 提交 `a5f30b6`，S2-B 提交 `d8baf80`）

@@ -23,6 +23,7 @@ import pytest
 
 from codewiki.mcp.tools import change_plan as cp
 from codewiki.mcp.tools import job_state as js
+from tests.conftest import page_body
 from codewiki.src.be.cluster_modules import module_tree_coverage_gap
 from codewiki.src.config import Config
 
@@ -34,26 +35,6 @@ from codewiki.src.config import Config
 
 def _leaf(*components: str, children: dict | None = None) -> dict:
     return {"components": list(components), "children": children or {}}
-
-
-def _page_body(title: str) -> str:
-    """A realistic page body — long enough to clear the publish gate.
-
-    ``close_session`` runs the publish gate (ADR-0021), which blocks any page
-    whose body is under ``conventions.publish.min_page_bytes`` (200 bytes) and
-    rolls it back; a stub would close the job ``degraded`` and mask the plan
-    behaviour this test pins.
-    """
-    return (
-        f"# {title}\n\n"
-        "## Positioning and Boundaries\n\n"
-        f"The {title} page owns one slice of the pipeline and exposes a small, stable "
-        "surface to its callers; it never reaches into sibling modules and keeps no "
-        "state outside the wiki output directory.\n\n"
-        "## Component Responsibilities\n\n"
-        "Every component is documented with its entry points, the data it reads and "
-        "the failure modes it must tolerate, so a reader can change it safely.\n"
-    )
 
 
 TREE_V1 = {
@@ -627,7 +608,7 @@ def test_update_with_a_new_top_level_module_plans_and_closes_done(analyzed_repo)
                         "repo_path": str(repo),
                         "filename": filename,
                         "page_type": page_type,
-                        "content": _page_body(filename[:-3]),
+                        "content": page_body(filename[:-3]),
                     },
                     store,
                 )
@@ -691,7 +672,7 @@ def test_update_with_a_new_top_level_module_plans_and_closes_done(analyzed_repo)
                         "repo_path": str(repo),
                         "filename": filename,
                         "page_type": page_type,
-                        "content": _page_body(filename[:-3]),
+                        "content": page_body(filename[:-3]),
                     },
                     store,
                 )
@@ -974,3 +955,17 @@ def test_resolve_page_keys_uses_current_partition(tmp_path):
     ]
     # 无法解析的名字被跳过，而不是猜一个同名页。
     assert cp.resolve_page_keys(repo, docs, ["missing"]) == []
+
+
+def test_routed_fallback_resolves_keys_without_creating_directories(tmp_path):
+    """fallback=True 反推路由键时不得在磁盘上凭空造出目录。"""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    docs = repo / "repowiki"
+    (docs / ".meta").mkdir(parents=True)
+    _manifest_on_disk(docs, {})
+
+    keys = cp.resolve_page_keys(repo, docs, ["Auth", "overview"], fallback=True)
+
+    assert keys == ["wiki/modules/Auth.md", "wiki/overview.md"]
+    assert not (docs / "wiki").exists()

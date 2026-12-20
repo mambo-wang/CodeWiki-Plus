@@ -1,6 +1,6 @@
 # ADR-0021: 分析基准指纹与发布闸门
 
-- 状态：已接受（S1 已落地并提交 `a5f30b6`；S2-B 已落地，待提交）
+- 状态：已接受（S1 提交 `a5f30b6`；S2-B 提交 `d8baf80`）
 - 日期：2026-12-08
 - 决策人：用户（grill-with-docs 第一轮「按推荐」；落地范围由用户选定为「先 S1，提交后再接 S2-B」）
 - 关联：ADR-0020（生成状态收敛到 job、算子计划）· ADR-0005（增量决策静默边界）· `docs/生成可信闭环-S1分析基准与S2发布闸门-设计方案.md`
@@ -80,8 +80,11 @@ ADR-0020 落地后，生成路径上仍有三个已核实的缺口：
 `session.repo_path` 做越界守卫，**集中式布局下够不着 wiki**；后者无法拦截。要让 A 成立必须
 连带改 Agent 面向契约，收益不匹配改动面。
 
-闸门口径（D8）：客观缺陷（页缺失 / 过小 / frontmatter 不可解析 / 退化 severity=error）阻断并
-回滚；深度与退化告警只提示。`conventions.publish.mode` 首版 `enforce`/`observe` 可配。
+闸门口径（D8）：客观缺陷（页缺失 / 不可读 / frontmatter 不可解析 / 过小 / 退化 severity=error）
+阻断并回滚；深度与退化告警只提示。`conventions.publish.mode` 三态可配：`off`（不建快照、不校验）
+/ `observe`（只报告）/ `enforce`（拦截并回滚，默认）。默认 `enforce` 是对 CONTRIBUTING「新能力
+默认 observe」的**显式豁免**——阻断项全是客观缺陷，不存在阈值误伤的观察区间（豁免记入 CONTEXT.md
+「publish gate」，登记见 `docs/capability-matrix.md`）。
 
 **落地补充（2026-12-19）**：
 
@@ -96,6 +99,14 @@ ADR-0020 落地后，生成路径上仍有三个已核实的缺口：
 - **闸门与账本的衔接靠 `job_state.revoke_written`**：回滚页的 stem 早在 `mark_page_written` 时就
   进了 `written_keys`，`record_degraded` 不影响 `finish_job` 的缺失判定，不显式撤销会让 job 误关成
   `done`。这是初稿设计漏掉的一环。
+- 落地复核（2026-12-20，`/code-review` 后）补齐：
+  - `off` 三态补全（快照跳过、闸门返回 None）；`observe` 结束后同样清理日志，不留镜像；
+  - 回滚整段（恢复 / 删除 / manifest / 台账撤销 / 清理）在 `store.locked` 内执行；
+  - 路由反推用 `resolve_doc_path(..., create_dirs=False)`，不再有建空目录的副作用；
+  - 新增阻断码 `page_unreadable`（非 UTF-8 页）；
+  - `_cleanup_stale_journals`：新 job 快照时清掉更早 job 的日志目录，防止中断尝试把镜像攒成垃圾；
+  - 回滚删除新建页后 `auto_stage(removed=True)` 暂存删除，与 `store._stage_removal` 口径一致；
+  - `save_module_tree` 响应不再新增未约定的 `publish_snapshot` 字段。
 
 ### 8. schema 变更驱动重生成本期不做（D9）
 
@@ -113,8 +124,9 @@ ADR-0020 落地后，生成路径上仍有三个已核实的缺口：
 - 代价（S2-B）：每轮尝试在计划点做一次快照，`<meta>/publish/<job_id>/backup/` 占用与本次欠账页
   字节数同量级的磁盘；快照与闸门均 fail-open，任何异常都退化为「不启用闸门」而不阻断生成。
 - 已知限制（S2-B）：闸门只覆盖 job 的 `planned_keys`；计划外写入与 shared-pool 页不回滚、不校验。
-  回滚是 job 级操作、不写 `edit_history.json`，用户在此期间的页级 undo 历史可能与磁盘不一致——
-  S2 不解决。
+  回滚是 job 级操作（`_atomic_write_bytes` 逐字节恢复，不经 `store.atomic_write`，因此不触发
+  `auto_stage`；删除新建页时会单独暂存删除）、不写 `edit_history.json`，用户在此期间的页级 undo
+  历史可能与磁盘不一致——S2 不解决。
 - 已知限制（S2-B）：B 方案**不提供生成期间的读隔离**，读者可能看到中间态（D7 的明确代价）。
 
 ## 复核

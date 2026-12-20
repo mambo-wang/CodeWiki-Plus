@@ -595,16 +595,18 @@ def plan_summary(plan: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _routed_page_key(output_dir: str | Path, stem: str, module_repo: str | None) -> str | None:
-    """Canonical routed key for a page the manifest does not know yet.
+    """反推 manifest 里还没有的页面的规范键。
 
-    ``resolve_doc_path`` is the same router ``write_doc_file`` uses, so the key
-    matches where the page will actually land. It creates the target directory
-    as a side effect — harmless at plan time, since generation writes there.
+    路由与 ``write_doc_file`` 用的是同一个 ``resolve_doc_path``，所以算出的键就是
+    页面将来真正的落点。``create_dirs=False``：这只是「反推键」，不能在磁盘上
+    凭空造出 ``wiki/modules/...`` 空目录（闸门/快照在只读阶段就会调到这里）。
     """
     try:
         from codewiki.mcp.tools.page_router import resolve_doc_path
 
-        target = resolve_doc_path(f"{stem}.md", "module", output_dir, repo_name=module_repo)
+        target = resolve_doc_path(
+            f"{stem}.md", "module", output_dir, repo_name=module_repo, create_dirs=False
+        )
         return target.resolve().relative_to(Path(output_dir).resolve()).as_posix()
     except Exception:
         logger.warning("routed page key unresolved for %s", stem, exc_info=True)
@@ -624,11 +626,10 @@ def resolve_page_keys(
     plan uses, without reaching into the private helpers. Names that cannot be
     resolved are skipped rather than guessed.
 
-    With ``fallback=True`` an unresolvable name falls back to the canonical
-    routed path, which is what a *first* generation has — the plan is built
-    before any page exists, so a manifest-only lookup would resolve nothing and
-    leave the publish gate with no owed pages. The default stays manifest-only:
-    a replay gate must never invent a key it cannot see.
+    ``fallback=True`` 时，解析不到的名字回落到按路由规则反推的规范键——首次
+    生成正是这种情况：计划构建在任何页面落盘之前，manifest 里还没有页面，只查
+    manifest 一个键都解析不出来，发布闸门的快照与校验会双双退化成 no-op。默认
+    保持「只查 manifest」：重放闸门不得凭空造出它看不见的键。
     """
     from codewiki.mcp.tools.page_manifest import load_manifest
     from codewiki.mcp.tools.workspace_layout import routing_for_write

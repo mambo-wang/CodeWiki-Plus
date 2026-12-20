@@ -458,16 +458,16 @@ def mark_page_written(
 def revoke_written(
     repo_path: str | Path | None,
     output_dir: str | Path,
-    page_keys: Iterable[str],
+    names: Iterable[str],
 ) -> dict[str, Any] | None:
-    """Drop rolled-back pages from ``written_keys`` (publish gate, S2-B).
+    """把被回滚的页面从 ``written_keys`` 里撤掉（发布闸门，S2-B）。
 
-    A page the gate rolled back was NOT delivered by this attempt. Leaving it in
-    ``written_keys`` would let ``finish_job`` close the job ``done`` on content
-    that no longer exists (or is stale), so the ledger is corrected here and the
-    page re-enters ``missing``. Terminal jobs stay untouched.
+    被闸门回滚的页并不是本轮尝试交付的成果。若留在 ``written_keys`` 里，
+    ``finish_job`` 会对着已不存在（或已过时）的正文把 job 关成 ``done``——所以
+    这里纠正账本，让页面重新进入 ``missing``。终态账本不改。``names`` 可传页面
+    键（``wiki/modules/Auth.md``）或 stem（``Auth``），统一按路径 stem 比对。
     """
-    stems = {Path(str(k).replace("\\", "/")).stem for k in page_keys if str(k).strip()}
+    stems = {Path(str(k).replace("\\", "/")).stem for k in names if str(k).strip()}
     stems.discard("")
     if not stems:
         return load_job(repo_path, output_dir)

@@ -148,12 +148,11 @@ def _write_metadata_json(output_dir: str, repo_path: str, commit_id: str | None)
 
 
 def _run_publish_gate(repo_path: str, output_dir: str) -> dict | None:
-    """Publish gate + rollback for this attempt (S2-B, ADR-0021).
+    """本轮尝试的发布闸门 + 回滚（S2-B，ADR-0021）。
 
-    Deliberately runs **before** every derived artifact (index.md, BM25 index,
-    reading guide, HTML export, AGENTS.md) so nothing downstream is rebuilt
-    from a page the gate is about to roll back. Fail-open: any failure means
-    "no gate", never a failed close.
+    刻意跑在**所有派生产物之前**（index.md、BM25 索引、reading guide、HTML 导出、
+    AGENTS.md）：否则下游会拿「即将被回滚的页」去重建索引。fail-open——任何异常
+    都等于「没有闸门」，绝不让 close 失败。
     """
     try:
         from codewiki.mcp.tools import change_plan, job_state, publish_gate
@@ -206,8 +205,8 @@ def handle_close_session(arguments: dict, store: "SessionStore") -> str:
 
     output_dir = str(resolve_output_dir(session, arguments))
 
-    # Publish gate (S2-B): validate the pages this attempt owes and roll back
-    # the ones that fail, before anything downstream is rebuilt from them.
+    # 发布闸门（S2-B）：先校验本轮欠下的页面、回滚未通过的，再让下游基于干净
+    # 的目录重建索引与派生产物。
     publish_info = _run_publish_gate(rp, output_dir)
 
     # Determine if docs were written

@@ -1,4 +1,4 @@
-"""发布闸门 + 回滚日志（S2-B / ADR-0021）—— PG1..PG12。
+"""发布闸门 + 回滚日志（S2-B / ADR-0021）—— PG1..PG12、PG16、PG17。
 
 覆盖 ``codewiki.mcp.tools.publish_gate`` 的契约：一次尝试只取一次镜像（首个镜像
 胜出）、闸门只回滚未通过的页面、通过即清理日志、无日志/坏日志一律 fail-open，
@@ -23,20 +23,20 @@ from codewiki.src import git_sync
 from codewiki.src.git_sync import auto_stage
 
 FRONTMATTER = "---\ntype: module\ntitle: Auth\n---\n\n"
-# ~360 bytes of body: comfortably above conventions.publish.min_page_bytes (200).
+# 约 360 字节正文：稳稳高于 conventions.publish.min_page_bytes（200）。
 BODY = "## Responsibilities\n\n" + (
     "The auth module validates tokens and issues sessions for callers. " * 6
 )
 TINY_BODY = "stub\n"
 
-# A paragraph repeated three times: repeated_chars >= 200 and ratio >= 0.05,
-# i.e. exactly what page_degeneration flags as repeated_paragraph.
+# 同一段重复三次：repeated_chars >= 200 且占比 >= 0.05，
+# 正好是 page_degeneration 标记为 repeated_paragraph 的形态。
 REPEATED = "The gateway retries the upstream call with exponential backoff and jitter. " * 3
 
 
 @pytest.fixture
 def wiki(tmp_path: Path) -> tuple[Path, Path]:
-    """``(repo, output_dir)`` with a discoverable ``.meta/`` and no schema.yaml."""
+    """``(repo, output_dir)``：带可发现的 ``.meta/``，且没有 schema.yaml。"""
     repo = tmp_path / "repo"
     out = repo / "repowiki"
     (out / ".meta").mkdir(parents=True)
@@ -58,7 +58,7 @@ def _write_schema(out: Path, data: dict) -> None:
     (out / "schema.yaml").write_text(
         yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8"
     )
-    # load_schema caches per output_dir; a schema written mid-test must win.
+    # load_schema 按 output_dir 缓存；测试中途写入的 schema 必须生效。
     invalidate_schema_cache(out)
 
 
@@ -81,13 +81,13 @@ def test_snapshot_keeps_the_first_image_per_job_and_page(wiki):
 
     first = pg.snapshot_owed_pages(repo, out, ["wiki/modules/Auth.md"], job_id=job["job_id"])
     assert first["enabled"] is True
-    assert first["created"] == ["wiki/modules/Auth.md"]
+    assert first["recorded"] == ["wiki/modules/Auth.md"]
 
-    # This attempt rewrites the page; a second snapshot must NOT capture it.
+    # 本轮尝试改写了页面；第二次快照绝不能把它拍成基线。
     page.write_text(FRONTMATTER + "rewritten by the attempt\n", encoding="utf-8")
     second = pg.snapshot_owed_pages(repo, out, ["wiki/modules/Auth.md"], job_id=job["job_id"])
 
-    assert second["created"] == []
+    assert second["recorded"] == []
     assert second["skipped"] == ["wiki/modules/Auth.md"]
     journal = json.loads(pg.journal_path(repo, out, job["job_id"]).read_text(encoding="utf-8"))
     assert len(journal["entries"]) == 1
@@ -239,7 +239,7 @@ def test_rollback_deletes_a_failed_new_page_and_its_manifest_entry(wiki):
 
 
 def test_observe_mode_reports_without_rolling_back(wiki):
-    """PG9：mode=observe 只报告——不回滚、不清日志、不写 degraded。"""
+    """PG9：mode=observe 只报告——不回滚、不写 degraded；日志与镜像照样清掉。"""
     repo, out = wiki
     _write_schema(out, {"conventions": {"publish": {"mode": "observe"}}})
     page = _write_page(out, "wiki/modules/Auth.md")
@@ -257,7 +257,7 @@ def test_observe_mode_reports_without_rolling_back(wiki):
     assert report["blocked"] == 1
     assert report["rolled_back"] == 0
     assert page.read_text(encoding="utf-8") == broken
-    assert pg.journal_path(repo, out, job["job_id"]).is_file()
+    assert not pg.journal_path(repo, out, job["job_id"]).exists()
     assert js.load_job(repo, out)["degraded"] == []
 
 
@@ -270,6 +270,60 @@ def test_min_page_bytes_is_configurable(wiki):
     issues = pg.validate_pages(out, ["wiki/modules/Small.md"])
 
     assert "page_too_small" not in {i["code"] for i in issues}
+
+
+def test_unreadable_page_blocks_as_page_unreadable(wiki):
+    """PG16：页面不是合法 UTF-8 时记 page_unreadable 阻断项，而不是崩溃。"""
+    _repo, out = wiki
+    page = _write_page(out, "wiki/modules/Broken.md")
+    page.write_bytes(b"\xff\xfe\x00 not utf-8")
+
+    issues = pg.validate_pages(out, ["wiki/modules/Broken.md"])
+
+    assert [(i["page_key"], i["code"], i["severity"]) for i in issues] == [
+        ("wiki/modules/Broken.md", "page_unreadable", "block")
+    ]
+
+
+def test_mode_off_disables_the_gate_and_the_snapshot(wiki):
+    """PG17：mode=off 三态之一——不建快照、闸门返回 None（视同没跑）。"""
+    repo, out = wiki
+    _write_schema(out, {"conventions": {"publish": {"mode": "off"}}})
+    page = _write_page(out, "wiki/modules/Auth.md", body=TINY_BODY)
+    job = _job(repo, out, ["Auth"])
+
+    snap = pg.snapshot_owed_pages(repo, out, ["wiki/modules/Auth.md"], job_id=job["job_id"])
+    assert snap["enabled"] is False
+    assert not pg.journal_dir(repo, out, job["job_id"]).exists()
+
+    assert (
+        pg.publish_or_rollback(
+            repo, out, job=js.load_job(repo, out), owed_keys=["wiki/modules/Auth.md"]
+        )
+        is None
+    )
+    assert page.read_text(encoding="utf-8").endswith(TINY_BODY)
+
+
+def test_mode_off_cleans_a_leftover_journal(wiki):
+    """PG17 补：先按 enforce 建快照，再把 mode 改成 off——闸门返回 None 并清掉存量日志。"""
+    repo, out = wiki
+    page = _write_page(out, "wiki/modules/Auth.md", body=TINY_BODY)
+    job = _job(repo, out, ["Auth"])
+    snap = pg.snapshot_owed_pages(repo, out, ["wiki/modules/Auth.md"], job_id=job["job_id"])
+    assert snap["enabled"] is True
+    assert pg.journal_path(repo, out, job["job_id"]).is_file()
+
+    _write_schema(out, {"conventions": {"publish": {"mode": "off"}}})
+
+    assert (
+        pg.publish_or_rollback(
+            repo, out, job=js.load_job(repo, out), owed_keys=["wiki/modules/Auth.md"]
+        )
+        is None
+    )
+    assert not pg.journal_dir(repo, out, job["job_id"]).exists()
+    assert page.read_text(encoding="utf-8").endswith(TINY_BODY)
 
 
 # --- fail-open --------------------------------------------------------------
@@ -332,7 +386,7 @@ def test_journal_backups_are_never_staged(tmp_path):
 
     assert _staged(repo) == []
 
-    # Control: an ordinary page under the same wiki root still stages.
+    # 对照组：同一 wiki 根下的普通页面照常进暂存区。
     page = _write_page(out, "wiki/modules/Auth.md")
     auto_stage(page, _force=True)
     assert _staged(repo) == ["repowiki/wiki/modules/Auth.md"]
