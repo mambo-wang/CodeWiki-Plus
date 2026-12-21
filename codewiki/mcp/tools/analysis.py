@@ -31,6 +31,17 @@ from codewiki.mcp.workspace import SessionWorkspace
 
 logger = logging.getLogger(__name__)
 
+# Single source of truth for the basis-drift wording (S1 / D4: never silent).
+_BASIS_DRIFT_HINT = (
+    "分析基准已变化（{components}）：既有页面可能不符合新约定，请复核后再决定是否重新生成。"
+)
+
+
+def _basis_drift_hint(components: list[str], *, no_changes: bool) -> str:
+    """Hint for a drifted analysis basis. ``no_changes`` prefixes the wording."""
+    prefix = "本轮无代码变更，但" if no_changes else ""
+    return prefix + _BASIS_DRIFT_HINT.format(components=", ".join(components) or "unknown")
+
 
 def _read_source_from_disk(node) -> str:
     """Re-read component source from the original file using line range."""
@@ -189,8 +200,18 @@ def handle_analyze_repo(arguments: Dict[str, Any], store: SessionStore) -> str:
 
     # Generation job ledger (ADR-0020): state and pointers only, never a
     # source of truth. Fail-open — a missing or unwritable ledger must not
-    # block analysis.
-    job_state.start_job(repo_path, output_dir, base_commit=_current_head(repo_path))
+    # block analysis. The basis is sampled *before* any artifact is rewritten,
+    # so the next attempt can tell whether its inputs still match (S1).
+    try:
+        from codewiki.mcp.tools import basis as basis_mod
+
+        job_basis = basis_mod.current_basis(repo_path, output_dir)
+    except Exception as e:
+        logger.debug("analysis basis sampling skipped: %s", e)
+        job_basis = None
+    job_state.start_job(
+        repo_path, output_dir, base_commit=_current_head(repo_path), basis=job_basis
+    )
 
     import tempfile
     from codewiki.src.config import Config, MAX_DEPTH
@@ -249,8 +270,16 @@ def handle_analyze_repo(arguments: Dict[str, Any], store: SessionStore) -> str:
             # No source or artifact changes — reuse cached data. Close the ledger
             # started above so it never lingers in ``analyzing`` (ADR-0020).
             job_state.finish_job(repo_path, output_dir)
+            job_after = job_state.load_job(repo_path, output_dir)
+            drift = list((job_after or {}).get("basis_changed") or [])
             return _build_no_change_response(
-                repo_path, output_dir, store, cache, changes_info, artifact_facts=artifact_facts
+                repo_path,
+                output_dir,
+                store,
+                cache,
+                changes_info,
+                artifact_facts=artifact_facts,
+                basis_changed=drift,
             )
         if changes_info and changes_info.get("changed_files"):
             changed = _expand_semantic_manifest_changes(cache, changes_info["changed_files"])
@@ -656,6 +685,14 @@ def handle_analyze_repo(arguments: Dict[str, Any], store: SessionStore) -> str:
     except Exception as e:
         logger.warning("Symbol map generation failed (non-fatal): %s", e)
 
+    # This run rewrote the analysis artifacts the basis hashes (symbol map
+    # above, schema.yaml in step 6). Re-sample so the next attempt compares
+    # against what this attempt produced, not against its own pre-run state.
+    try:
+        job_state.refresh_basis(repo_path, output_dir)
+    except Exception as e:
+        logger.debug("basis refresh skipped: %s", e)
+
     # 9. Update file fingerprints for incremental next run
     try:
         # Repo-relative paths on purpose: _fp_detect() keys its fingerprint
@@ -688,7 +725,7 @@ def handle_analyze_repo(arguments: Dict[str, Any], store: SessionStore) -> str:
     from codewiki.mcp.tools.artifact_facts import artifact_facts_path
 
     artifact_file = str(artifact_facts_path(repo_path, output_dir)).replace(os.sep, "/")
-    result = {
+    result: Dict[str, Any] = {
         "session_id": session.session_id,
         "workspace_dir": str(workspace.root),
         "repo_name": repo_path.name,
@@ -725,6 +762,11 @@ def handle_analyze_repo(arguments: Dict[str, Any], store: SessionStore) -> str:
             "Incremental update detected. Only update affected modules. "
             + changes_info.get("hint", "")
         )
+    drift = list((job_summary or {}).get("basis_changed") or [])
+    if drift:
+        # D4: a drifted basis is reported, never silently absorbed.
+        result["basis_changed"] = drift
+        result["hint"] = _basis_drift_hint(drift, no_changes=False) + " " + result["hint"]
     return json.dumps(result, indent=2, ensure_ascii=False)
 
 
@@ -821,6 +863,7 @@ def _build_no_change_response(
     changes_info: Dict,
     *,
     artifact_facts: Dict[str, Any] | None = None,
+    basis_changed: list[str] | None = None,
 ) -> str:
     """Build session from cached data when no changes are detected."""
     if artifact_facts is None:
@@ -931,6 +974,11 @@ def _build_no_change_response(
     }
     if job_summary is not None:
         response["job"] = job_summary
+    drift = list(basis_changed or [])
+    if drift:
+        # D4: "no changes" must not hide a convention change.
+        response["basis_changed"] = drift
+        response["hint"] = _basis_drift_hint(drift, no_changes=True)
     return json.dumps(response, indent=2, ensure_ascii=False)
 
 

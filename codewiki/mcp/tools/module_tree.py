@@ -298,26 +298,49 @@ def _change_plan_info(
     """Build/refresh ``.meta/change_plan.json`` and apply its deletions.
 
     Skipped for a first tree (no previous one ⇒ rebuild, no plan). While an
-    existing plan belongs to the same job *and* the tree did not change, it is
-    replayed as-is: rebuilding would diff a tree against itself and erase the
-    statuses (and the failed/skipped operators a resume still has to run).
+    existing plan belongs to the same job, the tree did not change **and** the
+    analysis basis still matches, it is replayed as-is: rebuilding would diff a
+    tree against itself and erase the statuses (and the failed/skipped
+    operators a resume still has to run). The basis gate is what stops a stale
+    plan from silently swallowing changes the tree alone cannot show (S1).
     Never raises — a missing plan must not block generation.
     """
     if not repo_path:
         return None
     try:
+        from codewiki.mcp.tools import basis as basis_mod
         from codewiki.mcp.tools import change_plan as plan_mod
-        from codewiki.mcp.tools.page_manifest import load_manifest
+        from codewiki.mcp.tools.page_manifest import compute_code_fingerprint, load_manifest
         from codewiki.mcp.tools.workspace_layout import routing_for_write
 
         existing = plan_mod.load_plan(repo_path, output_dir)
         module_repo = routing_for_write(output_dir, repo_path)
         same_tree = previous_tree is not None and previous_tree == module_tree
+
+        # Sample the plan basis **before** deciding whether to replay, and use
+        # the same changed-file list for both the gate and the rebuilt plan —
+        # otherwise the gate would compare against a different input than the
+        # plan it guards (S1, gap 1).
+        changed = plan_mod.changed_files_since(repo_path, output_dir)
+        changed_list = changed or []
+        code_fp = compute_code_fingerprint(_Path(output_dir))
+        schema_fp = basis_mod.compute_schema_fingerprint(output_dir)
+        base_commit = plan_mod.base_commit_for(repo_path, output_dir)
+        current_fp = basis_mod.plan_fingerprint(
+            base_commit=base_commit,
+            code_fingerprint=code_fp,
+            schema_fingerprint=schema_fp,
+            changed_files=changed_list,
+        )
+        previous_fp = ((existing or {}).get("basis") or {}).get("fingerprint")
+        same_basis = bool(previous_fp) and previous_fp == current_fp
+
         if (
             existing is not None
             and job_before is not None
             and existing.get("job_id") == job_before.get("job_id")
             and same_tree
+            and same_basis
         ):
             # A resumed attempt may have been killed mid-delete; re-running the
             # deterministic deletions is free, and the summary must reflect them.
@@ -326,18 +349,19 @@ def _change_plan_info(
         if not previous_tree:
             return None
 
-        changed = plan_mod.changed_files_since(repo_path, output_dir)
-        changed_list = changed or []
         plan = plan_mod.build_plan(
             previous_tree=previous_tree,
             module_tree=module_tree,
             page_manifest=load_manifest(_Path(output_dir)),
             changed_files=changed_list,
             stale_pages=plan_mod.detect_drift_pages(output_dir, changed_list),
-            base_commit=plan_mod.base_commit_for(repo_path, output_dir),
+            base_commit=base_commit,
             surface="mcp",
             job_id=(job_before or {}).get("job_id"),
             module_repo=module_repo,
+            code_fingerprint=code_fp,
+            schema_fingerprint=schema_fp,
+            previous_basis_fingerprint=previous_fp,
         )
         _, plan = plan_mod.write_plan(repo_path, output_dir, plan)
         deleted = plan_mod.execute_deletions(repo_path, output_dir)
@@ -474,6 +498,12 @@ def _save_and_compute_order(
 
     plan_info = _change_plan_info(repo_path, output_dir, previous_tree, module_tree, job_before)
 
+    # The tree this save just wrote is part of the analysis basis (the code
+    # fingerprint hashes module_tree.json + symbol_map.json). Re-sample it now
+    # so the next attempt does not read this job's own write as external drift.
+    if repo_path:
+        job_state.refresh_basis(repo_path, output_dir)
+
     if plan_info is not None:
         # The plan decides what this attempt owes: a plan-driven update must
         # only owe the pages it asked for, otherwise every untouched module
@@ -492,6 +522,23 @@ def _save_and_compute_order(
             output_dir,
             [entry["module"] for entry in order] + ["overview"],
         )
+
+    # 发布闸门（S2-B，ADR-0021）：在计划点对「本轮欠下的每个页面」拍一次尝试前
+    # 镜像，close_session 才能回滚未过闸门的页。快照必须在这里——欠账集合刚确定、
+    # 任何页面还没被改写之前。只有 MCP 路径有 job；legacy CLI 没有 job 也就没有闸门。
+    if repo_path:
+        try:
+            from codewiki.mcp.tools import publish_gate
+            from codewiki.mcp.tools.change_plan import resolve_page_keys
+
+            job_now = job_state.load_job(repo_path, output_dir)
+            job_id = str((job_now or {}).get("job_id") or "")
+            stems = ((job_now or {}).get("pages") or {}).get("planned_keys") or []
+            if job_id and stems:
+                owed_keys = resolve_page_keys(repo_path, output_dir, stems, fallback=True)
+                publish_gate.snapshot_owed_pages(repo_path, output_dir, owed_keys, job_id=job_id)
+        except Exception:
+            logger.debug("publish snapshot hook skipped (non-fatal)", exc_info=True)
 
     result: dict[str, Any] = {
         "status": "saved",
@@ -517,7 +564,16 @@ def _save_and_compute_order(
         result["warning"] = warning
     if plan_info is not None:
         result["change_plan"] = plan_info
-        if plan_info.get("pending_pages"):
+        basis_reason = plan_info.get("basis_reason")
+        if basis_reason == "basis_changed":
+            # The replay was refused because the analysis basis moved. Saying
+            # "skip page generation" here would close the job on a stale wiki.
+            result["hint"] += (
+                " 分析基准已变化（basis_changed）：旧计划未被重放。若 basis_changed"
+                " 含 schema_fingerprint，文档约定已改，既有页面可能不符合新约定，"
+                "请复核后再关闭会话。"
+            )
+        elif plan_info.get("pending_pages"):
             result["hint"] += (
                 " A change_plan is present: regenerate only its pending_pages"
                 " (deletions were already applied); every other page is up to date."

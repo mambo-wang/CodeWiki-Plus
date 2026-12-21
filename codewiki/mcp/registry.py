@@ -1760,10 +1760,10 @@ _register(
             "allow_sibling=true is the user-consent token for those two gates "
             "only — pass it AFTER the user has seen the warning and confirmed "
             "this is a genuinely separate document (it does NOT bypass "
-            "duplicate/conflict). Binary formats (pdf/docx/xlsx) are converted to "
-            "a Markdown sidecar via markitdown when the optional [convert] "
-            "extra is installed (pip install codewiki-plus[convert]); the "
-            "sidecar then feeds the version gates and the extraction "
+            "duplicate/conflict). Binary formats (pdf/docx/xlsx/pptx/msg) are "
+            "converted to a Markdown sidecar via markitdown when the optional "
+            "[convert] extra is installed (pip install codewiki-plus[convert]); "
+            "the sidecar then feeds the version gates and the extraction "
             "workflow. Without it, binary formats skip the version gates. "
             "The response carries derived_text (sidecar path, or null) and "
             "convert_error (dependency_missing / empty_output / "
@@ -1815,6 +1815,16 @@ _register(
                         "status='supersede_declared' and explicitly agreed the "
                         "document is a genuinely separate entry. Does NOT bypass "
                         "duplicate/conflict."
+                    ),
+                },
+                "allow_scan": {
+                    "type": "boolean",
+                    "description": (
+                        "User-consent token for the scan gate. Set to true ONLY "
+                        "after the user has seen status='scan_suspected' (PDF with "
+                        "a near-empty text layer) and explicitly agreed to import "
+                        "anyway. The sidecar will be marked convert_status=partial / "
+                        "lost_content=[text_layer]."
                     ),
                 },
                 "source_type": {

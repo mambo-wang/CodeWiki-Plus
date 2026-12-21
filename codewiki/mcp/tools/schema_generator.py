@@ -62,6 +62,11 @@ _DEFAULT_CONVENTIONS = {
     # 暂存区（只 stage 不 commit/push）；.gitignore 决定什么不该进；
     # auto_push 开启时让位。
     "git_sync": {"mode": "advisory", "auto_push": False, "auto_stage": True},
+    # 发布闸门（S2-B / ADR-0021）：close_session 前对本次尝试欠下的页面做一次
+    # 客观校验，不通过者回滚到尝试前镜像。mode 三态：off 不启用闸门 / observe 只
+    # 报告 / enforce 拦截并回滚（默认 enforce：客观缺陷不是阈值判断，不设 observe
+    # 观察期，见设计 D8）；min_page_bytes 是正文字节下限（不含 frontmatter）。
+    "publish": {"mode": "enforce", "min_page_bytes": 200},
 }
 
 # V4: fill the note_types placeholder from the authoritative table (import kept

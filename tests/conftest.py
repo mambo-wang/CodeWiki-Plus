@@ -42,6 +42,25 @@ PY_C = '''"""module c"""\nimport b\n\ndef func_c():\n    return b.func_b()\n'''
 PY_C_TEST = '''"""tests for c"""\nimport c\n\ndef test_func_c():\n    assert c.func_c() == 1\n'''
 
 
+def page_body(title: str) -> str:
+    """够格的页面正文——足以通过发布闸门的最小篇幅（ADR-0021）。
+
+    ``close_session`` 会跑发布闸门：正文低于 ``conventions.publish.min_page_bytes``
+    （200 字节）的页面会被回滚、job 落 ``degraded``。端到端夹具用桩正文会掩盖
+    本来要验证的账本/计划行为，所以统一用这份达标正文。
+    """
+    return (
+        f"# {title}\n\n"
+        "## Positioning and Boundaries\n\n"
+        f"The {title} page owns one slice of the pipeline and exposes a small, stable "
+        "surface to its callers; it never reaches into sibling modules and keeps no "
+        "state outside the wiki output directory.\n\n"
+        "## Component Responsibilities\n\n"
+        "Every component is documented with its entry points, the data it reads and "
+        "the failure modes it must tolerate, so a reader can change it safely.\n"
+    )
+
+
 @pytest.fixture()
 def analyzed_repo(tmp_path):
     """A temp git repo with a.py/b.py/c.py analyzed into a CodeWiki session."""

@@ -266,7 +266,7 @@ def test_plain_text_reads_sidecar(tmp_path):
 
 def test_convertible_suffixes():
     """官方口径与 _CONVERTIBLE_SUFFIXES 严格同步（ADR-0018 决策⑧）。"""
-    assert _CONVERTIBLE_SUFFIXES == {".pdf", ".docx", ".xlsx"}
+    assert _CONVERTIBLE_SUFFIXES == {".pdf", ".docx", ".xlsx", ".pptx", ".msg"}
     assert ".md" not in _CONVERTIBLE_SUFFIXES
-    assert ".pptx" not in _CONVERTIBLE_SUFFIXES  # 未验证不承诺
+    assert ".eml" not in _CONVERTIBLE_SUFFIXES  # markitdown 无 EML 转换器，不承诺
     assert ".epub" not in _CONVERTIBLE_SUFFIXES  # 未验证不承诺

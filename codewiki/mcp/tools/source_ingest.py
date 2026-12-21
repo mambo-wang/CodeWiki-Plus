@@ -287,9 +287,26 @@ _HTML_TAG_RE = re.compile(r"<[^>]+>")
 # The sidecar is the readable projection: fingerprinting, [^src:...] line-range
 # citations and the extraction workflow all anchor on it, never on raw bytes.
 # Keep in sync with the official tool description (registry.py) — only formats
-# we promise in the docs belong here.
-_CONVERTIBLE_SUFFIXES = {".pdf", ".docx", ".xlsx"}
+# we promise in the docs belong here. .pptx/.msg verified against the
+# installed markitdown's converter registry (PptxConverter / OutlookMsgConverter).
+_CONVERTIBLE_SUFFIXES = {".pdf", ".docx", ".xlsx", ".pptx", ".msg"}
 _CONVERTED_SUFFIX = ".converted.md"
+
+# P0 scan detection: a PDF whose extracted text averages fewer characters per
+# page than this threshold is flagged as a probable scan (text layer missing).
+# Normal prose PDFs run 500-1500 chars/page; 40 only catches near-image-only
+# files, keeping the false-positive rate negligible.
+_MIN_PDF_CHARS_PER_PAGE = 40
+
+
+def _pdf_page_count(src: Path) -> int:
+    """Page count of a PDF via pypdf; 0 when unreadable (fail-open)."""
+    try:
+        from pypdf import PdfReader  # type: ignore[import-not-found]
+
+        return len(PdfReader(str(src)).pages)
+    except Exception:  # noqa: BLE001 — detection must never block the import
+        return 0
 
 
 def _plain_text(path: Path) -> Optional[str]:
@@ -327,18 +344,13 @@ def _convert_to_markdown(src: Path, name: str) -> Tuple[Dict[str, Any], Optional
     and the import proceeds unchanged. Returns ``(registry_fields,
     converted_text)``; ``derived_text`` is filled in by the caller at persist
     time.
-    """
 
-
-def _convert_to_markdown(src: Path, name: str) -> Tuple[Dict[str, Any], Optional[str]]:
-    """Convert a binary source to Markdown text via markitdown (ADR-0018).
-
-    Pure in-memory conversion — the sidecar is persisted by the caller only
-    after all version gates pass. Fail-open by design: any failure (missing
-    dependency, empty output, converter exception) is recorded structurally
-    and the import proceeds unchanged. Returns ``(registry_fields,
-    converted_text)``; ``derived_text`` is filled in by the caller at persist
-    time.
+    For PDFs the result also carries scan detection fields (P0): ``pages``,
+    ``chars_per_page`` and ``scan_suspected``. A PDF whose extracted text
+    averages fewer than ``_MIN_PDF_CHARS_PER_PAGE`` characters per page is
+    flagged as a probable scan — the caller gates the import on user
+    confirmation (``allow_scan``) instead of silently storing a near-empty
+    sidecar.
     """
     result: Dict[str, Any] = {"derived_text": None, "convert_error": None}
     if src.suffix.lower() not in _CONVERTIBLE_SUFFIXES:
@@ -360,6 +372,14 @@ def _convert_to_markdown(src: Path, name: str) -> Tuple[Dict[str, Any], Optional
         if not text:
             result["convert_error"] = "empty_output"
             return result, None
+        # P0 scan detection — only for PDFs, only when page count is readable.
+        if src.suffix.lower() == ".pdf":
+            pages = _pdf_page_count(src)
+            if pages:
+                chars_per_page = len(text) / pages
+                result["pages"] = pages
+                result["chars_per_page"] = round(chars_per_page, 1)
+                result["scan_suspected"] = chars_per_page < _MIN_PDF_CHARS_PER_PAGE
         return result, text
     except Exception as e:  # noqa: BLE001 — fail-open: converter bugs must not block import
         logger.warning("markitdown conversion failed for %s: %s", src.name, e)
@@ -633,14 +653,46 @@ def handle_ingest_source(
 
     allow_sibling = bool(arguments.get("allow_sibling", False))
     # ADR-0018: binary sources get an in-memory markitdown conversion BEFORE the
-    # version gates, so fingerprinting and supersede detection cover pdf/docx.
+    # version gates, so fingerprinting and remove_refs cleanup cover pdf/docx.
     # The converted text stays in memory here; the sidecar is written to disk
     # only after all gates pass (next to the stored raw file) — a blocked
     # import must not leave an orphan sidecar behind.
     convert_result: Dict[str, Any] = {"derived_text": None, "convert_error": None}
     converted_text: Optional[str] = None
+    affected_pages: List[Dict[str, Any]] = []
     if src.suffix.lower() in _CONVERTIBLE_SUFFIXES:
         convert_result, converted_text = _convert_to_markdown(src, name)
+        # P0 scan gate: a probable scanned PDF must not be silently imported
+        # with a near-empty sidecar. Store nothing; surface the evidence and
+        # let the user decide (allow_scan=true is the consent token).
+        if convert_result.get("scan_suspected") and not arguments.get("allow_scan", False):
+            return json.dumps(
+                {
+                    "status": "scan_suspected",
+                    "name": name,
+                    "pages": convert_result.get("pages"),
+                    "chars_per_page": convert_result.get("chars_per_page"),
+                    "requires_user_confirmation": True,
+                    "user_options": [
+                        "cancel (recommended): drop this import — the PDF has no "
+                        "usable text layer; OCR it first and re-import the result",
+                        "proceed_import: only after the user explicitly agrees to "
+                        "import anyway — re-run with allow_scan=true; the sidecar "
+                        "will be marked convert_status=partial / lost_content=[text_layer]",
+                    ],
+                    "message": (
+                        f"This PDF looks like a scan: {convert_result.get('pages')} pages "
+                        f"yielded only {len(converted_text or '')} characters "
+                        f"({convert_result.get('chars_per_page')} chars/page, threshold "
+                        f"{_MIN_PDF_CHARS_PER_PAGE}). The text layer is missing — the "
+                        "converted sidecar cannot support knowledge extraction. Nothing "
+                        "was stored. ASK THE USER whether to cancel (recommended) or "
+                        "import anyway with allow_scan=true."
+                    ),
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
     source_text = _plain_text(src)
     if source_text is None and converted_text is not None:
         source_text = converted_text
@@ -753,6 +805,9 @@ def handle_ingest_source(
     #  - otherwise: an unregistered file already on disk is preserved and the
     #    new file is stored under a hash-suffixed name.
     if name_conflict and overwrite:
+        # P3 citation lookback: pages citing the replaced edition were written
+        # against the OLD content — surface them before the old file retires.
+        affected_pages = _find_citing_pages(output_dir, name)
         _retire_registered_file(output_dir, registry, name)
     elif dest_path.exists():
         hash_suffix = src.stat().st_mtime_ns % 0xFFFFFF
@@ -770,8 +825,45 @@ def handle_ingest_source(
     # included) so it stays paired with its raw file.
     if converted_text is not None:
         final_sidecar = dest_path.with_name(dest_path.stem + _CONVERTED_SUFFIX)
+        # P1 conversion transparency: the sidecar carries an OKF frontmatter
+        # block stating how the text was produced and what was lost, so
+        # downstream consumers can tell "the source says so" from "the
+        # conversion dropped it". Fields fold into metadata: per OKF v0.2
+        # namespace discipline (backlog item 2, option A).
+        scan_allowed = bool(arguments.get("allow_scan", False))
+        convert_status = (
+            "partial" if scan_allowed and convert_result.get("scan_suspected") else "ok"
+        )
+        lost_content: List[str] = []
+        if convert_status == "partial":
+            lost_content = ["text_layer"]
+        else:
+            # All markitdown conversions are text-layer only: media and
+            # layout never survive the projection.
+            lost_content = ["images", "layout"]
         try:
-            final_sidecar.write_text(converted_text + "\n", encoding="utf-8")
+            from codewiki.src.frontmatter import inject_okf_frontmatter
+
+            sidecar_body = inject_okf_frontmatter(
+                converted_text,
+                type_="Source",
+                title=f"{name} (converted)",
+                output_dir=output_dir,
+                status="stable",
+                description=f"markitdown conversion of {dest_name}",
+                metadata_extra={
+                    "source_file": dest_name,
+                    "convert_tool": "markitdown",
+                    "convert_status": convert_status,
+                    "lost_content": lost_content,
+                    "convert_note": (
+                        "text layer only; images and layout were not transcribed"
+                        if src.suffix.lower() == ".pdf"
+                        else "converted via markitdown; media and layout were not transcribed"
+                    ),
+                },
+            )
+            final_sidecar.write_text(sidecar_body, encoding="utf-8")
             convert_result["derived_text"] = f"raw/sources/{final_sidecar.name}"
         except OSError as e:
             logger.warning("Failed to write sidecar %s: %s", final_sidecar, e)
@@ -830,6 +922,14 @@ def handle_ingest_source(
             "version": version,
             "derived_text": convert_result.get("derived_text"),
             "convert_error": convert_result.get("convert_error"),
+            "affected_pages": affected_pages,
+            "affected_pages_note": (
+                "Pages listed above cite the PREVIOUS edition of this source "
+                "(replaced via overwrite). Their content may be stale — review "
+                "and re-extract as needed."
+                if affected_pages
+                else ""
+            ),
         },
         indent=2,
         ensure_ascii=False,
@@ -875,6 +975,7 @@ def handle_retract_source(
     source_info = registry["sources"][name]
     source_rel_path = source_info.get("path", "")
     cleaned_refs = 0
+    affected_pages: List[Dict[str, Any]] = []
 
     # dry_run: report what would happen without mutating anything
     if dry_run:
@@ -893,6 +994,10 @@ def handle_retract_source(
         )
 
     if mode == "remove_refs":
+        # P3 citation lookback: snapshot which pages cite this source BEFORE
+        # the cleanup strips the markers — the host needs the affected surface
+        # to review pages that were written against the retired version.
+        affected_pages = _find_citing_pages(output_dir, name)
         # Move the source file to .trash/ instead of permanent deletion
         source_abs = output_dir / source_rel_path
         if source_abs.exists():
@@ -961,6 +1066,14 @@ def handle_retract_source(
             "name": name,
             "mode": mode,
             "cleaned_refs": cleaned_refs,
+            "affected_pages": affected_pages,
+            "affected_pages_note": (
+                "Pages listed above were written against the retired version of this "
+                "source. Review them and update or re-extract as needed — the tool "
+                "does not rewrite page content."
+                if affected_pages
+                else ""
+            ),
         },
         indent=2,
         ensure_ascii=False,
@@ -1026,8 +1139,19 @@ def _count_source_refs(output_dir: Path, source_name: str) -> int:
     Shares its detection semantics with :func:`_clean_source_refs` so the
     ``dry_run`` preview always matches what the real run cleans.
     """
+    return len(_find_citing_pages(output_dir, source_name))
+
+
+def _find_citing_pages(output_dir: Path, source_name: str) -> List[Dict[str, Any]]:
+    """List wiki/notes pages that reference *source_name* (no mutation).
+
+    P3 citation lookback: called before retract cleanup strips the markers,
+    so the host gets the affected surface (page, citation count, sample) to
+    review pages written against the retired version. Detection semantics
+    are shared with :func:`_clean_source_refs` (body markers + frontmatter).
+    """
     patterns = _body_ref_patterns(source_name)
-    count = 0
+    pages: List[Dict[str, Any]] = []
     for search_dir_name in ("wiki", "notes"):
         search_dir = output_dir / search_dir_name
         if not search_dir.is_dir():
@@ -1037,11 +1161,26 @@ def _count_source_refs(output_dir: Path, source_name: str) -> int:
                 content = md_file.read_text(encoding="utf-8")
             except OSError:
                 continue
-            if any(p.search(content) for p in patterns) or _frontmatter_mentions(
-                content, source_name
-            ):
-                count += 1
-    return count
+            hits = sum(len(p.findall(content)) for p in patterns)
+            frontmatter_hit = _frontmatter_mentions(content, source_name)
+            if hits or frontmatter_hit:
+                sample_match = next((m for p in patterns for m in [p.search(content)] if m), None)
+                sample = (
+                    content[
+                        sample_match.start() : min(sample_match.end() + 60, len(content))
+                    ].splitlines()[0]
+                    if sample_match
+                    else ""
+                )
+                pages.append(
+                    {
+                        "page": str(md_file.relative_to(output_dir)).replace("\\", "/"),
+                        "citations": hits if hits else 1,
+                        "frontmatter_ref": frontmatter_hit,
+                        "sample": sample[:120],
+                    }
+                )
+    return pages
 
 
 def _strip_okf_sources_entry(md_file: Path, source_name: str) -> bool:

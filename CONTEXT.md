@@ -215,6 +215,22 @@ _Avoid_: 新造 `run` 这个第四近义词（本仓已有 job / session / task�
 （`pending_pages`）而非"全部模块"决定，未触及的既有页不算缺失。MCP 先行，CLI 尚未消费计划。
 _Avoid_: 把计划生产做成第二个 orchestrator、把 LLM 决策藏进执行器。
 
+**analysis basis（分析基准）** — 一次生成尝试所依据的输入状态三元组：`base_commit` +
+`code_fingerprint`（`module_tree.json` + `symbol_map.json` 内容哈希）+ `schema_fingerprint`
+（`schema.yaml` 语义规范化哈希）。分两个采样点：job 基准在 `analyze_repo` 开头采样、管续跑档位；
+计划基准在 `save_module_tree` 新树落盘后采样、管计划重放。因为 `code_fingerprint` 哈希的是
+**本流程自己会改写的产物**，job 基准在分析产物被改写后必须重新采样（`refresh_basis`），
+否则下一次尝试会把上一轮自己的写入读成外部漂移。排除 `page_manifest` 与
+`.meta/module_summaries.json`（执行中会变，纳入即自我失效）（ADR-0021）。
+_Avoid_: 用 HEAD commit 单独代表分析基准、把执行期会变的产物纳入指纹、用带进程缓存的
+`load_schema` 算指纹。
+
+**basis_changed（基准漂移）** — 显式原因码，回答"为什么没沿用上一轮的计划/档位"。
+`base_commit` / `code_fingerprint` 漂移 → 新 job + `rebuild`；仅 `schema_fingerprint` 漂移 →
+保留档位但阻断重放并回传提示。与 `changes.method`（怎么比的）、`changes.reason`（为什么没走
+增量）分工，不合并（ADR-0021）。_Avoid_: 静默重放旧计划、约定变更触发全量重生成、把漂移
+记进 `degraded[]`（它不是降级）。
+
 **decision reason code（增量降级原因码）** — 增量决策的显式结果，回答"为什么没走增量"，
 与 `changes.method`（git / fingerprint / mtime，回答"怎么比的"）分工。阈值类原因首版
 `observe`：只记 `would_downgrade`，不改行为；晋级 `enforce` 须有离线数据。不编码当前
@@ -225,6 +241,26 @@ _Avoid_: 把计划生产做成第二个 orchestrator、把 LLM 决策藏进执�
 非静默 `{}`），错误码区分缺失 / 解析失败 / 未知类型 / 未知章节 / 目录冲突。fail-open：
 诊断 warning 回传，不阻断生成（与写入检查同一纪律）。_Avoid_: 为兼容 Qoder 再引入
 `wiki_plan.yaml` 作为第二种项目级配置格式。
+
+**publish gate（发布闸门）** — `close_session` 最开头对本次尝试「欠下的页」做的一次客观校验
+（ADR-0021 D7/D8）。校验对象是 job 的 `planned_keys` 全集而非只取缺失页——已写成的页同样要过
+闸门。客观缺陷阻断（`page_missing` / `page_unreadable` / `frontmatter_invalid` /
+`page_too_small` / `page_degenerated`），深度与退化告警只提示。`conventions.publish.mode` 三态
+`off`（不建快照、不校验）/ `observe`（只出报告）/ `enforce`（拦截并回滚），默认 `enforce`——这是
+对「tri-state gate 新能力默认 observe」的**显式豁免**：阻断项全是客观缺陷而非阈值判断，不存在
+「误伤待观察」的收益区间（设计 D8）；登记见 `docs/capability-matrix.md`「生成与更新」节。它跑在
+索引重建、BM25、reading guide、HTML 导出与 AGENTS.md 之前，避免派生产物把待回滚页编进去。
+_Avoid_: 把 `blocked` / `kept` / `rolled_back` 当问题条数（它们是页数）、把闸门当生成期间的读隔离
+（B 方案不提供）。
+
+**rollback journal（回滚日志）** — `<meta>/publish/<job_id>/` 下的尝试前页面镜像：每轮尝试在
+计划点（`save_module_tree` 之后）快照一次，`journal.json` 记 `overwrite` / `create`、备份路径与
+尝试前指纹。同 `job_id` + 同 `page_key` 只保留**首次**镜像（续跑不能把上一轮写坏的内容当基线）；
+新 job 快照时清掉更早 job 的日志目录（防中断尝试把镜像攒成垃圾）。本机运行态：登记进
+`TEAM_LAYOUT_REBUILDABLE_FILES`、`.gitignore` 与 `git_sync.auto_stage` 的目录守卫
+（`_STAGE_NEVER_META_DIRS`）。回滚是 job 级操作（`_atomic_write_bytes` 逐字节恢复，在
+`store.locked` 内），不写 `edit_history.json`。_Avoid_: 逐个写入点挂钩备份（`doc_writer` 有多处
+落盘位置，易漏且贵）。
 
 ## Key decisions
 
@@ -242,3 +278,4 @@ _Avoid_: 把计划生产做成第二个 orchestrator、把 LLM 决策藏进执�
 - [ADR-0018 — 二进制源文件保留 + markitdown 转换 sidecar](docs/adr/0018-binary-source-keep-and-markitdown-sidecar.md)（2026-09-27）
 - [ADR-0019 — MCP prompt 编译为宿主技能文件（sync-skills）](docs/adr/0019-sync-skills-compile-mcp-prompts.md)（2026-10-20）
 - [ADR-0020 — 生成状态收敛到 job，更新路径采用算子计划](docs/adr/0020-update-path-operator-plan-and-job-state.md)（2026-10-25）
+- [ADR-0021 — 分析基准指纹与发布闸门](docs/adr/0021-analysis-basis-fingerprint-and-publish-gate.md)（2026-12-08；S1 提交 `a5f30b6`，S2-B 提交 `d8baf80`）

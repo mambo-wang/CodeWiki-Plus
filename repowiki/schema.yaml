@@ -215,6 +215,14 @@ conventions:
   git_sync:
     mode: advisory
     auto_push: false
+  # 发布闸门（S2-B / ADR-0021）：close_session 最开头对本次尝试欠下的页面做一次
+  # 客观校验（页缺失/不可读/frontmatter 不可用/正文过小/退化 severity=error 阻断），
+  # 不通过者回滚到尝试前镜像。mode 三态：off 不启用闸门 / observe 只报告 /
+  # enforce 拦截并回滚（默认；客观缺陷不是阈值判断，D8 决定不设 observe 观察期）。
+  # min_page_bytes 是正文字节下限（不含 frontmatter）。
+  publish:
+    mode: enforce
+    min_page_bytes: 200
   # 全局默认标签列表，会自动追加到每个文档的 frontmatter tags 中。
 
   # 例如 [project-x, v2] 会让所有文档带上这些标签，便于跨项目检索

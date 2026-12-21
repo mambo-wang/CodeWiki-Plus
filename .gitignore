@@ -81,6 +81,9 @@ repowiki/.meta/job.json
 # 仓库本地身份钉（resolve_user_id 的 pin 环节）：每台机器各自的身份，绝不该入库
 repowiki/.meta/user_id
 repowiki/.meta/task_bindings/
+# ADR-0021 (S2-B): 发布闸门回滚日志 + 尝试前页面镜像——本机运行时状态，
+# 镜像与页面逐字节相同，入库等于把每个页面复制一份进索引
+repowiki/.meta/publish/
 repowiki/tasks/.index.json
 repowiki/distill-jobs.json
 # team-memory fusion: raw/ is a transient staging area for captured

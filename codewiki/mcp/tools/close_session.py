@@ -147,6 +147,29 @@ def _write_metadata_json(output_dir: str, repo_path: str, commit_id: str | None)
 # ------------------------------------------------------------------
 
 
+def _run_publish_gate(repo_path: str, output_dir: str) -> dict | None:
+    """本轮尝试的发布闸门 + 回滚（S2-B，ADR-0021）。
+
+    刻意跑在**所有派生产物之前**（index.md、BM25 索引、reading guide、HTML 导出、
+    AGENTS.md）：否则下游会拿「即将被回滚的页」去重建索引。fail-open——任何异常
+    都等于「没有闸门」，绝不让 close 失败。
+    """
+    try:
+        from codewiki.mcp.tools import change_plan, job_state, publish_gate
+
+        job = job_state.load_job(repo_path, output_dir)
+        if not job or job.get("phase") in job_state.TERMINAL_PHASES:
+            return None
+        stems = ((job.get("pages") or {}).get("planned_keys") or []) or []
+        if not stems:
+            return None
+        owed_keys = change_plan.resolve_page_keys(repo_path, output_dir, stems, fallback=True)
+        return publish_gate.publish_or_rollback(repo_path, output_dir, job=job, owed_keys=owed_keys)
+    except Exception:
+        logger.debug("publish gate skipped (non-fatal)", exc_info=True)
+        return None
+
+
 def handle_close_session(arguments: dict, store: "SessionStore") -> str:
     """Close and clean up an analysis session, returning a JSON status string."""
     repo_path = arguments.get("repo_path")
@@ -181,6 +204,10 @@ def handle_close_session(arguments: dict, store: "SessionStore") -> str:
     from codewiki.mcp.tools.store_bridge import resolve_output_dir
 
     output_dir = str(resolve_output_dir(session, arguments))
+
+    # 发布闸门（S2-B）：先校验本轮欠下的页面、回滚未通过的，再让下游基于干净
+    # 的目录重建索引与派生产物。
+    publish_info = _run_publish_gate(rp, output_dir)
 
     # Determine if docs were written
     docs_generated = False
@@ -322,6 +349,8 @@ def handle_close_session(arguments: dict, store: "SessionStore") -> str:
     }
     if job is not None:
         resp["job"] = job_state.job_summary(job)
+    if publish_info:
+        resp["publish"] = publish_info
     if plan_info and plan_info.get("total"):
         resp["change_plan"] = plan_info
         if incomplete_ops:

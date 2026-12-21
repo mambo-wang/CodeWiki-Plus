@@ -190,6 +190,8 @@ def resolve_doc_path(
     output_dir: str | Path,
     schema: dict | None = None,
     repo_name: str | None = None,
+    *,
+    create_dirs: bool = True,
 ) -> Path:
     """Resolve the absolute path for a wiki document.
 
@@ -201,6 +203,8 @@ def resolve_doc_path(
        table and join with *filename*.
     3. Always append ``.md`` if missing.
 
+    ``create_dirs=False`` 只算路径、不建目录——「反推页面键」这类调用方不该有
+    磁盘副作用；默认 ``True`` 保持既有行为（路由到某目录即认为该目录可写）。
     Raises ``ValueError`` on directory-traversal attempts.
     """
     od = Path(output_dir).resolve()
@@ -239,7 +243,8 @@ def resolve_doc_path(
     elif filename == OVERVIEW_FILENAME:
         # Overview always lives at wiki/overview.md (not in a page_type subdir)
         wiki_dir = od / WIKI_DIR
-        wiki_dir.mkdir(parents=True, exist_ok=True)
+        if create_dirs:
+            wiki_dir.mkdir(parents=True, exist_ok=True)
         candidate = (wiki_dir / filename).resolve()
     else:
         target_dir = get_page_type_dir(page_type, od, schema)
@@ -247,7 +252,8 @@ def resolve_doc_path(
             # Centralized-layout partition (ticket 04): module pages are
             # code-structure-anchored and route to wiki/modules/<repo>/.
             target_dir = target_dir / repo_name
-        target_dir.mkdir(parents=True, exist_ok=True)
+        if create_dirs:
+            target_dir.mkdir(parents=True, exist_ok=True)
         candidate = (target_dir / filename).resolve()
 
     # Guard against traversal (string prefix check is bypassable by

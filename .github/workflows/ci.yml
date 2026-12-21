@@ -30,7 +30,12 @@ jobs:
         run: uv sync --frozen
 
       - name: Run tests
-        run: uv run pytest --cov=codewiki --cov-report=term-missing -p no:cacheprovider tests/ -q
+        # `python -m pytest` puts the repo root on sys.path so cross-test imports
+        # (`from tests.conftest import ...`) resolve to THIS repo's tests/ package.
+        # The bare `pytest` entry point skips that, and a dependency-shipped
+        # top-level `tests` package in site-packages shadows ours (collection
+        # ImportError on PY_B/page_body).
+        run: uv run python -m pytest --cov=codewiki --cov-report=term-missing -p no:cacheprovider tests/ -q
 
       # The MCP handler contract lives in this standalone script (127 checks over
       # fake-repo fixtures); pytest never collects it because its entrypoint is
