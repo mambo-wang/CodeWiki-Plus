@@ -60,11 +60,16 @@ class _FakeMarkItDown:
         p = Path(path)
         if p.suffix == ".pdf":
             return _FakeConverted(self.pdf_text)
+        if p.suffix == ".docx":
+            return _FakeConverted(self.docx_text)
         if p.suffix == ".pptx":
             return _FakeConverted("# 幻灯片标题\n\n幻灯片正文内容。\n")
         if p.suffix == ".msg":
             return _FakeConverted("# 邮件主题\n\n邮件正文。\n")
         raise RuntimeError("boom")
+
+    pdf_text = "# 转换标题\n\n这是从 PDF 转换出的正文内容。\n"
+    docx_text = "# docx 标题\n\ndocx 正文内容。\n"
 
     pdf_text = "# 转换标题\n\n这是从 PDF 转换出的正文内容。\n"
 
@@ -76,6 +81,19 @@ def _fake_markitdown_module(pdf_text: str = "# 转换标题\n\n这是从 PDF 转
         pass
 
     _MD.pdf_text = pdf_text
+    mod = types.ModuleType("markitdown")
+    mod.MarkItDown = _MD
+    return mod
+
+
+def _fake_markitdown_empty_module(docx_text: str = ""):
+    import types
+
+    class _MD(_FakeMarkItDown):
+        pass
+
+    _MD.pdf_text = ""
+    _MD.docx_text = docx_text
     mod = types.ModuleType("markitdown")
     mod.MarkItDown = _MD
     return mod
@@ -169,6 +187,30 @@ def test_scan_gate_skipped_when_pypdf_unavailable(tmp_path, monkeypatch):
     src.write_bytes(b"%PDF-1.4 scanned")
     r = _ingest(tmp_path, src, "scan-doc")
     assert r["status"] == "ingested"
+
+
+def test_empty_output_pdf_gets_scan_hint(tmp_path, monkeypatch):
+    """空文本层 PDF（empty_output）→ fail-open 导入 + convert_hint 提示（方案 B）。"""
+    monkeypatch.setitem(sys.modules, "markitdown", _fake_markitdown_module(""))
+
+    src = tmp_path / "empty.pdf"
+    src.write_bytes(b"%PDF-1.4 scanned-no-text-layer")
+    r = _ingest(tmp_path, src, "empty-doc")
+    assert r["status"] == "ingested"
+    assert r["convert_error"] == "empty_output"
+    assert "scanned document" in r["convert_hint"]
+
+
+def test_empty_output_non_pdf_no_hint(tmp_path, monkeypatch):
+    """非 PDF 空输出 → 保持原 empty_output 行为，无提示语。"""
+    monkeypatch.setitem(sys.modules, "markitdown", _fake_markitdown_empty_module())
+
+    src = tmp_path / "empty.docx"
+    src.write_bytes(b"PK fake docx")
+    r = _ingest(tmp_path, src, "empty-docx")
+    assert r["status"] == "ingested"
+    assert r["convert_error"] == "empty_output"
+    assert not r["convert_hint"]
 
 
 # --------------------------------------------------------------------------- #

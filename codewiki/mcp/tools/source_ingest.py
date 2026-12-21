@@ -371,6 +371,16 @@ def _convert_to_markdown(src: Path, name: str) -> Tuple[Dict[str, Any], Optional
         text = (converted.text_content or "").strip()
         if not text:
             result["convert_error"] = "empty_output"
+            # Option B (2026-12-21 decision): keep fail-open, but a PDF with a
+            # fully empty text layer is the classic scanned-document case the
+            # P0 scan gate was designed for — surface it instead of staying
+            # silent. Non-PDFs keep the plain empty_output error.
+            if src.suffix.lower() == ".pdf":
+                result["convert_hint"] = (
+                    "PDF text layer is empty — likely a scanned document. "
+                    "Imported as-is (fail-open); consider OCR before relying "
+                    "on this source."
+                )
             return result, None
         # P0 scan detection — only for PDFs, only when page count is readable.
         if src.suffix.lower() == ".pdf":
@@ -922,6 +932,7 @@ def handle_ingest_source(
             "version": version,
             "derived_text": convert_result.get("derived_text"),
             "convert_error": convert_result.get("convert_error"),
+            "convert_hint": convert_result.get("convert_hint"),
             "affected_pages": affected_pages,
             "affected_pages_note": (
                 "Pages listed above cite the PREVIOUS edition of this source "
