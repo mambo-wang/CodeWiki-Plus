@@ -99,7 +99,9 @@ L1 是已确认笔记，L2 是 `wiki/scenarios/` 场景块，L3 是 `wiki/doctri
 | `review_checklist.builtin_checklists` | 多语言清单与可选 exclusions（何时不应报告） |
 | `wiki_lint._LintContext` | 检查执行上下文：共享输入与 anchor_map 惰性缓存 |
 | `wiki_lint._CHECK_RUNNERS` | 检查名 → runner 注册表，30 项，新增检查零改动分发 |
-| `wiki_lint.handle_lint_wiki` | 注册表分发、保序去重、严重度排序、健康分与修复限制 |
+| `wiki_lint.handle_lint_wiki` | 注册表分发、保序去重、严重度排序、健康分、受限修复与维护队列 |
+| `wiki_lint._build_maintenance_queue` | ticket 03：按页聚合 issues 为 severity 排序的修复队列，附 fix_actions |
+| `wiki_lint._FIX_ACTION_TEMPLATES` | ticket 03：每检查的静态修复建议模板，lint 保持只读 |
 | `wiki_search.hydrate_candidates` | 把轻量页候选按页水合为完整结果条目 |
 | `wiki_search.search_index_fingerprint` | 索引代次与查询参数指纹，旧游标强制失效 |
 | `wiki_stats.handle_wiki_stats` | 汇总使用、新鲜度、置信度、outcome、tool_calls 与晋升候选 |
@@ -333,7 +335,7 @@ Injection budget 默认 `search_result_chars=1200`、`agents_md_module_lines=30`
 
 扫描排除 `.trash`、`.hook-debug`、`.meta`；通用审计还排除 `conflicts`（其健康度由 open_conflicts 专项负责）。`unsupported_claims` 规则是 confidence 标记后两行内没有 `> Evidence:` 即 unsupported；candidate 永远 unsupported；unsupported 比例超过 30% 产生 warning。
 
-`fix=True` 只在 stale_refs 全部指向 `wiki/index.md` 时重建索引，不修改内容文件。每次 lint 先 best-effort `ensure_index()`——team-layout 下 index.md 是可重建派生文件，新克隆可能没有副本，物化在检查运行前完成，避免检查误报其缺失。stale_refs 与 broken_links 同 file+line 去重。severity 排序 error→warning→info。健康分从 100 开始，error -10、warning -3、info -1，最低 0。有 session 时完整结果写 `lint_report.json`。
+`fix=True` 只在 stale_refs 全部指向 `wiki/index.md` 时重建索引，不修改内容文件。每次 lint 先 best-effort `ensure_index()`——team-layout 下 index.md 是可重建派生文件，新克隆可能没有副本，物化在检查运行前完成，避免检查误报其缺失。stale_refs 与 broken_links 同 file+line 去重。severity 排序 error→warning→info。健康分从 100 开始，error -10、warning -3、info -1，最低 0。有 session 时完整结果写 `lint_report.json`。`_build_maintenance_queue`（ticket 03）按页聚合 issues：每页统计 issue_count、by_severity、健康分（复用全局扣分模型）与 fix_actions（来自 `_FIX_ACTION_TEMPLATES` 静态模板），按健康分升序输出修复队列；无 file 的 repo 级 issue 归入 `<repo>`。lint 本身保持只读，修复动作只建议宿主。
 
 ### 统计口径
 
@@ -374,6 +376,8 @@ Injection budget 默认 `search_result_chars=1200`、`agents_md_module_lines=30`
 ## Prompt Server
 
 `prompt_server` 构建 get_prompt 系统提示。章节约束以 `page_types.module` 为权威配置，顶层 `required_sections` 仅作兼容回退；行数约束只保留 overview 上限——旧键 `min_leaf_doc_lines` 仍在 schema 中兼容保留但不再注入提示词，行数指标会诱导生成无用样板。
+
+逐模块撰写模板改为两级取用：先取 `system_leaf` 通用深度契约（含子模块的父模块改用 `system_complex`），再取 `user` 模板叠加项目 schema 约束；篇幅由可追溯事实密度决定，不设行数下限；Mermaid 图仅在多步骤流程、状态转换或三个以上组件交互时需要，不为凑篇幅增加样板、重复结论或空章节。
 
 `_workflow_params` 兼容两种调用风格：命令薄壳写嵌套 `arguments={...}`，宿主常把参数平铺在工具入参上。平铺的 `action`/`url` 若被丢掉，构建器会静默按默认值渲染（用户要 status 却拿到接线指引），比报错更难察觉，因此两种都得接住，嵌套值优先；`prompt_type` 已担当标识符时，平铺的 `name` 视为工作流参数而非 `name` 别名。
 

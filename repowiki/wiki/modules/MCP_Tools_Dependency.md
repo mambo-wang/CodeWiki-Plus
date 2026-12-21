@@ -16,6 +16,7 @@ sources:
   - { id: impact, resource: "repo://codewiki/mcp/tools/impact.py", title: "传递依赖影响分析" }
   - { id: cross-service, resource: "repo://codewiki/mcp/tools/cross_service.py", title: "跨服务拓扑查询" }
   - { id: workspace-result, resource: "repo://codewiki/mcp/tools/workspace_result.py", title: "会话解析与结果落盘" }
+  - { id: schema-sync, resource: "repo://codewiki/mcp/tools/schema_sync.py", title: "schema.yaml 默认值同步" }
 ---
 
 # MCP Tools Dependency
@@ -72,6 +73,7 @@ flowchart TD
 | `handle_query_cross_service` | 读取工作区拓扑，支持 all/by_service/by_method/by_path/trace |
 | `resolve_session` | `session_id` 优先；否则用 `repo_path` 查找或恢复 |
 | `write_result` | 将 dict/list/str 写工作区，返回 file 与 summary |
+| `sync_schema_defaults` | 把安装默认值递归合并进既有 `schema.yaml`，只补缺失键、保留用户自定义值 |
 
 ## Component Constraint Index
 
@@ -221,6 +223,17 @@ links 文件损坏时返回读取错误；routes 损坏被忽略，因此 trace 
   > Evidence: `file_path` 为真时直接返回文件内容 — 大参数路径具有明确优先级。
 - JSON 读取必须保留已解析 dict/list（confidence: 0.92）
   > Evidence: `isinstance(raw, (dict, list))` 直接返回 — 兼容程序化调用。
+
+## Schema Default Sync Contract
+
+`sync_schema_defaults` 是 setup 命令的 schema 段后端，把安装包内置默认值合并进既有项目的 `schema.yaml`：
+
+1. 文件缺失返回 `missing`，不创建；解析失败或顶层非映射返回 `invalid` 并带 warning，不落盘；
+2. `_add_missing` 递归补缺失键（`copy.deepcopy` 默认值），已存在键递归下钻，`null` 值保留并记 warning；
+3. `_sync_required_sections` 只在当前列表精确匹配历史 3 章节默认（`LEGACY_SECTION_TITLES`）且 `upgrade_known_defaults=true` 时才升级为新 8 章节默认，否则记入 `preserved`；自定义章节列表永不覆盖；
+4. 无变更返回 `unchanged`；`dry_run=true` 返回 `preview` 不写盘；否则更新 `generated_at` 并经 `atomic_write` 落盘，返回 `updated`。
+
+`_defaults()` 从 `schema_generator._get_defaults()` 取默认并叠加 `_DEFAULT_EXPORT`，只保留 `_SYNC_KEYS` 白名单内的键——`code_routing` 等内部键不参与同步。`SchemaSyncResult.changed` 仅由 `added`/`upgraded` 驱动，`preserved`/`warnings` 不算变更。
 
 ## Boundaries and Exceptions
 

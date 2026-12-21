@@ -170,3 +170,161 @@
 {"t": "tool_call", "ts": "2026-12-01T19:33:12", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "mode": "check", "duration_ms": 16192}
 {"t": "tool_call", "ts": "2026-12-01T19:33:27", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 2617}
 {"t": "tool_call", "ts": "2026-12-02T13:07:57", "tool": "ingest_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 43080}
+{"t": "tool_call", "ts": "2026-12-02T13:56:16", "tool": "analyze_repo", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 31184}
+{"t": "tool_call", "ts": "2026-12-02T14:04:12", "tool": "save_module_tree", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1541}
+{"t": "tool_call", "ts": "2026-12-02T14:06:16", "tool": "save_module_tree", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 811}
+{"t": "tool_call", "ts": "2026-12-02T14:15:21", "tool": "save_module_tree", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1170}
+{"t": "tool_call", "ts": "2026-12-02T14:16:30", "tool": "read_code_components", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 18}
+{"t": "tool_call", "ts": "2026-12-02T14:16:41", "tool": "view_repo_file", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 87, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-02T14:17:43", "tool": "read_code_components", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 11}
+{"t": "tool_call", "ts": "2026-12-02T14:19:01", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 15566}
+{"t": "tool_call", "ts": "2026-12-02T14:19:25", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 9002}
+{"t": "tool_call", "ts": "2026-12-02T14:19:59", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 8408}
+{"t": "tool_call", "ts": "2026-12-02T14:20:29", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 17174}
+{"t": "tool_call", "ts": "2026-12-02T14:20:45", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 9512}
+{"t": "tool_call", "ts": "2026-12-02T14:21:17", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 8398}
+{"t": "tool_call", "ts": "2026-12-02T14:21:31", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 8143}
+{"t": "tool_call", "ts": "2026-12-02T14:21:36", "tool": "read_code_components", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 2}
+{"t": "tool_call", "ts": "2026-12-02T14:22:51", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 15339}
+{"t": "tool_call", "ts": "2026-12-02T14:23:33", "tool": "read_code_components", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1}
+{"t": "tool_call", "ts": "2026-12-02T14:23:53", "tool": "view_repo_file", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 17, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-02T14:24:26", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 13059}
+{"t": "tool_call", "ts": "2026-12-02T14:24:48", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 10538}
+{"t": "tool_call", "ts": "2026-12-02T14:26:19", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 13149}
+{"t": "tool_call", "ts": "2026-12-02T14:27:02", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 17285}
+{"t": "tool_call", "ts": "2026-12-02T14:27:08", "tool": "lint_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1410}
+{"t": "tool_call", "ts": "2026-12-02T14:27:31", "tool": "close_session", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 24}
+{"t": "tool_call", "ts": "2026-12-02T14:27:58", "tool": "close_session", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 19480}
+{"t": "tool_call", "ts": "2026-12-02T14:30:23", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 16337}
+{"t": "tool_call", "ts": "2026-12-02T14:31:10", "tool": "edit_doc_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 11309}
+{"t": "tool_call", "ts": "2026-12-02T14:47:36", "tool": "close_session", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1}
+{"t": "tool_call", "ts": "2026-12-02T14:48:04", "tool": "close_session", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 23966}
+{"t": "tool_call", "ts": "2026-12-03T09:50:47", "tool": "set_session_task", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 217}
+{"t": "tool_call", "ts": "2026-12-03T09:51:00", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 10276}
+{"t": "tool_call", "ts": "2026-12-03T10:09:15", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 260}
+{"t": "tool_call", "ts": "2026-12-03T17:31:24", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 186}
+{"t": "tool_call", "ts": "2026-12-03T18:03:18", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 37511}
+{"t": "tool_call", "ts": "2026-12-03T19:25:25", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 251}
+{"t": "tool_call", "ts": "2026-12-03T19:40:18", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 155}
+{"t": "tool_call", "ts": "2026-12-03T20:28:59", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 215}
+{"t": "tool_call", "ts": "2026-12-03T21:28:02", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 372}
+{"t": "tool_call", "ts": "2026-12-03T21:39:13", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 334}
+{"t": "tool_call", "ts": "2026-12-04T11:47:13", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 161}
+{"t": "tool_call", "ts": "2026-12-04T16:09:06", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 301}
+{"t": "tool_call", "ts": "2026-12-04T18:09:15", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 230}
+{"t": "tool_call", "ts": "2026-12-04T21:32:16", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 210}
+{"t": "tool_call", "ts": "2026-12-04T21:34:25", "tool": "set_session_task", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 100}
+{"t": "tool_call", "ts": "2026-12-04T21:34:36", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 8480}
+{"t": "tool_call", "ts": "2026-12-04T21:35:28", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 6}
+{"t": "tool_call", "ts": "2026-12-04T21:35:53", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 36917}
+{"t": "tool_call", "ts": "2026-12-04T21:36:38", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 360}
+{"t": "tool_call", "ts": "2026-12-04T21:44:23", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 27398}
+{"t": "tool_call", "ts": "2026-12-04T21:49:05", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 57162}
+{"t": "tool_call", "ts": "2026-12-04T21:49:14", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 21}
+{"t": "tool_call", "ts": "2026-12-04T21:49:14", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 1, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-12-04T21:49:15", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 1, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-12-04T21:49:15", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 21}
+{"t": "tool_call", "ts": "2026-12-04T21:49:15", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-12-04T21:49:15", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 15, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-04T21:50:00", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 1, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-12-04T21:50:47", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 12041}
+{"t": "tool_call", "ts": "2026-12-04T21:59:33", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 217}
+{"t": "tool_call", "ts": "2026-12-04T22:03:52", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 802}
+{"t": "tool_call", "ts": "2026-12-04T22:03:53", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 715}
+{"t": "tool_call", "ts": "2026-12-04T22:03:55", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 564}
+{"t": "tool_call", "ts": "2026-12-05T08:28:12", "tool": "set_session_task", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 93}
+{"t": "tool_call", "ts": "2026-12-05T08:28:15", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 291}
+{"t": "tool_call", "ts": "2026-12-05T08:29:36", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 12864}
+{"t": "tool_call", "ts": "2026-12-05T08:29:47", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 6}
+{"t": "tool_call", "ts": "2026-12-05T08:33:13", "tool": "compact_task_memories", "outcome": "error", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 6, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-05T08:34:32", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 384}
+{"t": "tool_call", "ts": "2026-12-05T08:39:56", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 41416}
+{"t": "tool_call", "ts": "2026-12-05T08:42:55", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 43711}
+{"t": "tool_call", "ts": "2026-12-05T08:55:01", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 180}
+{"t": "tool_call", "ts": "2026-12-08T11:46:05", "tool": "list_tasks", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 704}
+{"t": "tool_call", "ts": "2026-12-08T11:53:48", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 9472}
+{"t": "tool_call", "ts": "2026-12-08T11:54:27", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 8}
+{"t": "tool_call", "ts": "2026-12-08T11:56:34", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 444}
+{"t": "tool_call", "ts": "2026-12-08T12:04:38", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 46496}
+{"t": "tool_call", "ts": "2026-12-08T12:09:08", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 251}
+{"t": "tool_call", "ts": "2026-12-12T19:19:09", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 48872}
+{"t": "tool_call", "ts": "2026-12-12T19:19:20", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 3783}
+{"t": "tool_call", "ts": "2026-12-12T19:20:18", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 46}
+{"t": "tool_call", "ts": "2026-12-12T19:20:53", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 11576}
+{"t": "tool_call", "ts": "2026-12-12T19:21:44", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 25124}
+{"t": "tool_call", "ts": "2026-12-12T19:22:21", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 18790}
+{"t": "tool_call", "ts": "2026-12-12T19:26:00", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 30004}
+{"t": "tool_call", "ts": "2026-12-12T19:28:23", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 52075}
+{"t": "tool_call", "ts": "2026-12-12T19:29:21", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 203}
+{"t": "tool_call", "ts": "2026-12-12T19:30:27", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 27414}
+{"t": "tool_call", "ts": "2026-12-12T19:31:37", "tool": "distill_conversation", "outcome": "error", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 48, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-12T19:31:48", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 12705}
+{"t": "tool_call", "ts": "2026-12-12T19:32:30", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 10200}
+{"t": "tool_call", "ts": "2026-12-12T19:32:33", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 2}
+{"t": "tool_call", "ts": "2026-12-20T17:12:08", "tool": "set_session_task", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1422}
+{"t": "tool_call", "ts": "2026-12-20T17:12:25", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 13568}
+{"t": "tool_call", "ts": "2026-12-20T18:47:59", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 44906}
+{"t": "tool_call", "ts": "2026-12-20T18:49:00", "tool": "analyze_repo", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 44730}
+{"t": "tool_call", "ts": "2026-12-20T18:49:39", "tool": "lint_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 3179}
+{"t": "tool_call", "ts": "2026-12-20T18:49:40", "tool": "save_module_tree", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 4169}
+{"t": "tool_call", "ts": "2026-12-20T18:50:22", "tool": "view_repo_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 41}
+{"t": "tool_call", "ts": "2026-12-20T18:50:23", "tool": "view_repo_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 2}
+{"t": "tool_call", "ts": "2026-12-20T18:50:55", "tool": "view_repo_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 3}
+{"t": "tool_call", "ts": "2026-12-20T18:50:56", "tool": "view_repo_file", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 2}
+{"t": "tool_call", "ts": "2026-12-20T18:54:34", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 41261}
+{"t": "tool_call", "ts": "2026-12-20T19:01:33", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 25781}
+{"t": "tool_call", "ts": "2026-12-20T19:02:17", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 11386}
+{"t": "tool_call", "ts": "2026-12-20T19:04:27", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 43642}
+{"t": "tool_call", "ts": "2026-12-20T19:04:36", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 2}
+{"t": "tool_call", "ts": "2026-12-20T19:11:39", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1183}
+{"t": "tool_call", "ts": "2026-12-20T19:11:44", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1171}
+{"t": "tool_call", "ts": "2026-12-20T19:11:49", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 839}
+{"t": "tool_call", "ts": "2026-12-20T19:11:53", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 809}
+{"t": "tool_call", "ts": "2026-12-20T19:11:57", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 806}
+{"t": "tool_call", "ts": "2026-12-20T19:12:02", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 805}
+{"t": "tool_call", "ts": "2026-12-20T19:40:54", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 2, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-12-20T19:40:54", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 1, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-12-20T19:40:54", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 22}
+{"t": "tool_call", "ts": "2026-12-20T19:40:54", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 1}
+{"t": "tool_call", "ts": "2026-12-20T19:40:54", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 15, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-20T19:42:45", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 2, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-12-20T19:43:57", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 24935}
+{"t": "tool_call", "ts": "2026-12-20T19:46:50", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 546}
+{"t": "tool_call", "ts": "2026-12-20T21:06:27", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 49551}
+{"t": "tool_call", "ts": "2026-12-20T21:22:51", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 31800}
+{"t": "tool_call", "ts": "2026-12-20T21:26:19", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 59608}
+{"t": "tool_call", "ts": "2026-12-21T08:46:50", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 24766}
+{"t": "tool_call", "ts": "2026-12-21T08:52:33", "tool": "stamp_evidence", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 704}
+{"t": "tool_call", "ts": "2026-12-21T08:52:35", "tool": "stamp_evidence", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 396}
+{"t": "tool_call", "ts": "2026-12-21T08:53:03", "tool": "stamp_evidence", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 317}
+{"t": "tool_call", "ts": "2026-12-21T08:53:12", "tool": "close_session", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 2}
+{"t": "tool_call", "ts": "2026-12-21T08:53:39", "tool": "close_session", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 24327}
+{"t": "tool_call", "ts": "2026-12-21T08:53:56", "tool": "lint_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 4310}
+{"t": "tool_call", "ts": "2026-12-21T08:57:06", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 45408}
+{"t": "tool_call", "ts": "2026-12-21T09:32:21", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 24396}
+{"t": "tool_call", "ts": "2026-12-21T09:47:35", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 53547}
+{"t": "tool_call", "ts": "2026-12-21T09:50:50", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 176}
+{"t": "tool_call", "ts": "2026-12-21T09:54:56", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 329}
+{"t": "tool_call", "ts": "2026-12-21T13:47:36", "tool": "set_session_task", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 186}
+{"t": "tool_call", "ts": "2026-12-21T13:47:39", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 418}
+{"t": "tool_call", "ts": "2026-12-21T13:48:16", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 11}
+{"t": "tool_call", "ts": "2026-12-21T13:49:08", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 872}
+{"t": "tool_call", "ts": "2026-12-21T14:03:10", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 1, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-12-21T14:03:10", "tool": "get_task_context", "outcome": "timeout", "user": "iamwangbao-163-com", "duration_ms": 1, "error_type": "timeout"}
+{"t": "tool_call", "ts": "2026-12-21T14:03:10", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 25}
+{"t": "tool_call", "ts": "2026-12-21T14:03:10", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 0}
+{"t": "tool_call", "ts": "2026-12-21T14:03:10", "tool": "get_task_context", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 41, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-21T14:04:48", "tool": "anchor_boom", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 2, "error_type": "validation"}
+{"t": "tool_call", "ts": "2026-12-21T14:06:10", "tool": "query_wiki", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 23233}
+{"t": "tool_call", "ts": "2026-12-21T14:40:24", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 451}
+{"t": "tool_call", "ts": "2026-12-21T14:41:19", "tool": "get_task_context", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 442}
+{"t": "tool_call", "ts": "2026-12-21T14:44:45", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 57}
+{"t": "tool_call", "ts": "2026-12-21T14:45:02", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 20517}
+{"t": "tool_call", "ts": "2026-12-21T14:45:46", "tool": "compact_task_memories", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 381}
+{"t": "tool_call", "ts": "2026-12-21T14:52:24", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 35557}
+{"t": "tool_call", "ts": "2026-12-21T14:54:30", "tool": "distill_conversation", "outcome": "error", "user": "iamwangbao-163-com", "duration_ms": 3, "error_type": "handler_error"}
+{"t": "tool_call", "ts": "2026-12-21T14:55:51", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 53325}
+{"t": "tool_call", "ts": "2026-12-21T14:55:59", "tool": "distill_conversation", "outcome": "success", "user": "iamwangbao-163-com", "mode": "other", "duration_ms": 13}
+{"t": "tool_call", "ts": "2026-12-21T16:12:30", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 10883}
+{"t": "tool_call", "ts": "2026-12-21T16:12:31", "tool": "confirm_note", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 11024}
+{"t": "tool_call", "ts": "2026-12-21T16:18:31", "tool": "add_task_memory", "outcome": "success", "user": "iamwangbao-163-com", "duration_ms": 984}

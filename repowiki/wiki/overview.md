@@ -28,29 +28,29 @@ CodeWiki-Plus 用 AI IDE 中的 Agent 驱动代码文档生成：先用 Tree-sit
 
 ```mermaid
 graph TD
-    DEV[开发者 / IDE Agent] --> MCP[MCP_Server](modules/MCP_Server.md)
-    DEV --> CLI[CLI](modules/CLI.md)
+    DEV[开发者 / IDE Agent] --> MCP[MCP_Server]
+    DEV --> CLI[CLI]
     DEV --> WEB[[Frontend: WebApp]]
 
-    CLI --> BE[LLM_Backend](modules/LLM_Backend.md)
+    CLI --> BE[LLM_Backend]
     WEB --> BE
     MCP --> BE
 
-    BE --> DA[DependencyAnalyzer](modules/DependencyAnalyzer.md)
-    DA --> CACHE[MCP_Cache](modules/MCP_Cache.md)
+    BE --> DA[DependencyAnalyzer]
+    DA --> CACHE[MCP_Cache]
     MCP --> CACHE
 
     BE --> WIKI[(OKF LLM Wiki)]
-    MCP --> KS[KnowledgeStore](modules/KnowledgeStore.md)
+    MCP --> KS[KnowledgeStore]
     KS --> WIKI
     KS --> TASK[(任务记忆 / raw 对话)]
-    MCP --> SKILL[SkillCreator](modules/SkillCreator.md)
+    MCP --> SKILL[SkillCreator]
     SKILL --> SKILLS[(技能草稿)]
 
     WEB --> VIEWER[[Frontend: DocVisualizer]]
     VIEWER --> WIKI
 
-    SC[SharedConfig](modules/SharedConfig.md) -. 配置 .-> MCP
+    SC[SharedConfig] -. 配置 .-> MCP
     SC -. 配置 .-> CLI
     SC -. 配置 .-> BE
     SC -. 配置 .-> DA

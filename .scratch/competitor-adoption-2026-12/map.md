@@ -29,7 +29,7 @@ Part of: 他山之石任务 · 源报告 `docs/未覆盖竞品六项调研报告
 - **02 依赖摘要注入**（2026-12-03 关闭，**2026-12-04 复评维持 P0**）：高频（每次生成）+ 结构性口径漂移 + 双竞品验证（AutoDocs DAG 分层、PorunC 类似机制）。设计定案见 `issues/02-dependency-summary-injection.md` Approach 节。**2026-12-04 实现完成**（status=implemented）。
 - **03 健康度维护队列**（2026-12-03 关闭，**2026-12-04 复评瘦身**）：交付重点从"健康分"改为"页面聚合队列 + fix_action"，健康分降为内部排序依据。设计定案见 `issues/03-health-score-maintenance-queue.md` Approach 节。**2026-12-04 实现完成**（status=implemented）。
 - **04 lite 模式**（2026-12-03 关闭，dropped）：票的前提被代码核对推翻——`analyze_repo` 本身已无 LLM（`analysis.py:4`），"跳过 LLM"在 LLM 外置架构下是空集。目录聚类树作为聚类起点的剩余价值转注 01 票。详见 `issues/04-lite-mode.md` Resolution 节。
-- **05 宿主导并行**（2026-12-03 毕业评估：暂缓回雾区）：02 落地前无实测数据支撑协议设计（违反「先实测再下结论」），再入场条件 = 01/02 实现落地后实测串行生成质量与耗时。设计上下文已封存于票内。
+- **05 宿主导并行**（2026-12-03 毕业评估：暂缓回雾区）：02 落地前无实测数据支撑协议设计（违反「先实测再下结论」），再入场条件 = 01/02 实现落地后实测串行生成质量与耗时。设计上下文已封存于票内。**2026-12-08 增补**：knowledge-wiki-se 调研（`docs/knowledge-wiki-se-调研报告-2026-12.md`）确认其 CoW overlay + 确定性 union 合并（单写者直取/多写者 add-only + multi-writer 报告）可作为 05 票再入场时的候选技术方案——不依赖宿主协议、读穿透写隔离、合并零 LLM。
 
 ## Not yet specified
 

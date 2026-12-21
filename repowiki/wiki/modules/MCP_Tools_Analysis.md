@@ -138,7 +138,7 @@ flowchart TD
 |---|---|---|
 | `affected_modules` | Git diff + 依赖图 | 哪些模块可能受代码变化影响 |
 | `stale_pages` | page manifest + 变更文件 | 文件级共享页面漂移 |
-| `stale_evidence_pages` | `repo://` 证据核验 | 页面引用是否仍可解析/命中 |
+| `stale_evidence_pages` | `repo://` 证据核验 + basis 漂移报告（D4） | 页面引用是否仍可解析/命中；basis 漂移时一并报告 |
 | `referencing_pages` | 引用索引 | 删除/重命名组件被哪些页面引用 |
 | `effective_owner_candidates` | 同文件/同目录/邻居投票 | 未归属组件应归哪个模块 |
 | `tree_repair` | 组件 diff + 模块树 | 可执行的确定性修复计划 |

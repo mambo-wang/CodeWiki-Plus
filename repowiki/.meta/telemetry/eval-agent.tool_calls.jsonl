@@ -1,0 +1,1 @@
+{"t": "tool_call", "ts": "2026-12-02T15:45:54", "tool": "query_wiki", "outcome": "success", "user": "eval-agent", "duration_ms": 17587}

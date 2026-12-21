@@ -91,7 +91,7 @@ flowchart TD
 
 `generate-wiki` 规定 analyze → cluster/save tree → 处理顺序 → 文档 → overview → lint → `close_session`；最后一步用于清理工作区并全量重建检索索引。单次 `write_doc_file` 已重建目录索引并增量更新 BM25，因此会话关闭不是新文档首次可检索的必要条件。`incremental-update` 将 artifact facts、owner 候选、树修复和变更计划纳入受控写入流程。
 
-`init-wiki` 和 `init-workspace` 的任务管理开关仅在 `0|false|no|off` 时关闭，capture 可独立控制。工作区初始化要求显式选择布局；业务仓库不直接接线任务管理，工作区根才接线。接线步骤由 `_task_management_wiring_steps` 统一生成（CLI 优先 + 手动兜底 + AGENTS.md 标记块 + 模拟验证），单仓与工作区两个 prompt 复用同一实现。
+`init-wiki` 的 schema 定制指引新增 `page_types.module.required_sections`（模块深度骨架权威配置，显式空列表关闭结构要求但证据与反凑字数规则仍生效）与 `lint.documentation_depth`（写后自检与 lint 深度告警，默认 warning 不阻塞）两个键的说明。`generate-wiki` 的逐模块撰写步骤改为：先取 `system_leaf` 通用深度契约（含子模块的父模块改用 `system_complex`），再取 `user` 模板叠加项目 schema 约束；篇幅由可追溯事实密度决定，不设行数下限；Mermaid 图仅在多步骤流程、状态转换或三个以上组件交互时需要，不为凑篇幅增加样板、重复结论或空章节。
 
 `extract-knowledge` 规定 source ingest、骨架扫描、语义去重、证据核验、页面写入、图/搜索验证的顺序。`retract-source` 区分 `flag_stale` 与 `remove_refs`，后者移动到 `.trash` 并清理 frontmatter 引用；正文脚注与派生页面需要另行清理。
 

@@ -33,7 +33,7 @@ verified:
   at: '2026-10-31T01:16:56Z'
 source_conversations:
 - conversations/conv-codewiki-setup命令，生成的skill为什么没有根据语言生成不同的内容和名称-@SKILL.md-2-2.md
-source_conversations: ['conversations/conv-现在初始化或者执行codewiki-setup的时候会生成并拷贝24个skill到智能体对应目录，我发现有些skill给.md']
+source_conversations: ['conversations/conv-现在初始化或者执行codewiki-setup的时候会生成并拷贝24个skill到智能体对应目录，我发现有些skill给.md', 'conversations/conv-@command-windows-python-release-发布5.17.2版本.md']
 
 ---
 
@@ -87,3 +87,20 @@ source_conversations: ['conversations/conv-现在初始化或者执行codewiki-s
 4. 同步把 7 个 auto 技能的 description 从「工作流摘要」口径改写为「触发条件」口径（zh+en 共 14 处，`locales/zh.yaml`/`en.yaml`）——description 是模型自动路由的唯一依据，摘要口径不含触发时机会导致误触发偏高。
 
 遗留观察项：`distill-conversations` 放开与 Team Doctrine「不自动蒸馏：触发永远显式」边界冲突（用户明确要求，已照做），需观察误触发情况；回退只需删该条 `"auto": True` + 重跑 `codewiki sync-skills`。
+
+## codewiki-setup 静态资产 name 恒为 kebab：与 ADR-0019 修订表面冲突时查证技能市场决策后补齐测试断言与例外条款
+
+> 合并自蒸馏候选：codewiki-setup 静态资产 name 恒为 kebab：与 ADR-0019 修订表面冲突时查证技能市场决策后补齐测试断言与例外条款
+
+## 修订记录（2026-12-01）：codewiki-setup 静态资产 name 恒为 kebab（技能市场发布例外）
+
+v5.17.2 发布前核对工作区未提交改动时发现：`codewiki/assets/skills/codewiki-setup/SKILL.zh.md` 与 `.codebuddy/skills/codewiki-setup/SKILL.md` 的 frontmatter name 从中文标题改回了 `codewiki-setup`（kebab），与上文 2026-10-30 修订（zh 静态资产 name 用中文标题）表面冲突，且 `tests/test_sync_skills.py::test_static_setup_skill_in_render_set` 断言 zh 静态资产用本地化名——直接提交测试会红，按断言回滚则可能撤销有意决策。
+
+查证证据链后确认是有意改动而非误改：`git show 63aecea4` 明确「`codewiki-setup` 自身由技能市场独立发布和升级」——技能市场要求 name 与目录名一致的 ASCII slug，工作区把 assets（随 PyPI 包发布）与宿主生效区两处同步改 kebab 是配套改动。裁决后补齐配套：更新测试断言 + ADR-0019 追加 2026-12-01 例外条款，随 fix 提交 5b57dead 入库。
+
+### 方法论：工作区改动与既有 ADR/测试断言冲突时的裁决流程
+
+1. `git log --oneline -5 -- <冲突文件>` 找最近改动来源；
+2. `git show <提交> --stat -- <文件>` 核对提交意图；
+3. 读 ADR 修订记录与 repowiki/notes 查既有决策链；
+4. 确认有意改动后补齐配套（测试断言 + ADR 例外条款）一并提交，不按测试断言方向回滚——否则会破坏技能市场发布前提；若不补齐断言与 ADR，会留下文档与代码漂移。

@@ -4,56 +4,64 @@ title: LLM_Backend
 description: 文档生成后端，编排依赖图消费、LLM 模块聚类、逐模块 Agent、父子页面汇总、模型回退、文件编辑和 Mermaid 校验。
 metadata:
   resource: codewiki/src/be/
-tags: [llm, pydantic-ai, agent, clustering, documentation-generation, mermaid]
-generated: {by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z}
+tags:
+- llm
+- pydantic-ai
+- agent
+- clustering
+- documentation-generation
+- mermaid
+generated:
+  by: codewiki/5.16.8
+  at: 2026-11-29 03:10:00+00:00
 status: stable
 stale_after: 2027-02-28
 sources:
-  - id: repo://codewiki/src/be/documentation_generator.py
-    resource: repo://codewiki/src/be/documentation_generator.py
-    title: 文档生成编排与降级状态
-    last_modified: '2026-10-26'
-    content_hash: sha256:249b8503c4dbf1833703ca11e0edd55708f9df0bae3464f6ebbef3f3918fd36b
-  - id: repo://codewiki/src/be/backend.py
-    resource: repo://codewiki/src/be/backend.py
-    title: LLMBackend 抽象与页面级跳过
-    last_modified: '2026-10-26'
-    content_hash: sha256:ed3343cb7ad39583713c2c83aa328f012022216d1ce50dd1e53c88cdf0c39c97
-  - id: repo://codewiki/src/be/pydantic_ai_backend.py
-    resource: repo://codewiki/src/be/pydantic_ai_backend.py
-    title: Pydantic AI Agent 后端
-    last_modified: '2026-10-26'
-    content_hash: sha256:003e349025dcea224d6b1975efc53f81526d1a477a60f4d08f7e004fc1d4ce76
-  - id: repo://codewiki/src/be/llm_services.py
-    resource: repo://codewiki/src/be/llm_services.py
-    title: 模型工厂与 provider 调用适配
-    last_modified: '2026-08-18'
-    content_hash: sha256:59950e9abd90304338221aabcb551e3330ce1806f6e0207c6d6591e3a96f2b99
-  - id: repo://codewiki/src/be/cluster_modules.py
-    resource: repo://codewiki/src/be/cluster_modules.py
-    title: 递归模块聚类与树覆盖检查
-    last_modified: '2026-10-26'
-    content_hash: sha256:d1526d87e07ae213760ac6cb9fb6bda7c8442e7dec598dd47112daa9376972e6
-  - id: repo://codewiki/src/be/prompt_template.py
-    resource: repo://codewiki/src/be/prompt_template.py
-    title: 系统提示词、代码路由和用户提示词
-    last_modified: '2026-11-28'
-    content_hash: sha256:2fd1643ee91a66a0be85a08cbccc6acd80a96ce3735199421bcaa133784cdf0b
-  - id: repo://codewiki/src/be/agent_tools/str_replace_editor.py
-    resource: repo://codewiki/src/be/agent_tools/str_replace_editor.py
-    title: Agent 文件查看和文档编辑工具
-    last_modified: '2026-08-18'
-    content_hash: sha256:f71361bcebd8cb246312b30c6bb8181e7bb0e9ef7dba3e6c1ba3f4bdba6775d3
-  - id: repo://codewiki/src/be/agent_tools/generate_sub_module_documentations.py
-    resource: repo://codewiki/src/be/agent_tools/generate_sub_module_documentations.py
-    title: 子模块文档生成工具
-    last_modified: '2026-08-27'
-    content_hash: sha256:b930086c7beb8b67cb7e3ef9f7ab8ba2f09db0416f1a527002fdb28347a61ba5
-  - id: repo://codewiki/src/be/utils.py
-    resource: repo://codewiki/src/be/utils.py
-    title: Token 计数、复杂度和 Mermaid 校验
-    last_modified: '2026-11-26'
-    content_hash: sha256:e9c225fd72d1494a97542b14e622bbea12f24e0757930201dfdebbe48e9616be
+- id: repo://codewiki/src/be/documentation_generator.py
+  resource: repo://codewiki/src/be/documentation_generator.py
+  title: 文档生成编排与降级状态
+  last_modified: '2026-10-26'
+  content_hash: sha256:a6ed8ba452b73e8cdf23a2623e457088a74712f08431ee71d2dc26794580b20a
+- id: repo://codewiki/src/be/backend.py
+  resource: repo://codewiki/src/be/backend.py
+  title: LLMBackend 抽象与页面级跳过
+  last_modified: '2026-10-26'
+  content_hash: sha256:ed3343cb7ad39583713c2c83aa328f012022216d1ce50dd1e53c88cdf0c39c97
+- id: repo://codewiki/src/be/pydantic_ai_backend.py
+  resource: repo://codewiki/src/be/pydantic_ai_backend.py
+  title: Pydantic AI Agent 后端
+  last_modified: '2026-10-26'
+  content_hash: sha256:95759018837155a790c7ddbfbfd60e91212b087d51da36a330b0ce42c1db7318
+- id: repo://codewiki/src/be/llm_services.py
+  resource: repo://codewiki/src/be/llm_services.py
+  title: 模型工厂与 provider 调用适配
+  last_modified: '2026-08-18'
+  content_hash: sha256:59950e9abd90304338221aabcb551e3330ce1806f6e0207c6d6591e3a96f2b99
+- id: repo://codewiki/src/be/cluster_modules.py
+  resource: repo://codewiki/src/be/cluster_modules.py
+  title: 递归模块聚类与树覆盖检查
+  last_modified: '2026-10-26'
+  content_hash: sha256:d1526d87e07ae213760ac6cb9fb6bda7c8442e7dec598dd47112daa9376972e6
+- id: repo://codewiki/src/be/prompt_template.py
+  resource: repo://codewiki/src/be/prompt_template.py
+  title: 系统提示词、代码路由和用户提示词
+  last_modified: '2026-11-28'
+  content_hash: sha256:a8bb154c9ffd68a877a7d020e2ff9f37039605071e7b552bc0eb805cc7a9c300
+- id: repo://codewiki/src/be/agent_tools/str_replace_editor.py
+  resource: repo://codewiki/src/be/agent_tools/str_replace_editor.py
+  title: Agent 文件查看和文档编辑工具
+  last_modified: '2026-08-18'
+  content_hash: sha256:f71361bcebd8cb246312b30c6bb8181e7bb0e9ef7dba3e6c1ba3f4bdba6775d3
+- id: repo://codewiki/src/be/agent_tools/generate_sub_module_documentations.py
+  resource: repo://codewiki/src/be/agent_tools/generate_sub_module_documentations.py
+  title: 子模块文档生成工具
+  last_modified: '2026-08-27'
+  content_hash: sha256:514a5821c1e53e02050d0cfaca99c35b24ac9da1de3e6721f752f3e2ded18661
+- id: repo://codewiki/src/be/utils.py
+  resource: repo://codewiki/src/be/utils.py
+  title: Token 计数、复杂度和 Mermaid 校验
+  last_modified: '2026-11-26'
+  content_hash: sha256:e9c225fd72d1494a97542b14e622bbea12f24e0757930201dfdebbe48e9616be
 ---
 
 # LLM_Backend
@@ -119,11 +127,12 @@ flowchart TD
 | `CompatibleOpenAIModel` | 在 Pydantic 校验前修复代理返回的 `choices[].index=None` |
 | `call_llm` | 为 OpenAI-compatible、Azure、Anthropic、Bedrock 执行单次补全 |
 | `cluster_modules` | 按 token 阈值递归分组叶组件，并过滤无效组件 ID |
-| `prompt_template` | 构造系统/用户/聚类/总览提示词，按代码路由缩减样板代码 |
+| `prompt_template` | 构造系统/用户/聚类/总览提示词，按代码路由缩减样板代码，注入深度契约与依赖摘要 |
 | `read_code_components` | 从预加载组件表返回指定 ID 的源码，未知 ID 返回文本提示 |
 | `str_replace_editor` | 查看仓库文件；在 docs 工作区创建、替换、插入和撤销 Markdown |
 | `generate_sub_module_documentation` | 把复杂模块拆成子模块并顺序运行子 Agent |
 | `validate_mermaid_diagrams` | 校验 Mermaid 语法，区分解析错误和渲染服务不可用 |
+| `doc_depth.load_depth_prompt_contracts` | 从 docs 目录加载深度契约与项目约束，注入所有系统/用户提示词（`doc_depth.py`，87900c7） |
 
 ## Key Data Flow
 
@@ -177,7 +186,7 @@ sequenceDiagram
 
 `get_processing_order()` 深度优先遍历 `first_module_tree.json`：先递归 children，再追加父节点，因此顺序为叶子、父节点、仓库（`documentation_generator.py:145-169`）。生成阶段每处理一个模块都会重新加载 `.meta/module_tree.json`，以接收子 Agent 对树的修改（`documentation_generator.py:261-269`）。
 
-叶子模块调用 `run_module_agent()`；非叶子调用 `generate_parent_module_docs()`。模块异常被记录后继续后续模块和仓库总览，最后若存在失败则把 ledger 标记为 degraded 并抛 `ModuleGenerationError`（`documentation_generator.py:256-313,343-345`）。`run()` 在 `finally` 中写 `metadata.json`，所以部分页面在失败后仍可检查（`documentation_generator.py:495-502`）。
+叶子模块调用 `run_module_agent()`；非叶子调用 `generate_parent_module_docs()`。模块异常被记录后继续后续模块和仓库总览，最后若存在失败则把 ledger 标记为 degraded 并抛 `ModuleGenerationError`（`documentation_generator.py:256-313,343-345`）。`run()` 在 `finally` 中写 `metadata.json`，所以部分页面在失败后仍可检查（`documentation_generator.py:502-505`）。
 
 ## Business Constraints
 
@@ -225,15 +234,15 @@ sequenceDiagram
 ### `DocumentationGenerator.generate_module_documentation`
 
 - 单个模块失败不阻止其他模块和仓库总览 (confidence: 1.0)
-  > Evidence: 每个模块的 except 仅追加 failures，循环继续（`documentation_generator.py:294-313`）。
+  > Evidence: 每个模块的 except 仅追加 failures，循环继续（`documentation_generator.py:294-302`）。
 - 有失败时全部尝试结束后才抛 `ModuleGenerationError` (confidence: 1.0)
   > Evidence: `if failures: ... raise ModuleGenerationError(failures)` 位于循环和 overview 之后（`documentation_generator.py:343-345`）。
 - 已存在的父页面只跳过该页面，不跳过其他模块 (confidence: 1.0)
-  > Evidence: `parent_docs_path` 存在时直接返回 module_tree（`documentation_generator.py:365-375`）。
+  > Evidence: `parent_docs_path` 存在时直接返回 module_tree（`documentation_generator.py:369-375`）。
 - 静默缺页不会被计入 failures (confidence: 0.98)
   > Evidence: `_mark_page_written()` 不存在时直接 return，调用方仍将模块加入 `processed_modules`（`documentation_generator.py:85-106,291-292`）。
 - 总览响应没有 `<OVERVIEW>` 包装时使用原始 Markdown (confidence: 0.99)
-  > Evidence: else 分支记录 warning 并执行 `parent_content = parent_docs.strip()`（`documentation_generator.py:403-415`）。
+  > Evidence: else 分支记录 warning 并执行 `parent_content = parent_docs.strip()`（`documentation_generator.py:411-418`）。
 
 ### `call_llm`
 
@@ -254,10 +263,13 @@ sequenceDiagram
 
 `format_user_prompt()` 按文件分组核心组件，并根据 `classify_component()` 的结果决定提示词内容：
 
-- 文件内组件全部归类为 boilerplate 时，只列组件名和前 15 个参数，不附完整源码（`prompt_template.py:590-619`）。
-- business/infra 文件附完整源码；未知扩展名使用空代码块语言标记（`prompt_template.py:620-630`）。
-- 额外注入最多 15 个一跳依赖组件的签名，完整源码需调用 `read_code_components`（`prompt_template.py:632-673`）。
-- `classify_component()` 按 boilerplate、infra、business 顺序匹配后缀、路径关键词和源码前 2000 字符的注解；未命中默认 business（`prompt_template.py:458-488`）。
+- 文件内组件全部归类为 boilerplate 时，只列组件名和前 15 个参数，不附完整源码（`prompt_template.py:657-665`）。
+- business/infra 文件附完整源码；未知扩展名使用空代码块语言标记（`prompt_template.py:666-676`）。
+- 额外注入最多 15 个一跳依赖组件的签名，完整源码需调用 `read_code_components`（`prompt_template.py:678-712`）。
+- `classify_component()` 按 boilerplate、infra、business 顺序匹配后缀、路径关键词和源码前 2000 字符的注解；未命中默认 business（`prompt_template.py:479-509`）。
+- ticket 02：`dependency_summaries` 参数把依赖模块的 API 摘要渲染为 `<DEPENDENCY_SUMMARIES>` 注入块，空值降级为提示文本（`prompt_template.py:547-567,725`）；`project_constraints` 参数把项目 schema 约束渲染为 `<PROJECT_SCHEMA_CONSTRAINTS>` 注入块（`prompt_template.py:714-719,724`）。
+
+深度契约注入（87900c7）：`SYSTEM_PROMPT` 与 `LEAF_SYSTEM_PROMPT` 均含 `<DOCUMENT_DEPTH_CONTRACT>{depth_contract}</DOCUMENT_DEPTH_CONTRACT>` 槽位（`prompt_template.py:13-15,118-120`）；`format_system_prompt()`/`format_leaf_system_prompt()` 接受可选 `depth_contract`，未传入时回退 `render_depth_contract()`（`prompt_template.py:786-811,814-840`）。`REPO_OVERVIEW_PROMPT`/`MODULE_OVERVIEW_PROMPT` 同样含 `{depth_contract}` 槽位（`prompt_template.py:232,252`），由 `generate_parent_module_docs()` 用 `render_overview_depth_contract()` 填充（`documentation_generator.py:386-401`）。`PydanticAIBackend.run_module_agent` 与子模块工具在创建 Agent 前调用 `load_depth_prompt_contracts()` 获取 `(depth_contract, project_constraints)` 二元组（`pydantic_ai_backend.py:80`；`generate_sub_module_documentations.py:41`）。
 
 子模块工具把 specs 写入当前节点的 `children`，再逐个运行子 Agent。只有“跨文件复杂 + 当前深度小于 max_depth + 代码 token 达到 leaf 阈值”同时成立，子 Agent 才获得继续拆分子模块的工具（`generate_sub_module_documentations.py:33-78`）。路径和深度在成功返回后恢复；源码没有用 `try/finally` 包裹子 Agent 调用。
 
@@ -273,7 +285,7 @@ sequenceDiagram
 
 ## Failure and Persistence Semantics
 
-- **模块树**：聚类结果先写 `first_module_tree.json`，再复制到 `module_tree.json`；Agent 和子模块工具修改后者（`documentation_generator.py:474-482`）。
+- **模块树**：聚类结果先写 `first_module_tree.json`，再复制到 `module_tree.json`；Agent 和子模块工具修改后者（`documentation_generator.py:483-485`）。
 - **元数据**：记录生成时间、主模型、generator_version `5.2.1`、repo_path、commit_id、组件/叶节点统计和页面列表（`documentation_generator.py:108-143`）。该版本字段是硬编码，不等于当前包版本 5.16.8。
 - **Ledger**：只有 MCP 路径已创建 job ledger 时，`_ledger_phase()`、`_record_degraded()`、`_mark_page_written()` 才生效；普通 CLI 不创建 ledger（`documentation_generator.py:57-106`）。
 - **恢复**：模块页存在时跳过 Agent，父页存在时跳过单次补全；没有按 commit 或源码指纹校验页面新鲜度。

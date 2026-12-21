@@ -16,7 +16,7 @@ author: iamwangbao-163-com
 generated: { by: codewiki/5.16.4, at: 2026-10-29T09:09:22Z }
 stale_after: 2027-04-27
 origin: conversation
-source_conversations: ['conversations/conv-@command-windows-python-release-发布版本5.16.3.md', 'conversations/conv-command-message-open-code-review-delegate-command-message-co-22dfc9.md']
+source_conversations: ['conversations/conv-@command-windows-python-release-发布版本5.16.3.md', 'conversations/conv-command-message-open-code-review-delegate-command-message-co-22dfc9.md', 'conversations/conv-@command-windows-python-release-发布5.17.4版本.md']
 
 ---
 
@@ -63,3 +63,15 @@ v5.16.5 发版拆 fix / bump 两个 commit 时，fix commit 两次混入暂存�
 实测（提交 `bc8bf815`，仅 README 一行新增）：提交后 `git status --short` + `git diff --cached --name-only` 复核，既有暂存的任务记忆/telemetry 文件保持不变。
 
 适用判据：需要「只提交本次改动、完全不碰用户既有暂存」时首选 `--only`；需要彻底重构暂存区（拆 commit）时仍走主文的 restore --staged 路径。
+
+## restore --staged 对中文路径不生效：PowerShell 下拆 commit 须用目录通配
+
+> 合并自蒸馏候选：restore --staged 对中文路径不生效：PowerShell 下拆 commit 须用目录通配
+
+## 新坑：restore --staged 对中文路径不生效，须用目录通配（2026-12-05 v5.17.4 发布）
+
+v5.17.4 bump 提交混入 6 文件（预期 3）——会话前暂存区遗留的 repowiki 产物（含记忆压缩 worker 刚写入、被 auto_stage 暂存的任务记忆）被连带提交。按主文流程 reset --soft 拆分时，`git restore --staged "repowiki/tasks/他山之石/memories/..."` **对中文路径静默不生效**（PowerShell 编码问题），提交仍混入。
+
+**解法**：用目录级通配避开中文路径——`git restore --staged -- repowiki/tasks`（按目录整体 unstage），再重新 add 目标文件提交。本次拆两次才干净，每次拆分后 `git show --stat --oneline HEAD` 复核。
+
+**新增场景**：发布会话中后台 worker（记忆压缩/蒸馏）会持续写入 repowiki/ 产物，提交前要意识到这些文件可能已被 auto_stage 暂存。

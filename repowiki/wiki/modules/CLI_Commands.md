@@ -12,7 +12,8 @@ sources:
   - { id: main, resource: "repo://codewiki/cli/main.py", title: CLI 根入口与命令注册 }
   - { id: generate, resource: "repo://codewiki/cli/commands/generate.py", title: generate 命令 }
   - { id: config, resource: "repo://codewiki/cli/commands/config.py", title: config 命令组 }
-  - { id: setup, resource: "repo://codewiki/cli/commands/setup.py", title: setup 三段式装机 }
+  - { id: setup, resource: "repo://codewiki/cli/commands/setup.py", title: setup 五段式装机 }
+  - { id: agents_md, resource: "repo://codewiki/mcp/tools/agents_md.py", title: AGENTS.md 托管块写入 }
   - { id: install_hooks, resource: "repo://codewiki/cli/commands/install_hooks.py", title: install-hooks 命令 }
   - { id: query, resource: "repo://codewiki/cli/commands/query.py", title: query 命令 }
   - { id: sync_skills, resource: "repo://codewiki/cli/commands/sync_skills.py", title: sync-skills 命令 }
@@ -64,7 +65,7 @@ flowchart TD
 | `generate_command` | 校验配置和仓库，处理更新、分支、运行时参数，执行生成 | 输出目录、Git 分支、生成文档 |
 | `config_group` / `config_set/show/validate/agent` | 持久设置、脱敏展示、连通性校验、默认指令 | `~/.codewiki` 配置和凭据 |
 | `query_command` | 将 `query_wiki` 结果投影为定界文本 | 检索统计由 handler 决定；check 模式不记统计 |
-| `setup` | 依次执行 hooks、`.mcp.json`、skills 三段 | 宿主配置、MCP 配置、技能目录 |
+| `setup` | 依次执行 schema 同步、hooks、`.mcp.json`、skills、AGENTS.md 五段 | 宿主配置、MCP 配置、技能目录、schema.yaml、AGENTS.md |
 | `install_hooks` | 自动或显式 IDE 接线，支持只读状态与采集开关 | hook 脚本、settings/hooks、AGENTS.md |
 | `sync_skills` / `sync_repo` | 编译 registry 与静态技能，覆盖并清理旧生成物 | `<ide>/skills/codewiki-*` |
 | `sync_commands` | 把 registry 编译为命令薄壳 | `<ide>/commands/codewiki/*.md`；未挂载 |
@@ -79,7 +80,7 @@ flowchart TD
 | `generate_command` | 8 | 5 | 配置、仓库、增量更新、分支与运行时覆盖交织 |
 | `config_validate` | 5 | 3 | 五步校验，默认真实调用模型列表 API |
 | `config_set` | 4 | 2 | 输入预校验与正整数下限 |
-| `setup` | 4 | 3 | 三段独立失败，不回滚，dry-run 行为不对称 |
+| `setup` | 5 | 3 | 五段独立失败，不回滚，dry-run 行为不对称 |
 | `install_hooks` | 6 | 3 | 显式目录安全闸门与已移除参数硬失败 |
 | `sync_skills.sync_repo` | 4 | 3 | 全量覆盖并 prune 前缀目录 |
 | `sync_commands` | 4 | 2 | 排除 codebuddy，空目标兜底 trae |
@@ -130,14 +131,18 @@ flowchart TD
 
 ### `setup`
 
-1. 三段分别捕获异常，全部尝试后汇总失败；已成功段不回滚（confidence: 0.99）。
-   > Evidence: 三个独立 `try/except` 累加 `failures`，末尾 `raise click.ClickException(...)` — 失败退出由 Click 处理。
+1. 五段分别捕获异常，全部尝试后汇总失败；已成功段不回滚（confidence: 0.99）。
+   > Evidence: 五个独立 `try/except` 累加 `failures`，末尾 `raise click.ClickException(...)` — 失败退出由 Click 处理。
 2. dry-run 只真正拦截 `.mcp.json` 写盘，hook/skill 仅打印计划（confidence: 0.99）。
    > Evidence: `_run_hook_segment` 在 dry-run 时直接 return；`_write_mcp_json` 在写盘前 return `preview`；skill 调用 `sync_repo(..., dry_run)` — 三段都无写入，但实现粒度不同。
 3. 既有 `.mcp.json` 非法、顶层非对象或 `mcpServers` 非对象都硬失败，不自动修复（confidence: 0.99）。
    > Evidence: 三处 `raise click.ClickException(...)` — 保留其他顶层键和 server，仅覆盖 `mcpServers.codewiki`。
 4. 显式 `--ide` 的 hook 段不创建缺失配置目录（confidence: 0.99）。
    > Evidence: `if spec.get("dir") and not (repo_path / str(spec["dir"])).is_dir(): raise ...` — 与 install-hooks 的 `--create-dir` 行为不同。
+5. schema 段调用 `sync_schema_defaults`，`missing` 状态只提示跳过，`invalid` 计入失败；`--upgrade-schema` 只升级仍精确匹配历史 3 章节默认的列表（confidence: 0.99）。
+   > Evidence: `schema_result.status == "missing"` 分支只 echo；`invalid` 分支 `failures.append("schema")`；升级语义见 [MCP_Tools_Dependency](MCP_Tools_Dependency.md) 的 Schema Default Sync Contract。
+6. agents-md 段在无 `module_tree.json` 时静默跳过；块被手工改动时抛 `ManagedContentConflict`，需 `--force` 覆盖（confidence: 0.99）。
+   > Evidence: `if not mt_path.exists(): return`；`except ManagedContentConflict` 转 `click.ClickException("...请加 --force 覆盖")` — 单仓 setup 现在会重渲染 AGENTS.md 托管块，多仓由 `init_workspace` 刷新。
 
 ### `install_hooks`
 

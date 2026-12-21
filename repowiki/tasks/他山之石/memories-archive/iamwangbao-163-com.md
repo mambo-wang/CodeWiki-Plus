@@ -460,3 +460,58 @@ C2 Lean 4 薄适配已完成：保留 path::logical_name 组件 ID，新增 head
 ### 2026-11-28 05:23 #5w2t
 
 已按用户授权提交并推送代码：commit fae7731e8fd428810ee7c7aaf4318f0a24eef3ca（feat: 扩展多语言分析并加固增量缓存），分支 feat/codewiki-upstream-b1-b5-c2-c3，本地与 origin 同步。提交仅含 codewiki/、pyproject.toml、uv.lock 和六个新增语言测试；未纳入文档、repowiki 笔记/任务记忆、telemetry、.qoder/settings.json、work/ 等并行会话产物。全量回归 1911 passed/2 skipped。
+
+### 2026-11-28 05:25 #5126
+
+非代码交付物已按用户授权提交并推送：commit 9ec88b5da362ab7909d0ddea653234b25aa893dc（docs: 归档多语言适配决策与任务记忆），包含 2 份任务文档、8 篇决策/经验草稿和本任务记忆；分支 feat/codewiki-upstream-b1-b5-c2-c3 已与 origin 同步。仍排除 .qoder/settings.json、telemetry、会话 raw、work/、wiki log 与并行用户记忆等运行时/并行会话产物。
+
+### 2026-11-28 05:25 #5126
+
+非代码交付物已按用户授权提交并推送：commit 9ec88b5da362ab7909d0ddea653234b25aa893dc（docs: 归档多语言适配决策与任务记忆），包含 2 份任务文档、8 篇决策/经验草稿和本任务记忆；分支 feat/codewiki-upstream-b1-b5-c2-c3 已与 origin 同步。仍排除 .qoder/settings.json、telemetry、会话 raw、work/、wiki log 与并行用户记忆等运行时/并行会话产物。
+
+### 2026-11-28 05:29 #80ko
+
+2026-11-28 会话：切换到 feat/codewiki-upstream-b1-b5-c2-c3 并拉取最新（HEAD 6e9ada99）。OCR 委托模式审查最近一次提交 6e9ada99（docs: 记录知识资产提交里程碑）：纯文档提交，仅 repowiki/tasks/他山之石/memories/iamwangbao-163-com.md +4 行，OCR 判定 0 可审查代码文件（unsupported_ext 排除）。人工核验：新增记忆条目 #5126 与其引用的 9ec88b5d 提交内容一致（11 文件 +432/-16，含 8 篇决策/经验草稿与任务记忆），分支与 origin 同步，无问题，Approve。
+
+### 2026-11-28 08:10 #qtf0
+
+2026-11-28 全量测试会话（feat/codewiki-upstream-b1-b5-c2-c3 分支）：
+1. 全量 pytest 1902 passed / 12 skipped / 0 failed（Windows 本机），OKF 契约 127/127 全过（基线 121/5，修复 5 个落后断言并新增 2 个）。
+2. 修复 6 个分析器 Windows 路径分隔符 bug（rust/vue/zig/lean/javascript/typescript 的 relpath 缺 .replace(os.sep, "/")）+ ast_parser._file_to_module_path 双分隔符替换 + analysis.py 两处 artifact_facts 路径归一化 + artifact_facts_path() 返回正斜杠。
+3. 修复升级阻断问题：vendored Lean grammar 的 Linux .so 从未提交（.gitignore *.so 规则静默排除），从 xberg-io/tree-sitter-language-pack v1.14.3 的 parsers-linux-*.tar.zst 提取，sha256 与 provenance.json 完全匹配，已 git add。
+4. 修复 safe_write 的 Windows 文件锁问题（os.replace 加 PermissionError 重试）。
+5. 测试侧修复：test_vue utf-8 encoding、test_artifact_facts symlink skipif、test_runtime_boundaries 分隔符归一化、OKF 5 个落后断言。
+6. prompt_server.py 新增显式 output_dir 定位符支持（修复 get_prompt 不注入 OKF 段的产品缺陷）。
+待办：所有改动未提交，等用户醒来 review 后决定 commit 拆分。
+
+### 2026-11-28 12:48 #yoog
+
+2026-11-28 提交推送完成：6 个提交已推到 origin/feat/codewiki-upstream-b1-b5-c2-c3（6e9ada99..145ffa1d）：①69568713 补交 vendored Lean Linux .so（升级阻断修复）；②c28172da 六分析器+ast_parser+analysis/artifact_facts 路径正斜杠归一化；③45d3f2be get_prompt 显式 output_dir 定位符 + safe_write Windows 文件锁重试；④0dcb63cc 测试侧 Windows 兼容修复（编码/symlink/分隔符/OKF 5 断言）；⑤bf88ab04 python.py 补漏；⑥145ffa1d 蒸馏笔记与任务记忆归档。全量 pytest 1902 passed / 0 failed，OKF 127/127。telemetry 与 .codebuddy/memory 按约定未提交。
+
+### 2026-11-29 22:52 #jkom
+
+2026-11-29 完成借鉴项目增量复检，报告写入 docs/借鉴项目增量复检-2026-11.md（未提交）。结论：推荐依次考虑 query_wiki 无损分页、MCP 调用元数据遥测、生成内容页内退化/异常膨胀检查；条件保留源码读取内容新鲜度、分享前本机路径脱敏、LLM UsageLedger、技能调用遥测、扫描预算。TeamAI 技能 stub、llm_wiki 续跑、OpenViking 队列、Graphiti/semantica 服务端机制均判定已有等价物或架构不同。本次只调研，不实现、不提交。
+
+### 2026-11-30 07:32 #wpwx
+
+用户批准《借鉴项目增量复检-2026-11》落地裁决：本轮仅实施三项推荐候选——query_wiki 无损分页、MCP 工具调用元数据遥测、页内退化质量检查；源码新鲜度、路径脱敏、成本台账、技能遥测、扫描预算五项继续按触发条件搁置。实施顺序为分页→遥测→退化检查，三个独立可回退切片，均先补测试。分页采用轻量 opaque cursor，cursor_stale 时 fail-open 返回首页；先统一候选过滤链并引入 (score desc, file asc) 稳定排序，再实现 cursor，golden retrieval baseline 变更纳入验收。工具遥测使用独立 tool_calls.jsonl，仅记录 tool、mode、outcome、duration、error_type 等封闭枚举元数据，不落参数、响应、代码或用户正文，已核查不会污染 aggregate_usage replay。退化检查第一版只做 lint warning 与 write-time advisory，不阻止写入；阈值不照搬 WeKnora，需先基于现有语料测误报。当前进入契约细节确认阶段，尚未授权写代码、提交或推送。
+
+### 2026-11-30 07:35 #xbli
+
+用户以“按推荐/继续”接受第二轮实施契约。分页：采用 keyset cursor，base64 JSON 含 v、fp、last_score、last_file；fp=index built_at+规范化查询/过滤参数指纹；cursor_stale 时 fail-open 返回首页；total_matched 在完整候选≤5000 时精确，否则 lower_bound 且 truncated=true；max_results 仍默认10/上限20，仅默认 query/search 路径适用，overview/by_file 不扩契约；golden baseline 可重生成，但必须先证明候选成员不变、只是同分排序确定化。遥测：per-user 独立 tool_calls.jsonl，仅 ts/user/t=tool_call/tool/mode/outcome/duration_ms/error_type 封闭枚举，不落参数、响应、代码、路径正文或用户文本；wiki_stats 默认增加轻量汇总，fail-open。退化检查：新增 page_degeneration，默认 warning、schema 可配置，不阻止写入；剥离 frontmatter/code/table/headings，检测 normalized paragraph/long sentence/short line 自重复，异常膨胀仅在有来源材料长度时启用；先在现有 wiki/notes 跑误报基线。write-time 复用 _depth_warnings/advisory。设计裁决追加到原报告，暂不新建 ADR。下一步需用户明确授权后才能开始编码；本轮仍未实施。
+
+### 2026-11-30 08:29 #0f1a
+
+用户明确回复“开始实施”，授权范围按 Q18 推荐执行：本轮仅实施第 1 个 query_wiki 分页切片，包括稳定排序、过滤链前移、keyset cursor、total_matched/has_more 语义、cursor_stale fail-open、相关测试、本地验证、golden baseline 成员不变证明与重生成、在 docs/借鉴项目增量复检-2026-11.md 追加落地状态。暂不实施 MCP 工具遥测和页内退化 lint，不提交、不推送。4 篇蒸馏草稿笔记仍保持 draft，未获逐篇确认。
+
+### 2026-11-30 09:09 #ka3n
+
+切片1（query_wiki 无损分页）已实施完成、本地验证通过、未提交未推送。契约：base64url 游标 {v,fp,g,s,f}；全序 (group asc, score desc, file asc)；过滤链前移到截断前 → total_matched 精确，超 _MAX_PAGED_CANDIDATES=5000 退化为下界(total_exact=false,truncated=true)；fp 含索引 built_at+归一化查询/过滤参数但**不含 max_results**（翻页可改页大小）；索引重建/查询形状变化 → cursor_stale=true 回第一页；非法游标返回 error；仅默认检索路径分页。改动：note_query.py(游标/候选过滤器/_RelatedLoader/响应字段+legacy 兜底分页)、wiki_search.py(page_mode/hydrate_candidates/search_index_fingerprint/稳定排序)、cache.py(AnalysisCache.search page_mode+hop group=1+批量 title/source)、registry.py(query_wiki schema 加 cursor，外科式插入，文件有并行会话脏改动)、新增 tests/test_query_pagination.py(11 用例)。验证：分页 11/11、相关 36 项通过；大范围回归 1963 通过/3 失败(test_latest_compat httpx Invalid port，与检索无关)；golden no drift；okf 122 通过/4 失败(既有 ingest/lint 断言)；ruff 全过、mypy 仅剩 6 条与 baseline 同类存量；MCP dispatch 端到端实测 5 篇 3 页无损翻完。报告已追加第九节落地裁决与实施状态。下一步：切片2(遥测)、切片3(页内退化检查)已设计但未授权；提交需单独授权。
+
+### 2026-11-30 10:09 #y08q
+
+切片2（MCP 调用遥测）已实施完成、验证通过、未提交未推送；用户已明确确认此前 5 篇草稿笔记全部转 stable（分页那篇带 test_ref 为 strong，其余 4 篇 plain confirm 为 weak）。切片2契约：每用户独立 `<uid>.tool_calls.jsonl`（沿用 telemetry/telemetry-local 目录模式），append-only；字段 ts,user,t=tool_call,tool,mode,outcome,duration_ms，非成功加 error_type；outcome∈success|timeout|error，error_type∈timeout|validation|handler_error|unknown；工具名白名单≤64，mode 仅 overview/directory/detail/check/by_file，其它折叠 other；绝不记录原始参数/响应/查询/代码/错误消息/用户文本。关键决策：不能并入文档事件流文件，因为 record_hit 会整文件 read-modify-write，高频遥测混入会拖垮命中路径；aggregate_usage 因 tool_call 无 doc 天然忽略。registry.dispatch 成功/_ToolTimeout/通用异常各记一次，未知工具/非法模式/参数型异常归 validation，其余 handler_error；写器与调用方双层 fail-open；输出目录只从显式 output_dir 或布局感知 repo_path 推导，归属不明跳过。wiki_stats 在空/正常两条路径都带 tool_calls 汇总（按工具、错误/超时、error_type、duration 总计/p50/p95），零事件不带段。验证：新增 15 用例全过；全量 1978 通过/3 失败/2 跳过（3 个失败仍为既有 test_latest_compat httpx Invalid port，与本次无关）；分页+遥测 26 项复测通过；golden no drift；okf 122 通过/4 失败（既有 ingest/lint 断言）；ruff 全过；mypy 4 条均有 baseline 同因存量。报告第九节已追加切片2实施状态；另产出一篇遥测设计决策草稿，待用户确认。下一步：切片3（页内退化检查）已设计但未授权；提交/推送需单独授权。
+
+### 2026-11-30 10:33 #j52s
+
+切片3（页内退化检查）已实施完成、验证通过、未提交未推送。新增 codewiki/src/page_degeneration.py 与 tests/test_page_degeneration.py(17 用例)；lint_wiki 注册 page_degeneration，扫描 wiki/ 与 schema module 目录，跳过系统文件/非审计目录；doc_writer 在 write/edit/undo 复用 depth_warnings 返回非阻断告警；registry 的 write/edit schema 增加 source_char_count(minimum 1)，中英文模板与 schema_generator 默认配置同步。算法：保留行号屏蔽 frontmatter/围栏/表格/标题，NFKC+casefold+仅字母数字归一化；重复段落≥200字符且≥5%，长句≥200且≥10%，短行忽略前8次后≥200且≥20%，无标点循环按64字符块第三次起计且≥512/占行>50%；异常增长仅已知正源长度时判定(>16000且>4x)。验证：专属17/17、相关78、team_layout 14/14；全量1995通过/3失败/2跳过，失败仍为既有 test_latest_compat httpx Invalid port；golden no drift；OKF 122通过/4既有失败；ruff/format/diff check通过；mypy 17条均有baseline同因存量；当前Wiki扫描0误报；MCP dispatch端到端确认lint检出repeated_paragraph且write返回abnormal_growth仍created。报告第九节已追加切片3实施状态。另产出页内退化设计决策草稿1篇，待用户逐篇确认；补蒸馏积压仍为2(子代理无MCP未执行)。三个切片均已完成；提交/推送需单独授权。

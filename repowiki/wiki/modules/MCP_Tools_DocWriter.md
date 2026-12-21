@@ -47,7 +47,8 @@ flowchart TD
     Tree[save_module_tree] --> Owed[计算叶优先处理顺序与 owed pages]
     Plan[build_plan] --> Ops[delete add replan update]
     Ops --> Guard
-    Close[close_session] --> Finalize[finalize change plan 与 finish job]
+    Close[close_session] --> Gate[发布闸门 校验并回滚未通过页面]
+    Gate --> Finalize[finalize change plan 与 finish job]
     Finalize --> Rebuild[重建索引 阅读指南 可选 HTML]
 ```
 
@@ -78,7 +79,12 @@ flowchart TD
 | `page_router.resolve_doc_path` | 统一显式路径、page type 目录和 centralized repo 分区路由 |
 | `schema_generator.generate_schema` | 推断项目约定并与已有 schema 合并，保留用户定制和注释 |
 | `write_guard.evaluate_page_write` | 将实际写入映射到计划 operator；observe 警告、enforce 可阻断 |
-| `close_session.handle_close_session` | 幂等关闭、缺失页扫描、计划/任务终态和派生页面重建 |
+| `close_session.handle_close_session` | 幂等关闭、发布闸门、缺失页扫描、计划/任务终态和派生页面重建 |
+| `publish_gate.snapshot_owed_pages` | 在计划点（save_module_tree 后）记录欠下页面的尝试前镜像，按 (job_id, page_key) 幂等 |
+| `publish_gate.validate_pages` | 客观校验：frontmatter 必需键、正文字节下限、页内退化 |
+| `publish_gate.publish_or_rollback` | enforce 模式回滚未通过页面到尝试前镜像，撤销台账 written 记录并标记 degraded |
+| `doc_writer._save_module_summary` | ticket 02：持久化模块 API 摘要到 .meta/module_summaries.json |
+| `module_tree._build_dependency_summaries` | ticket 02：把依赖模块的持久化摘要注入 save_module_tree 响应（800/6000 字符上限） |
 | `doc_update_notify.affected_notes` | 按模块关联找出需要复核的笔记，只提醒不改状态 |
 
 ## Component Constraint Index
@@ -154,7 +160,7 @@ flowchart TD
 | `replan_subtree` | 源码文件变化或证据漂移 | 叶优先要求重新生成受影响子树 |
 | `update_page` | 共享页、overview 等聚合内容变化 | 更新已有聚合页 |
 
-固定执行顺序是 `delete → add (parent before child) → replan (leaf first) → update`（`codewiki/mcp/tools/change_plan.py:18`）。`build_plan` 是确定性纯函数；plan hash 排除状态和时钟字段，使同一输入得到稳定计划标识。
+固定执行顺序是 `delete → add (parent before child) → replan (leaf first) → update`（`codewiki/mcp/tools/change_plan.py:18`）。`build_plan` 是确定性纯函数；plan hash 排除状态和时钟字段，使同一输入得到稳定计划标识。plan 自带 basis 四元组（base_commit、code_fingerprint、schema_fingerprint、changed_files_digest，`codewiki/mcp/tools/basis.py:32`）；重放时 basis 不匹配则算子重新进入 pending（D5 重放闸门）。
 
 `execute_deletions()` 不盲信计划中的路径。它自行解析目标并检查 output_dir 边界与 centralized repo 分区，防止旧计划或手工篡改计划删到其他仓页面。`finalize_plan()` 在关闭阶段把仍缺失的 pending 页标为 `failed`，其余未执行项标为 `skipped`，避免关闭后仍显示“一切待办”。
 
@@ -177,7 +183,7 @@ flowchart TD
 
 Job ledger 记录分析到收尾的阶段：`analyzing → analyzed → planned → generating → finalizing → done`，另有 `degraded`、`failed`。`done` 与 `failed` 是终态（`codewiki/mcp/tools/job_state.py:50`）。
 
-`decide_resume` 的输入包括当前 job、baseline、计划与磁盘缺失页：
+`decide_resume` 的输入包括当前 job、baseline、计划与磁盘缺失页；job 在 `analyze_repo` 开头采样 basis 三元组（base_commit、code_fingerprint、schema_fingerprint，`codewiki/mcp/tools/basis.py:28`），baseline 变化即 basis 漂移：
 
 | 条件 | resume tier | 含义 |
 |---|---|---|
@@ -230,7 +236,7 @@ ADR-0020（决策 3）后，`save_module_tree` 读取被替换的旧树并与新
 
 `page_router.resolve_doc_path` 支持显式 `wiki/...` 路径、按 page type 路由和 centralized repo 分区。`compute_link_path` 为跨目录页面生成相对链接；系统文件不能作为普通业务页面写入。
 
-`schema_generator._get_defaults()` 设置 `min_leaf_doc_lines=200`、`max_overview_doc_lines=300`、`auto_crosslink=True`、`okf_frontmatter=True`、`default_stale_days=90`。Git 同步默认 advisory，`auto_push=False`、`auto_stage=True`。生成 schema 时与已有 YAML 合并，保留用户自定义内容和注释。
+`schema_generator._get_defaults()` 设置 `min_leaf_doc_lines=200`、`max_overview_doc_lines=300`、`auto_crosslink=True`、`okf_frontmatter=True`、`default_stale_days=90`。Git 同步默认 advisory，`auto_push=False`、`auto_stage=True`。发布闸门默认 `publish: {mode: enforce, min_page_bytes: 200}`（S2-B，`codewiki/mcp/tools/schema_generator.py:41`）。生成 schema 时与已有 YAML 合并，保留用户自定义内容和注释。
 
 `handle_close_session` 在无活动 session 且未传 `force` 时返回 `already_closed`（`codewiki/mcp/tools/close_session.py:166-170`）。正常关闭会：
 
@@ -261,6 +267,7 @@ ADR-0020（决策 3）后，`save_module_tree` 读取被替换的旧树并与新
 | strict Mermaid 校验失败 | 临时文件被删除 | 修复图语法后重新提交 |
 | 写后索引/日志/推送失败 | 主页面通常已落盘 | 读取返回的降级信息，单独重建或重试副作用 |
 | consolidate 之外的任务状态不完整 | 页面可能存在 | 用 missing pages 与 plan summary 判定恢复级别 |
+| 发布闸门回滚（enforce） | 未通过校验的页面恢复尝试前镜像 | 补齐后可续跑；job 处于 degraded |
 
 ## Cross-References
 

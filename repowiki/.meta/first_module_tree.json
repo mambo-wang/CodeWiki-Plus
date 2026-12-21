@@ -182,6 +182,7 @@
   },
   "CLI_Commands": {
     "components": [
+      "codewiki/cli/commands/setup.py::_run_agents_md_segment",
       "codewiki\\cli\\commands\\config.py::config_agent",
       "codewiki\\cli\\commands\\config.py::config_group",
       "codewiki\\cli\\commands\\config.py::config_set",
@@ -674,6 +675,8 @@
   },
   "LLM_Backend": {
     "components": [
+      "codewiki\\src\\be\\agent_tools\\str_replace_editor.py::EditTool._get_display_path",
+      "codewiki\\src\\be\\agent_tools\\str_replace_editor.py::EditTool.insert",
       "codewiki\\src\\be\\backend.py::LLMBackend",
       "codewiki\\src\\be\\backend.py::LLMBackend.complete",
       "codewiki\\src\\be\\backend.py::LLMBackend.run_module_agent",
@@ -688,9 +691,7 @@
       "codewiki\\src\\be\\documentation_generator.py::DocumentationGenerator.generate_parent_module_docs",
       "codewiki\\src\\be\\documentation_generator.py::DocumentationGenerator.get_processing_order",
       "codewiki\\src\\be\\documentation_generator.py::DocumentationGenerator.is_leaf_module",
-      "codewiki\\src\\be\\documentation_generator.py::DocumentationGenerator.run",
-      "codewiki\\src\\be\\agent_tools\\str_replace_editor.py::EditTool.insert",
-      "codewiki\\src\\be\\agent_tools\\str_replace_editor.py::EditTool._get_display_path"
+      "codewiki\\src\\be\\documentation_generator.py::DocumentationGenerator.run"
     ]
   },
   "MCP_Cache": {
@@ -860,6 +861,16 @@
   },
   "MCP_Tools_Dependency": {
     "components": [
+      "codewiki/mcp/tools/schema_sync.py::SchemaSyncResult",
+      "codewiki/mcp/tools/schema_sync.py::SchemaSyncResult.changed",
+      "codewiki/mcp/tools/schema_sync.py::_add_missing",
+      "codewiki/mcp/tools/schema_sync.py::_assign",
+      "codewiki/mcp/tools/schema_sync.py::_defaults",
+      "codewiki/mcp/tools/schema_sync.py::_lookup",
+      "codewiki/mcp/tools/schema_sync.py::_section_titles",
+      "codewiki/mcp/tools/schema_sync.py::_sync_required_sections",
+      "codewiki/mcp/tools/schema_sync.py::_write_schema",
+      "codewiki/mcp/tools/schema_sync.py::sync_schema_defaults",
       "codewiki\\mcp\\tools\\component_list.py::_build_full",
       "codewiki\\mcp\\tools\\component_list.py::_build_summary",
       "codewiki\\mcp\\tools\\component_list.py::handle_list_components",
@@ -938,6 +949,7 @@
   },
   "MCP_Tools_Knowledge": {
     "components": [
+      "codewiki/mcp/tools/note_lifecycle.py::handle_retire_note",
       "codewiki\\mcp\\tools\\agents_md.py::_build_section",
       "codewiki\\mcp\\tools\\agents_md.py::_extract_modules",
       "codewiki\\mcp\\tools\\agents_md.py::_upsert_marked_section",
@@ -948,7 +960,13 @@
       "codewiki\\mcp\\tools\\batch_ingest.py::handle_batch_ingest",
       "codewiki\\mcp\\tools\\code_reader.py::_read_source_from_disk",
       "codewiki\\mcp\\tools\\code_reader.py::handle_read_code_components",
+      "codewiki\\mcp\\tools\\distill_conversation.py::_unquote_fm",
       "codewiki\\mcp\\tools\\file_viewer.py::handle_view_repo_file",
+      "codewiki\\mcp\\tools\\hook_registry.py::load_registry",
+      "codewiki\\mcp\\tools\\note_consolidation.py::_scan_scenarios",
+      "codewiki\\mcp\\tools\\note_query.py::_extract_frontmatter_block",
+      "codewiki\\mcp\\tools\\note_types.py::load_note_types",
+      "codewiki\\mcp\\tools\\note_writer.py::_norm_status",
       "codewiki\\mcp\\tools\\source_ingest.py::_body_ref_patterns",
       "codewiki\\mcp\\tools\\source_ingest.py::_clean_source_refs",
       "codewiki\\mcp\\tools\\source_ingest.py::_count_source_refs",
@@ -965,18 +983,15 @@
       "codewiki\\mcp\\tools\\source_ingest.py::_strip_source_ref_fields",
       "codewiki\\mcp\\tools\\source_ingest.py::handle_ingest_source",
       "codewiki\\mcp\\tools\\source_ingest.py::handle_retract_source",
-      "codewiki\\mcp\\tools\\note_query.py::_extract_frontmatter_block",
-      "codewiki\\mcp\\tools\\note_writer.py::_norm_status",
-      "codewiki\\mcp\\tools\\note_types.py::load_note_types",
-      "codewiki\\mcp\\tools\\note_consolidation.py::_scan_scenarios",
       "codewiki\\mcp\\tools\\task_manager.py::_find_by_id",
-      "codewiki\\mcp\\tools\\task_manager.py::_read_index",
-      "codewiki\\mcp\\tools\\distill_conversation.py::_unquote_fm",
-      "codewiki\\mcp\\tools\\hook_registry.py::load_registry"
+      "codewiki\\mcp\\tools\\task_manager.py::_read_index"
     ]
   },
   "MCP_Tools_Quality": {
     "components": [
+      "codewiki\\mcp\\cbm_client.py::is_cbm_enabled",
+      "codewiki\\mcp\\tools\\aggregation_state.py::load_state",
+      "codewiki\\mcp\\tools\\aggregation_state.py::read_config",
       "codewiki\\mcp\\tools\\cbm_integration.py::_project_name",
       "codewiki\\mcp\\tools\\cbm_integration.py::cbm_detect_changes",
       "codewiki\\mcp\\tools\\cbm_integration.py::cbm_get_architecture",
@@ -984,6 +999,7 @@
       "codewiki\\mcp\\tools\\cbm_integration.py::cbm_trace_cross_service",
       "codewiki\\mcp\\tools\\cbm_integration.py::is_cbm_available",
       "codewiki\\mcp\\tools\\cbm_integration.py::merge_cbm_and_local_results",
+      "codewiki\\mcp\\tools\\change_analysis.py::_norm",
       "codewiki\\mcp\\tools\\file_param.py::read_json_param",
       "codewiki\\mcp\\tools\\file_param.py::read_param",
       "codewiki\\mcp\\tools\\issue_tracker.py::_fnv1a_32",
@@ -1014,6 +1030,7 @@
       "codewiki\\mcp\\tools\\review_changes.py::handle_review_changes",
       "codewiki\\mcp\\tools\\review_checklist.py::get_checklist",
       "codewiki\\mcp\\tools\\review_checklist.py::load_project_checklist",
+      "codewiki\\mcp\\tools\\telemetry.py::aggregate_usage",
       "codewiki\\mcp\\tools\\wiki_index.py::_append_with_lock",
       "codewiki\\mcp\\tools\\wiki_index.py::_atomic_write",
       "codewiki\\mcp\\tools\\wiki_index.py::_compute_health_score",
@@ -1084,12 +1101,7 @@
       "codewiki\\mcp\\tools\\wiki_search.py::query_coverage",
       "codewiki\\mcp\\tools\\wiki_search.py::remove_file",
       "codewiki\\mcp\\tools\\wiki_search.py::search",
-      "codewiki\\mcp\\tools\\wiki_search.py::update_file",
-      "codewiki\\mcp\\tools\\change_analysis.py::_norm",
-      "codewiki\\mcp\\cbm_client.py::is_cbm_enabled",
-      "codewiki\\mcp\\tools\\aggregation_state.py::load_state",
-      "codewiki\\mcp\\tools\\aggregation_state.py::read_config",
-      "codewiki\\mcp\\tools\\telemetry.py::aggregate_usage"
+      "codewiki\\mcp\\tools\\wiki_search.py::update_file"
     ]
   },
   "RouteExtractors": {
@@ -1257,31 +1269,31 @@
   },
   "KnowledgeStore": {
     "components": [
-      "codewiki\\src\\store.py::atomic_write",
-      "codewiki\\src\\store.py::KnowledgeStore.relpath",
-      "codewiki\\src\\store.py::KnowledgeStore",
-      "codewiki\\src\\store.py::locked",
-      "codewiki\\src\\store.py::KnowledgeStore.write",
-      "codewiki\\src\\store.py::locked_rmw",
-      "codewiki\\src\\store.py::locked_write",
-      "codewiki\\src\\store.py::KnowledgeStore._read_text",
-      "codewiki\\src\\store.py::KnowledgeStore.write_task_index",
-      "codewiki\\src\\store.py::KnowledgeStore.read_task_index",
-      "codewiki\\src\\store.py::KnowledgeStore._raw_index",
+      "codewiki\\mcp\\tools\\store_bridge.py::resolve_output_dir",
       "codewiki\\src\\frontmatter.py::parse_frontmatter",
-      "codewiki\\mcp\\tools\\store_bridge.py::resolve_output_dir"
+      "codewiki\\src\\store.py::KnowledgeStore",
+      "codewiki\\src\\store.py::KnowledgeStore._raw_index",
+      "codewiki\\src\\store.py::KnowledgeStore._read_text",
+      "codewiki\\src\\store.py::KnowledgeStore.read_task_index",
+      "codewiki\\src\\store.py::KnowledgeStore.relpath",
+      "codewiki\\src\\store.py::KnowledgeStore.write",
+      "codewiki\\src\\store.py::KnowledgeStore.write_task_index",
+      "codewiki\\src\\store.py::atomic_write",
+      "codewiki\\src\\store.py::locked",
+      "codewiki\\src\\store.py::locked_rmw",
+      "codewiki\\src\\store.py::locked_write"
     ],
     "children": {}
   },
   "MCP_Tools_Workspace": {
     "components": [
-      "codewiki\\mcp\\tools\\workspace_layout.py::default_output_dir",
-      "codewiki\\mcp\\tools\\workspace_layout.py::resolve_workspace",
-      "codewiki\\mcp\\tools\\workspace_layout.py::read_layout",
-      "codewiki\\mcp\\tools\\workspace_layout.py::routing_for_write",
-      "codewiki\\mcp\\tools\\workspace_bootstrap.py::_write_text",
+      "codewiki\\mcp\\tools\\workspace_bootstrap.py::_load_tables",
       "codewiki\\mcp\\tools\\workspace_bootstrap.py::_read_text",
-      "codewiki\\mcp\\tools\\workspace_bootstrap.py::_load_tables"
+      "codewiki\\mcp\\tools\\workspace_bootstrap.py::_write_text",
+      "codewiki\\mcp\\tools\\workspace_layout.py::default_output_dir",
+      "codewiki\\mcp\\tools\\workspace_layout.py::read_layout",
+      "codewiki\\mcp\\tools\\workspace_layout.py::resolve_workspace",
+      "codewiki\\mcp\\tools\\workspace_layout.py::routing_for_write"
     ],
     "children": {}
   }

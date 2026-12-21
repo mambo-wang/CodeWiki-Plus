@@ -25,6 +25,8 @@ origin: conversation
 verified:
 - by: human:mambo-wang
   at: '2026-10-21T03:48:47Z'
+source_conversations: ['conversations/conv-https-github.com-RCliang-knowledge-wiki-se-调研这个项目的实现原理和工作流程，-6f4e07.md']
+
 ---
 
 ## 背景
@@ -57,3 +59,17 @@ verified:
 ## Rationale
 
 「整文件重写 + 注释消失 + 新增 `---` 标记 + 字符串重折行」是 YAML round-trip 的通用指纹。评审时若不先做语义级对比，就会把纯增量误报为破坏性变更，或反过来放过注释静默丢失这类真实损伤。该方法可复用于任何被工具重写的配置文件（YAML/JSON/TOML）。
+
+## schema.yaml 整文件重写噪声变体：行尾符 CRLF/LF 全删全加，--ignore-all-space 快查后提交前还原
+
+> 合并自蒸馏候选：schema.yaml 整文件重写噪声变体：行尾符 CRLF/LF 全删全加，--ignore-all-space 快查后提交前还原
+
+## 变体（2026-12-21）：行尾符噪声与 --ignore-all-space 快查
+
+文档导入诚实性增强（P0-P3）实施后的 OCR 委托评审中，`repowiki/schema.yaml` 再次出现整文件噪声 diff：488 行全删全加，实质变更仅 2 行（`total_components`/`generated_at` 两个自动生成字段）。这次根因不是 yaml round-trip 序列化，而是工具重写整文件时改变了行尾符（CRLF/LF），git 把每一行都视为变更。
+
+快查方法：`git diff --ignore-all-space --stat` 对比普通 `--stat`——真实变更面立刻显形。比 yaml.safe_load 语义对比更轻量，适合作为第一道筛查；若 --ignore-all-space 后仍有大 diff，再升级到语义级对比。
+
+处置：提交前还原该文件行尾，或把行尾变更单独提交——否则全量行尾变更进 commit，污染后续 `git blame`。
+
+与上文 round-trip 指纹互补：整文件重写噪声有两种机制（序列化重排丢注释 / 行尾符变更），两种都不改语义，但处置不同——前者须修重写源头，后者只须提交前还原行尾。

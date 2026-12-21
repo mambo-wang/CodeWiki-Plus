@@ -1,34 +1,42 @@
 ---
 type: Module
 title: DocVisualizer
-description: 将包含 overview.md、模块树和 Markdown 页面的文档目录发布为只读 FastAPI 服务，处理页面渲染、导航数据加载和 Mermaid 代码块转换。
+description: 将包含 overview.md、模块树和 Markdown 页面的文档目录发布为只读 FastAPI 服务，处理页面渲染、导航数据加载和
+  Mermaid 代码块转换。
 metadata:
   resource: codewiki/src/fe/
-tags: [fastapi, markdown, mermaid, jinja2, documentation-server]
-generated: {by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z}
+tags:
+- fastapi
+- markdown
+- mermaid
+- jinja2
+- documentation-server
+generated:
+  by: codewiki/5.16.8
+  at: 2026-11-29 03:10:00+00:00
 status: stable
 stale_after: 2027-02-28
 sources:
-  - id: repo://codewiki/src/fe/visualise_docs.py
-    resource: repo://codewiki/src/fe/visualise_docs.py
-    title: 文档服务入口与 Markdown 渲染
-    last_modified: '2026-08-27'
-    content_hash: sha256:0ceaea15f5c8fee4329f68c9d866a93511f8c1994bb8a76fe5061be93606908f
-  - id: repo://codewiki/src/fe/template_utils.py
-    resource: repo://codewiki/src/fe/template_utils.py
-    title: 字符串模板与导航渲染工具
-    last_modified: '2026-08-27'
-    content_hash: sha256:b624ca701490a59bcc5609af5bbc2201890da47cf8ac5b604ea608f88e52329d
-  - id: repo://codewiki/src/fe/templates.py
-    resource: repo://codewiki/src/fe/templates.py
-    title: 文档查看器 HTML 模板
-    last_modified: '2026-08-27'
-    content_hash: sha256:e9123e97c52504f3eb31ad2119e7d1b30c8c326a806f57a0f30a8b91e1c1296b
-  - id: repo://codewiki/src/config.py
-    resource: repo://codewiki/src/config.py
-    title: 元数据路径解析契约
-    last_modified: '2026-11-27'
-    content_hash: sha256:2511e1786a5c49791e2b8ada576d714d4b56c2cf21745d11065e40cc3b943816
+- id: repo://codewiki/src/fe/visualise_docs.py
+  resource: repo://codewiki/src/fe/visualise_docs.py
+  title: 文档服务入口与 Markdown 渲染
+  last_modified: '2026-08-27'
+  content_hash: sha256:0ceaea15f5c8fee4329f68c9d866a93511f8c1994bb8a76fe5061be93606908f
+- id: repo://codewiki/src/fe/template_utils.py
+  resource: repo://codewiki/src/fe/template_utils.py
+  title: 字符串模板与导航渲染工具
+  last_modified: '2026-08-27'
+  content_hash: sha256:b624ca701490a59bcc5609af5bbc2201890da47cf8ac5b604ea608f88e52329d
+- id: repo://codewiki/src/fe/templates.py
+  resource: repo://codewiki/src/fe/templates.py
+  title: 文档查看器 HTML 模板
+  last_modified: '2026-08-27'
+  content_hash: sha256:e9123e97c52504f3eb31ad2119e7d1b30c8c326a806f57a0f30a8b91e1c1296b
+- id: repo://codewiki/src/config.py
+  resource: repo://codewiki/src/config.py
+  title: 元数据路径解析契约
+  last_modified: '2026-11-27'
+  content_hash: sha256:68fbfae3b72927040b50f53519f46d882b7bf987dede2e869b425aaced56e7c0
 ---
 
 # DocVisualizer

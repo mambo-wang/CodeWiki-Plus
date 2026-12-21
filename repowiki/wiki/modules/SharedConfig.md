@@ -4,26 +4,34 @@ title: SharedConfig
 description: 共享配置与基础设施工具，集中定义生成参数、知识库布局、元数据路径、用户身份、确定性文档相似度和 UTF-8 文件 I/O。
 metadata:
   resource: codewiki/src/
-tags: [configuration, identity, metadata, document-similarity, file-io, okf]
-generated: {by: codewiki/5.16.8, at: 2026-11-29T03:10:00Z}
+tags:
+- configuration
+- identity
+- metadata
+- document-similarity
+- file-io
+- okf
+generated:
+  by: codewiki/5.16.8
+  at: 2026-11-29 03:10:00+00:00
 status: stable
 stale_after: 2027-02-28
 sources:
-  - id: repo://codewiki/src/config.py
-    resource: repo://codewiki/src/config.py
-    title: 配置、布局常量、身份解析和元数据路径
-    last_modified: '2026-11-27'
-    content_hash: sha256:2511e1786a5c49791e2b8ada576d714d4b56c2cf21745d11065e40cc3b943816
-  - id: repo://codewiki/src/doc_similarity.py
-    resource: repo://codewiki/src/doc_similarity.py
-    title: 无 LLM 的文档指纹与相似度分类
-    last_modified: '2026-09-23'
-    content_hash: sha256:b5da713aa57631a1bbb62ab4e42bf31292529a6893e9e03fcd641f0540fcae63
-  - id: repo://codewiki/src/utils.py
-    resource: repo://codewiki/src/utils.py
-    title: FileManager JSON 与文本读写
-    last_modified: '2026-08-27'
-    content_hash: sha256:60ce1e9a7a11953eed3ff7db96a246b176b0f6ce7d75966b451e0686192ce784
+- id: repo://codewiki/src/config.py
+  resource: repo://codewiki/src/config.py
+  title: 配置、布局常量、身份解析和元数据路径
+  last_modified: '2026-11-27'
+  content_hash: sha256:68fbfae3b72927040b50f53519f46d882b7bf987dede2e869b425aaced56e7c0
+- id: repo://codewiki/src/doc_similarity.py
+  resource: repo://codewiki/src/doc_similarity.py
+  title: 无 LLM 的文档指纹与相似度分类
+  last_modified: '2026-09-23'
+  content_hash: sha256:b5da713aa57631a1bbb62ab4e42bf31292529a6893e9e03fcd641f0540fcae63
+- id: repo://codewiki/src/utils.py
+  resource: repo://codewiki/src/utils.py
+  title: FileManager JSON 与文本读写
+  last_modified: '2026-08-27'
+  content_hash: sha256:60ce1e9a7a11953eed3ff7db96a246b176b0f6ce7d75966b451e0686192ce784
 ---
 
 # SharedConfig
@@ -57,7 +65,7 @@ flowchart LR
 ```
 
 - **配置层**：`Config` 是 dataclass，保存仓库路径、输出目录、LLM/provider 参数、token 阈值、最大深度和 Agent 指令（`config.py:421-446`）。
-- **布局层**：常量覆盖 `.meta`、`wiki/`、`notes/`、`raw/`、`conversations/`、`tasks/`、`skills/` 和 `conflicts/`（`config.py:7-120`）。
+- **布局层**：常量覆盖 `.meta`、`wiki/`、`notes/`、`raw/`、`conversations/`、`tasks/`、`skills/` 和 `conflicts/`，并定义 `MODULE_SUMMARIES_FILENAME = "module_summaries.json"`（ticket 02 依赖摘要持久化，`config.py:17`）（`config.py:7-120`）。
 - **身份层**：按环境变量、仓库 pin、Git email/name、机器缓存、OS login、local 的顺序解析用户 ID（`config.py:301-353`）。
 - **相似度层**：正文 3-gram 的 bottom-k Jaccard 决定主要分数，标题骨架最多增加 0.1（`doc_similarity.py:107-173`）。
 - **I/O 层**：`FileManager` 直接使用 `open()` 和 `json.dump()`，没有原子替换、锁或 fsync（`utils.py:11-45`）。
@@ -192,7 +200,7 @@ flowchart LR
 
 `WIKI_SYSTEM_FILES` 默认包含 `index.md`、`log.md`、`overview.md`、`schema.yaml`；其自定义 `__contains__()` 还匹配所有 `log-\d{4}-\d{2}.md` 月度日志（`config.py:105-120`）。
 
-`TEAM_LAYOUT_REBUILDABLE_FILES` 列出不应提交的派生或运行时文件，包括 wiki index、`.meta` 树/索引/job/change_plan、reference_index、artifact_facts、用户 pin、任务绑定、锁和 distill jobs（`config.py:47-71`）。该列表本身只声明分类，不执行删除或 Git ignore。
+`TEAM_LAYOUT_REBUILDABLE_FILES` 列出不应提交的派生或运行时文件，包括 wiki index、`.meta` 树/索引/job/change_plan、reference_index、artifact_facts、用户 pin、任务绑定、锁、distill jobs 和 `.meta/publish/`（S2-B 回滚日志与尝试前镜像，机器本地运行态，`config.py:73`）（`config.py:47-76`）。该列表本身只声明分类，不执行删除或 Git ignore。
 
 ## Identity Resolution Detail
 

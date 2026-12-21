@@ -66,6 +66,7 @@ flowchart TD
 | 组件 | 直接职责 |
 |---|---|
 | `note_ingest.handle_ingest_note` | 校验状态与证据、去重、模块归因、类型新鲜度和笔记落盘 |
+| `note_lifecycle.handle_retire_note` | 退役笔记：标记 `deprecated` + `confidence_level: shadow`，保留文件与溯源链 |
 | `note_writer._apply_status_to_file` | 在 sidecar lock 内修改 YAML 状态、verified、reason 与 stale_after |
 | `note_types.freshness_windows` | 从类型表派生复核窗口，并支持 schema 覆盖 |
 | `note_types.merge_fields_for` | 定义正文、模块、标题和标签的合并策略 |
