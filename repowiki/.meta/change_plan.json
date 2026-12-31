@@ -89,5 +89,337 @@
       "status": "failed"
     }
   ],
-  "plan_hash": "sha256:0707094208a3da26c9a5e4fc684e0c4c3cfc1bcd377d264cc2c609fed3e437d4"
+  "plan_hash": "sha256:0707094208a3da26c9a5e4fc684e0c4c3cfc1bcd377d264cc2c609fed3e437d4",
+  "write_guard": {
+    "unplanned_writes": [
+      {
+        "tool": "write_doc_file",
+        "filename": "前线共创，双向赋能：FDE 模式行业观察与实践.md",
+        "page_key": "wiki/sources/前线共创，双向赋能：FDE 模式行业观察与实践.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "FDE.md",
+        "page_key": "wiki/concepts/FDE.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Palantir.md",
+        "page_key": "wiki/entities/Palantir.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Echo与Delta.md",
+        "page_key": "wiki/concepts/Echo与Delta.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "双向蒸馏.md",
+        "page_key": "wiki/concepts/双向蒸馏.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "本体层.md",
+        "page_key": "wiki/concepts/本体层.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "edit_doc_file",
+        "filename": "本体层.md",
+        "page_key": "wiki/concepts/本体层.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Skill与连接器.md",
+        "page_key": "wiki/concepts/Skill与连接器.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "80-95-99规律.md",
+        "page_key": "wiki/concepts/80-95-99规律.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "FDPM.md",
+        "page_key": "wiki/concepts/FDPM.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "腾讯云ADP.md",
+        "page_key": "wiki/entities/腾讯云ADP.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "CodeBuddy-WorkBuddy.md",
+        "page_key": "wiki/entities/CodeBuddy-WorkBuddy.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "LearnBuddy.md",
+        "page_key": "wiki/entities/LearnBuddy.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Land-and-Expand.md",
+        "page_key": "wiki/concepts/Land-and-Expand.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Bootcamp模式.md",
+        "page_key": "wiki/concepts/Bootcamp模式.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "FDE成熟度模型.md",
+        "page_key": "wiki/concepts/FDE成熟度模型.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "MaaS.md",
+        "page_key": "wiki/concepts/MaaS.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Bob-McGrew.md",
+        "page_key": "wiki/entities/Bob-McGrew.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "OpenAI-Deployment-Company.md",
+        "page_key": "wiki/entities/OpenAI-Deployment-Company.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "本体层缺失恶性循环.md",
+        "page_key": "wiki/concepts/本体层缺失恶性循环.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "squarespace-permira-merger-8k-series.md",
+        "page_key": "wiki/sources/squarespace-permira-merger-8k-series.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Squarespace.md",
+        "page_key": "wiki/entities/Squarespace.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Permira.md",
+        "page_key": "wiki/entities/Permira.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Anthony-Casalena.md",
+        "page_key": "wiki/entities/Anthony-Casalena.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "特别委员会.md",
+        "page_key": "wiki/entities/特别委员会.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "要约收购.md",
+        "page_key": "wiki/concepts/要约收购.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "分手费.md",
+        "page_key": "wiki/concepts/分手费.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "Rollover.md",
+        "page_key": "wiki/concepts/Rollover.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "design-order-v2.md",
+        "page_key": "wiki/sources/design-order-v2.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "prd-order-v2.md",
+        "page_key": "wiki/sources/prd-order-v2.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "meeting-arch-2026-04-10.md",
+        "page_key": "wiki/sources/meeting-arch-2026-04-10.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "order-service.md",
+        "page_key": "wiki/entities/order-service.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "trade-team.md",
+        "page_key": "wiki/entities/trade-team.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "张伟.md",
+        "page_key": "wiki/entities/张伟.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "payment-service.md",
+        "page_key": "wiki/entities/payment-service.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "inventory-service.md",
+        "page_key": "wiki/entities/inventory-service.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "幂等键（idempotency_key）.md",
+        "page_key": "wiki/concepts/幂等键（idempotency_key）.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "订单超时关单.md",
+        "page_key": "wiki/concepts/订单超时关单.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "支付回调重试.md",
+        "page_key": "wiki/concepts/支付回调重试.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "订单热点缓存.md",
+        "page_key": "wiki/concepts/订单热点缓存.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      },
+      {
+        "tool": "write_doc_file",
+        "filename": "预占库存.md",
+        "page_key": "wiki/concepts/预占库存.md",
+        "mode": "observe",
+        "outcome": "allowed",
+        "reason": "not_in_change_plan"
+      }
+    ]
+  }
 }

@@ -23,6 +23,8 @@ origin: conversation
 verified:
 - by: human:iamwangbao-163-com
   at: '2026-12-21T08:12:19Z'
+source_conversations: ['conversations/conv-发布-5.17.5版本-@command-windows-python-release.md']
+
 ---
 
 ## Background
@@ -45,3 +47,20 @@ verified:
 ## 关联
 
 实施与修复上下文见 `notes/2026-12-21-p0-p3-文档导入诚实性增强实施落地两处偏离原裁决p1-复用-inject-okf-frontmatterp2-只加.md`（P0 判据、allow_scan 同意令牌机制均在其中）。
+
+## empty_output 扫描件缺口处置已决策选 B：保持 fail-open 仅附加 convert_hint 提示语
+
+> 合并自蒸馏候选：empty_output 扫描件缺口处置已决策选 B：保持 fail-open 仅附加 convert_hint 提示语
+
+## 决策落定（2026-12-21，v5.17.5 发布会话）：选 B
+
+上文「处置选项」遗留的 A/B 决策已由用户定案：**方案 B**——保持 fail-open 现状，仅给 `empty_output` 路径附加提示语，不改既有行为。方案 A（empty_output 的 PDF 也走 scan gate）被否决：虽覆盖完整，但要改既有 fail-open 行为并同步改 `test_source_convert.py` 既有测试，且空文本 PDF 也可能是损坏文件而非扫描件。
+
+### 实施（提交 ccd79f6，位于 v5.17.5 tag 之后，属下一版本内容）
+
+- `codewiki/mcp/tools/source_ingest.py` 的 `_convert_to_markdown` empty_output 分支在 PDF 时于返回体附加 `convert_hint`——提示可能是扫描件、已按 fail-open 导入、依赖此源前建议先 OCR；非 PDF 保持原行为。
+- `tests/test_source_honesty.py` 新增 2 用例（PDF 带 hint / 非 PDF 无 hint），聚焦测试 25 passed，ruff 全过。
+
+### Rationale
+
+B 方案零行为变更，提示语即可满足「导入方知情」诉求，风险最小。本笔记标题中的「A/B 处置待决策」状态已终结，评审时可更新标题为已决策。

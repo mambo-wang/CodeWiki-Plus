@@ -21,7 +21,7 @@ generated:
   at: '2026-08-26 04:31:03+00:00'
 stale_after: '2027-02-22'
 author: mambo-wang
-source_conversations: ['conversations/conv-working_memory_content-The-following-is-the-existing-working-2-c11099.md']
+source_conversations: ['conversations/conv-working_memory_content-The-following-is-the-existing-working-2-c11099.md', 'conversations/conv-user_command-commands-codewiki-外部文档知识抽取-请导入外部文档并从中抽取结构化知识。采用-3f13c7.md']
 
 ---
 
@@ -62,3 +62,21 @@ distill_conversation(mode="submit") 连续三次 MCP 调用超时无响应，调
 ## 做法
 
 MCP 工具超时≠失败：先读目标文件验证实际内容（本仓用 view_repo_file / 直接读文件）再决定是否重试；不要凭超时信号直接重试，避免重复写入或误判。
+
+## MCP 调用超时≠服务端失败：ingest_source 大 PDF 转换超时后先查注册表与磁盘再决定重试
+
+> 合并自蒸馏候选：MCP 调用超时≠服务端失败：ingest_source 大 PDF 转换超时后先查注册表与磁盘再决定重试
+
+## 背景
+
+`ingest_source` 导入 4.15MB PDF（markitdown 转 Markdown）时 MCP 调用超时，当时磁盘上未见落盘文件，直觉判定「导入失败」并重试。
+
+## 教训
+
+客户端超时只代表「没等到响应」，不代表「服务端没执行」。本次第一次超时的调用实际已在服务端完成导入：注册表 12:07:48 已记录、注册名正确，随后磁盘核实 PDF 与 sidecar 均已落盘。大文件的格式转换耗时可能超过 MCP 超时阈值。
+
+## 正确做法
+
+1. `ingest_source` 超时后，先查 `source_registry.json` 注册时间戳与 `raw/sources/` 磁盘状态，确认首次调用是否已完成；
+2. 已完成则无需重试（重复导入闸门也会按内容判重拦截）；确认未完成再重试；
+3. 导入成功的判定以磁盘落盘 + `convert_status` 为准，不以单次调用返回为准。

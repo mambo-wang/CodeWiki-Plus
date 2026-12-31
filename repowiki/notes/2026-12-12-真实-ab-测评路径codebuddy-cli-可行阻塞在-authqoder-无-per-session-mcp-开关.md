@@ -6,7 +6,7 @@ metadata:
   date: 2026-12-12
   confidence_level: weak
   source_session: "58f39efb-b99e-8f90-acd1-f29e7cb9f145"
-  related_modules: ["eval-scaffold", "codebuddy-cli"]
+related_modules: ["eval-scaffold", "codebuddy-cli", "ingest_source", "query_wiki", "-y", "DeferExecuteTool"]
   severity: medium
   source_ref: "conversations/conv-在-D-repos-CodeWiki-Plus-仓库中搭建一套量化评估-codewiki-MCP-作用的实验脚手架。只新.md"
   scene: "评测与实验设计"
@@ -15,6 +15,7 @@ author: iamwangbao-163-com
 generated: { by: codewiki/5.17.4, at: 2026-12-12T11:28:05Z }
 stale_after: 2027-06-10
 origin: conversation
+source_conversations: ['conversations/conv-https-mp.weixin.qq.com-s-OXkUzyiaploUzVqly3simQ-分析文章里说的-Anth.md']
 
 ---
 
@@ -35,3 +36,15 @@ eval 脚手架用占位执行器验证通过后，调研「能否做真实 A/B �
 ## Rationale
 
 值得持久化：这是「评测脚手架 → 真实执行」的关键路径结论，后续接真实测评时直接按此实施，不必重新调研 CLI 能力矩阵。
+
+## CodeBuddy CLI 非交互调 MCP 实测：认证已通，-y 必需（acceptEdits 不够）
+
+> 合并自蒸馏候选：CodeBuddy CLI 非交互调 MCP 实测：认证已通，-y 必需（acceptEdits 不够）
+
+## 2026-12-22 实测更新（修正本笔记的 auth 阻塞点）
+
+本笔记记录的「`codebuddy -p` 返回 Authentication required」阻塞点**已过时**：2026-12-22 用 CodeBuddy CLI 2.191.3 非交互调用 codewiki MCP 实测，认证直接通过，全链路跑通（`ingest_source` 导入 4.15MB PDF 成功、sidecar 164KB 落盘，`query_wiki` check 模式检索命中 top_score 18.7）。
+
+新增实测坑：**非交互模式调 MCP 工具必须带 `-y`**——不带时工具调用被 `DeferExecuteTool` 拒绝，`--permission-mode acceptEdits` 不能替代。可用命令形态：`codebuddy -p -y --mcp-config <config.json> "<prompt>"。
+
+Delta：本节修正「阻塞在 auth」的结论（已解除），并补充 `-y` 必需参数；本笔记其余内容（Qoder 无 per-session MCP 开关、真实执行器设计）不受影响。

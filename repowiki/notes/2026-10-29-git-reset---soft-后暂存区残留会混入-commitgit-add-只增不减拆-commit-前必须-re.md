@@ -16,7 +16,7 @@ author: iamwangbao-163-com
 generated: { by: codewiki/5.16.4, at: 2026-10-29T09:09:22Z }
 stale_after: 2027-04-27
 origin: conversation
-source_conversations: ['conversations/conv-@command-windows-python-release-发布版本5.16.3.md', 'conversations/conv-command-message-open-code-review-delegate-command-message-co-22dfc9.md', 'conversations/conv-@command-windows-python-release-发布5.17.4版本.md']
+source_conversations: ['conversations/conv-@command-windows-python-release-发布版本5.16.3.md', 'conversations/conv-command-message-open-code-review-delegate-command-message-co-22dfc9.md', 'conversations/conv-@command-windows-python-release-发布5.17.4版本.md', 'conversations/conv-发布-5.17.5版本-@command-windows-python-release.md']
 
 ---
 
@@ -75,3 +75,19 @@ v5.17.4 bump 提交混入 6 文件（预期 3）——会话前暂存区遗留�
 **解法**：用目录级通配避开中文路径——`git restore --staged -- repowiki/tasks`（按目录整体 unstage），再重新 add 目标文件提交。本次拆两次才干净，每次拆分后 `git show --stat --oneline HEAD` 复核。
 
 **新增场景**：发布会话中后台 worker（记忆压缩/蒸馏）会持续写入 repowiki/ 产物，提交前要意识到这些文件可能已被 auto_stage 暂存。
+
+## 后台 worker 并发写期间提交会混入其产物：提交前 git status 逐文件核对 + 提交后 show --stat 验证文件数
+
+> 合并自蒸馏候选：后台 worker 并发写期间提交会混入其产物：提交前 git status 逐文件核对 + 提交后 show --stat 验证文件数
+
+## 新实例：后台 worker 并发写期间精确 add 仍混入（2026-12-21 v5.17.5 发布）
+
+方案 B 代码提交时只 `git add codewiki/mcp/tools/source_ingest.py tests/test_source_honesty.py` 两个文件，提交却显示 7 个文件——混入后台蒸馏/记忆压缩 worker 写的 repowiki 产物（蒸馏笔记 + 记忆压缩文件）。上文 2026-12-05 小节已提示「后台 worker 会持续写入 repowiki/ 产物」，本次实证了另一层：**此前会话遗留的 repowiki 产物已在暂存区**（git add 只增不减），精确 add 两个文件并不能保证提交只含这两个文件。
+
+### 解法
+
+`git reset --soft HEAD~1; git reset`（先退提交再清空暂存区）后精确重新 add 目标文件重提（ccd79f6，2 文件 53 行）。
+
+### 双检查点
+
+提交前 `git status --short` 逐文件核对暂存区 + 提交后立即 `git show <sha> --stat` 核对文件数与预期一致（本次预期 2 实际 7，当场发现）。有后台 worker 在跑时缺一不可——提交窗口内工作区还在被并发写入。

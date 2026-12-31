@@ -357,3 +357,31 @@ OCR 委托评审完成（2026-10-10，工作区 13 个可审文件，覆盖率 1
 ### 2026-10-26 10:26 #7ss1
 
 2026-10-26：ADR-0020 P1-3 代码 + 增量 Wiki 变更已提交并推送 develop（提交 d561097，rebase 到远程 5.16.3 之后；冲突仅 telemetry/log 追加区，按双方并集解决）。提交前 68 项聚焦测试全过，lint_wiki(stale_refs+stale_evidence) 0 issue，job=done。遗留：repowiki/wiki/reading-guide.md 被重生成成英文版（与中文产出闸门冲突），有意未纳入提交，留待定夺；另有 13 条 draft 笔记待确认。
+
+### 2026-10-28 19:38 #ow41
+
+## SessionEnd capture 长路径修复（2026-10-28）
+
+- **根因**：CodeBuddy IDE transcript 存储路径含 3 段 UUID，messages/<id>.json 达 261+ 字符，超 Windows 260 MAX_PATH；index.json（225 字符）可读而消息文件 stat 全失败 → `_try_expand_codebuddy_index` 展开为空 → capture 报「no usable turns」→ raw/ 始终为空。hook_capture.log 10-23 至 10-28 共 5 条记录证实。
+- **修复**：`codewiki/mcp/_ide_hook.py` 新增 `_win_long_path()` helper（Windows 下给绝对路径加 `\\?\` 前缀，UNC 转 `\\?\UNC\`，非 Windows no-op），在 `_load_transcript` 入口单点应用，下游 messages/ 拼接自动继承前缀。本仓即包源码仓，源头修所有 Windows 用户受益，不依赖用户机管理员权限。
+- **验证**：聚焦测试 40 passed（含 2 个新回归测试：`test_win_long_path_unit`、`test_expand_codebuddy_index_long_path`）；ruff check/format 干净；mypy 干净；真机验证——用真实 CodeBuddy 会话（index 232 字符、消息文件 269 字符）修复前必返 None，修复后成功展开 14 轮对话。
+- **未做**：方案 A（系统 LongPathsEnabled=1）未执行，作为用户本机可选缓解；改动未提交。
+
+### 2026-10-28 22:04 #m0ix
+
+## v5.16.5 发版完成（2026-10-28）
+
+- **发布内容**：MAX_PATH 修复（fix 5ce63ae）+ 版本 bump（82c2a02）+ CI retrigger 空 commit（c45b4cb），PR #45 合并，merge commit 9e53173，tag v5.16.5 打在 merge commit 上。
+- **PyPI**：uv publish 一次成功（TLS 干扰本次未复现，未走 curl.exe 绕法），5.16.5 双产物已核对（whl 1056171 / sdist 18299768）。
+- **新踩坑**：① CI「Collect changed Python files」步骤用 `github.event.pull_request.base.sha`，force-push 后 diff range 失效导致 Lint job 失败（不是 lint 本身问题）——绕法是补空 commit 重新触发；② 本地 ruff format --check 干净 ≠ CI 干净，CI 是对 changed files 跑的，本地需同口径验证；③ soft reset 重拆 commit 时 `git add` 不会移除已暂存项，必须显式 `git restore --staged` 排除文件。
+- **待办**：CI diff-range 对 force-push 脆弱是 workflow 缺陷，可考虑后续修（用 merge-base 或 PR 事件重算）。
+
+### 2026-10-30 11:01 #buiv
+
+## 技能 name 语言感知改造（2026-10-30，已实施未提交）
+
+- **定案**：ADR-0019 决策 3 修订——原前提「skill name 必须 ASCII slug」被实测推翻（codebuddy/trae 均可识别中文 frontmatter name）。目录名恒为 `codewiki-<kebab>` 不变（prune 口径/git 历史/文档引用的稳定锚点）；frontmatter `name` 语言感知：zh 用 `codewiki-<中文标题>`（如 `codewiki-初始化单仓Wiki工作区`），en 保持 `codewiki-<kebab>`；`get_prompt(name=...)` 调用块恒英文 kebab（MCP 标识符不本地化）；触发提示 `/<skill_name>` 跟随本地化 name。
+- **改动**：sync_skills.py 新增 `_localized_skill_name()` + docstring 修订；静态资产 SKILL.zh.md name 改中文（`codewiki-一键安装或升级CodeWiki并接线当前项目`）；ADR-0019 决策 3 加修订记录；test_sync_skills.py 5 处断言改写 + 2 个新测试；本仓三宿主技能文件已重生成（24 stubs × 3 hosts）。
+- **验证**：test_sync_skills + test_setup + test_i18n 共 65 passed / 1 skipped；ruff check/format 干净。
+- **行为变更**：zh 用户技能触发词从 `/codewiki-<kebab>` 变为 `/codewiki-<中文标题>`（无 CHANGELOG 文件，说明并入 ADR 修订记录）。
+- **待办**：改动未提交；qoder 宿主未实测中文 name（渐进策略，未验证宿主出问题再回退）。

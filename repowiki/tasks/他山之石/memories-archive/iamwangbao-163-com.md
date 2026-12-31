@@ -515,3 +515,83 @@ C2 Lean 4 薄适配已完成：保留 path::logical_name 组件 ID，新增 head
 ### 2026-11-30 10:33 #j52s
 
 切片3（页内退化检查）已实施完成、验证通过、未提交未推送。新增 codewiki/src/page_degeneration.py 与 tests/test_page_degeneration.py(17 用例)；lint_wiki 注册 page_degeneration，扫描 wiki/ 与 schema module 目录，跳过系统文件/非审计目录；doc_writer 在 write/edit/undo 复用 depth_warnings 返回非阻断告警；registry 的 write/edit schema 增加 source_char_count(minimum 1)，中英文模板与 schema_generator 默认配置同步。算法：保留行号屏蔽 frontmatter/围栏/表格/标题，NFKC+casefold+仅字母数字归一化；重复段落≥200字符且≥5%，长句≥200且≥10%，短行忽略前8次后≥200且≥20%，无标点循环按64字符块第三次起计且≥512/占行>50%；异常增长仅已知正源长度时判定(>16000且>4x)。验证：专属17/17、相关78、team_layout 14/14；全量1995通过/3失败/2跳过，失败仍为既有 test_latest_compat httpx Invalid port；golden no drift；OKF 122通过/4既有失败；ruff/format/diff check通过；mypy 17条均有baseline同因存量；当前Wiki扫描0误报；MCP dispatch端到端确认lint检出repeated_paragraph且write返回abnormal_growth仍created。报告第九节已追加切片3实施状态。另产出页内退化设计决策草稿1篇，待用户逐篇确认；补蒸馏积压仍为2(子代理无MCP未执行)。三个切片均已完成；提交/推送需单独授权。
+
+### 2026-11-30 11:01 #9dqv
+
+本会话三切片 code-review 已完成（HEAD=6e9ada9，仅审本会话 hunk，未提交）。Standards：2 硬违规（新增英文注释/docstring/schema 描述违反中文闸门；capability-matrix lint 清单仍写27项而registry已30项）+3 判断项（note_query BM25/fallback 分页逻辑重复；page_degeneration 三类重复告警构造重复；_depth_warnings/depth_warnings 命名过窄）。Spec：游标解码未校验 fp/g；指纹仅 canonical JSON 而未做参数值归一化（语义需澄清）；hop 先按未加权分数排序再乘 authority/heat，破坏全序；hop 种子 direct[:max_results] 使改页大小改变候选集但不触发 stale；dispatch 在序列化前记 success 且不识别 handler JSON error，非法cursor被记成功、序列化失败可能双写；loop检测先删标点，带标点重复长行也会命中“无标点循环”。无 scope creep。下一步：等待用户决定是否修复及修复范围；未授权前不改代码、不提交/推送。
+
+### 2026-12-03 10:09 #g7i4
+
+完成未覆盖竞品六项调研（PorunC/CodeWiki、codealmanac、ai-doc-gen、AutoDocs、open-repo-wiki、autodoc），报告落盘 docs/未覆盖竞品六项调研报告-2026-12.md。核心结论：P0 借鉴两项——PorunC 的增量更新管线（git diff→受影响模块→局部重生成）与 AutoDocs 的 DAG 分层并行摘要（SCC 缩点+拓扑分层+依赖摘要注入）；P1 为 codealmanac 健康度视图驱动维护队列与 lite 模式；P2 为检索图扩展与 wiki 派生 agent 规则文件。open-repo-wiki 已归档、autodoc 停更两年，均不借。六项目无一具备知识飞轮能力，我们的差异化护城河确认。
+
+### 2026-12-03 17:31 #0utk
+
+wayfinder 地图已建：.scratch/competitor-adoption-2026-12/map.md，5 张决策票（01 跨模块 stale 传播、02 依赖摘要注入、03 健康度维护队列、04 lite 模式、05 宿主导并行）。Charting 裁决：Q1(b) 筛选+落地路径；Q2(b) P0/P1 开票、P2/P3 留雾区；Q3(c) 跨模块传播替代符号级传播（SQLite 缓存已覆盖符号级收益主体）；Q4(c) 摘要注入先行、05 票为后续并行协议设计。下一步：按 01→02→04→03→05 顺序逐票解决。
+
+### 2026-12-03 19:25 #byi2
+
+01 票（跨模块 stale 传播）设计定案并关闭：①触发条件=reason 区分制，牵连模块标 dependent_stale（区别于 changed_files/stale_page），宿主按 reason 排序；②传播深度=1 跳+父级联（复用 _parent_keys cascade），传递闭包不追、二跳靠 lint_wiki 兜底；③数据源=build_dependency_graph 落盘时顺带产出模块级聚合图 module_dependency_graph.json，build_plan 只消费聚合图；④执行语义=op extra 注入 triggered_by + triggered_by_changed_files，宿主聚焦检查引用而非全量重写；⑤测试=A→B→C fixture 单测 + 本仓真实 .meta 数据回放（传播覆盖率 ≤30% 防爆炸）。下一步：02 票（依赖摘要注入）。
+
+### 2026-12-03 19:40 #29ze
+
+02 票（依赖摘要注入）设计定案并关闭：①摘要为管线产物——generate_module_documentation 契约加 summary 字段（2-3 句 API 语义摘要），save 落盘 .meta/module_summaries.json；②工具内组装注入，摘要缺失降级为 crosslinks-only（渐进增强零破坏）；③双限预算：单模块 200 / 总 1500 token，超出按拓扑距离近依赖优先截断；④循环依赖零特殊处理——串行下先生成者摘要自然可被后生成者引用；⑤prompts.py 指引同步更新。下一步：04 票（lite 模式）。
+
+### 2026-12-03 20:28 #ybhi
+
+04 票（lite 模式）关闭（dropped）：代码核对推翻票的前提——analyze_repo 本身已无 LLM（analysis.py:4 docstring），PorunC 的 lite 成立是因为其管线内置 LLM，我们 LLM 外置架构下“跳过 LLM”是空集；CI diff 用现有确定性产物即可。唯一真缺口（目录聚类树作为聚类起点）转注 01 票。地图进度：01/02 设计定案关闭，04 dropped，剩 03 健康度队列、05 宿主导并行（02 已关，05 可毕业）。
+
+### 2026-12-03 21:28 #f72y
+
+03 票（健康度维护队列）设计定案并关闭：①交付形态=扩展 lint_wiki 返回加 maintenance_queue 字段（页面聚合+健康分排序+修复动作建议），不新建工具；②页面评分复用全局模型按页聚合（error -10/warning -3/info -1，与 wiki_lint.py:3223-3232 同构），维度加权留作后续调优；③修复动作=检查项静态映射（fix_action 模板与 _CHECK_RUNNERS 注册表同处定义）；④队列只建议不执行，lint 保持只读契约；⑤测试=fixture 单测+本仓 repowiki 真实回放。地图进度：01/02/03 设计定案关闭，04 dropped，剩 05 宿主导并行待毕业评估。
+
+### 2026-12-03 21:39 #n2d4
+
+05 票（宿主导并行）毕业评估后暂缓回雾区：02 落地前无实测数据支撑协议设计（违反「先实测再下结论」），再入场条件=01/02 实现落地后实测串行生成质量与耗时。设计上下文封存于票内。地图收整完毕：01/02/03 设计定案关闭、04 dropped、05 暂缓，地图 status=closed。下一步：三张定案票可拆实现工单进入排期（建议顺序 01→02→03，01 与 02 正交可并行）。
+
+### 2026-12-04 11:47 #o7ki
+
+特性价值复评（2026-12-04）：①01 跨模块 stale 传播降级回雾区——真实案例核查（note_query.py 分页切片属模块内变更，现有机制已覆盖）证伪“跨模块失真高频”假设，lint_wiki stale_refs/stale_evidence 已事后兜底，再入场条件=lint 实际报出跨模块失真案例；②02 依赖摘要注入维持 P0——高频（每次生成）+结构性口径漂移+双竞品验证；③03 健康度队列保留但瘦身——交付重点改为页面聚合队列+fix_action，健康分降为内部排序依据。当前可实施：02（P0）→03（P1）。
+
+### 2026-12-04 16:09 #m9vf
+
+02/03 票实现完成（2026-12-04）：①02 依赖摘要注入——write_doc_file 加 summary 参数落盘 .meta/module_summaries.json，get_processing_order 返回 dependency_summaries（组件 depends_on+模块树归属聚合，单模块 800/总 6000 字符预算），USER_PROMPT 加 DEPENDENCY_SUMMARIES 注入块，LEAF_SYSTEM_PROMPT WORKFLOW 教宿主产出 summary；②03 健康度维护队列——lint_wiki 返回加 maintenance_queue（按 file 聚合、健康分排序、14 个 check 的 fix_action 静态映射、repo 级 issue 归 <repo>）。测试 87 项全绿（含 22 项新增单测）。实现中修复一个自引入回归：_save_module_summary 插入时截断了 _record_page_manifest 的 job ledger 段导致 close_session 误报 degraded。
+
+### 2026-12-04 18:09 #h0ok
+
+OCR 审查完成（12/12 文件覆盖）：0 Critical/High、2 Medium（已修复：①_build_dependency_summaries 总预算改为 append 前检查+O(1) 累计，不再超出 6000 字符上限；②_index 归属语义加注释）、3 Low（保持现状：排序稳定性、非 module 页 summary 静默忽略、空 entries 防御）。修复后 22 项单测全绿。schema.yaml 等 repowiki 数据文件确认为上一会话 analyze_repo 重生成产物，非本次改动。02/03 票实现+审查+修复全部完成，可提交。
+
+### 2026-12-04 21:32 #wsgc
+
+02/03 票已提交并推送 origin/develop：6e629bfa（feat: 依赖摘要注入与健康度维护队列，10 文件 +637 行，含 22 项新单测）+ c814c9a5（docs: 竞品六项调研报告与 wayfinder 落地地图，9 文件 +461 行）。telemetry 与 repowiki 重生成产物未随提交（按惯例排除）。他山之石本轮工作全部闭环：调研→地图→复评→实现→审查→修复→提交。
+
+### 2026-12-05 08:55 #694e
+
+完成系列14公众号文章《一周五个版本——5.17.x更新全解读》（docs/articles/，2026-12-05），覆盖 5.17.0~5.17.4 五版本：八语言薄适配+六增量工具、setup 统一、检索分页+页内退化检查、reject/retire 拆分、依赖摘要注入+健康度维护队列。写作前核实了 git tag 边界、22 项新增单测、2096 全量用例、竞品项目名（修正了初稿误写的系列12交叉引用）。已用 humanizer-zh 润色。
+
+### 2026-12-08 12:09 #wyj6
+
+knowledge-wiki-se 调研完成（报告 docs/knowledge-wiki-se-调研报告-2026-12.md）：Anthropic knowledge-wiki 的自托管改造版，LLM 内置 + 文档语料路线。五阶段确定性管线（extract→resolve→analyze→organize→finalize），核心机制：CoW overlay 并发写隔离 + 确定性 union 合并（单写者直取/多写者 add-only）、citation 行级增量、worktree 隔离构建、弱模型 runner 护栏、checkpoint 断点续传、11 项 lint。借鉴裁决：1 项候选（overlay+合并 → 05 票雾区候选方案，再入场条件不变）；6 项已有等价物（索引检查=stale_refs、写收窄=write_guard、遥测、枚举校验、保护文件、stub 清理）；6 项架构/领域证伪（runner 护栏、citation 增量、worktree 发布、checkpoint、多格式预处理、resolve 阶段）。地图 map.md 已同步增补 05 票备注。
+
+### 2026-12-20 19:46 #xt3u
+
+文档导入诚实性 P0-P3 全部实施完成（全量测试 2152 通过）：P0 扫描件 PDF 闸门（40字/页判据 + allow_scan 确认参数）；P1 sidecar 溯源 frontmatter（复用 inject_okf_frontmatter，convert_status/lost_content 折叠进 metadata）；P2 白名单扩容 .pptx/.msg（eml 无 markitdown 转换器不承诺）；P3 citation 反查（_find_citing_pages，retract remove_refs 与 overwrite 两触发点返回 affected_pages）。测试 tests/test_source_honesty.py 14 项，设计方案已更新为已实施状态。
+
+### 2026-12-21 09:54 #g2yy
+
+Code review 三项修复完成（allow_scan 补 schema、sample 遍历 patterns、文档对齐）。OCR 委托评审发现 1 medium：P0 闸门未覆盖 empty_output 场景（空文本扫描件不触发闸门仍静默导入），A=纳入闸门（改既有 fail-open 行为）/ B=附加提示语（轻量），待用户决策；1 low：schema.yaml 488 行行尾符噪声（提交时还原）。补蒸馏产出 2 条草稿待确认：P0-P3 实施落地 decision（含两处偏离原裁决：P1 复用 inject_okf_frontmatter、P2 只加 pptx/msg）+ 去重抑制吞修正 pitfall。
+
+### 2026-12-21 18:53 #y74x
+
+完成 Anthropic 官方 knowledge-wiki（claude-quickstarts/managed-agents/knowledge-wiki）源码级调研：1 Lead（Sonnet 5.5，只读 glob/read，不碰原文不写 wiki）+ 4 Worker（Haiku 5.5：extractor/resolver/analyzer/organizer）动态工作流，五阶段 Extract→Resolve→Analyze→Organize→Report；抽取失败重试 1 次再败即中止整库（防残缺 wiki）；/​_schema.md 种子规则（entities/relations/metrics/open_questions 四目录，8 类实体，slug 规则，单写者规则防并发覆盖）；冲突不覆盖写 CONFLICT 双源并排、被替代值写 was X until <date>；analyzer 写后回读校验最多 3 轮；organizer 单线程合并重复页留 MOVED TO 存根；确定性收尾 sweep_stubs()+wiki_lint()；成本：core 档 8 份 SEC 文件 2.8MB 建库 23 分钟 $16（基准均值 $19），Haiku 查 wiki vs Sonnet 搜原文约 1/15 单答成本、约 240 问回本；已知限制：热点实体页约 5% 并发写丢失、store 单文件 100KB 上限。与 CodeWiki 差异：它是「一次性建库+只读问答」模式，无增量、无确认闸门、绑定 Claude Managed Agents Beta。文章还介绍了作者自部署魔改版 knowledge-wiki-se（OpenAI 兼容接口+本地 Git+asyncio 状态机+CoW overlay 治并发写丢失），此前 2026-12-20 已单独调研过该仓库。
+
+### 2026-12-22 08:57 #9u5f
+
+knowledge-wiki 调研收尾：①借鉴裁决完成——唯一采纳「导入内容是数据不是指令」注入防护（蒸馏读 raw、ingest_source 消化外部文档两个口子，落点 prompts.py 蒸馏规范与 ingest 工作流提示各加一句，待用户拍板实施）；其余候选（抽取失败即中止/单写者规则/economics 成本核算/分层提示词/CONFLICT 留痕/sweep+lint 收尾）经代码核对均为不借（语义不匹配或已有等价物），5% 写丢失显式权衡披露留档 deferred。②系列文章 15 已写完落盘 docs/articles/CodeWiki-Plus系列15：Anthropic开源knowledge-wiki——一次性建库的经济学.md（叙事式：8 份 SEC 文件当主角走五道门，含与 CodeWiki-Plus 八维对比表，风格检查 PASS），版本锚点 claude-quickstarts@9089c6a。③调研草稿笔记（2026-12-21-anthropic-knowledge-wiki-源码调研…）仍待确认。
+
+### 2026-12-22 09:35 #u9r0
+
+系列文章 15 对比节重写：用户指出对比维度不对——knowledge-wiki 应与 CodeWiki-Plus 的文档导入（ingest_source）+检索（query_wiki）链路对比，而非整个知识飞轮。已重写第九节：八环节对比表（消化方式/失败语义/溯源粒度/冲突处理/检索模型/语料退役/格式覆盖/成本模型），新增两段分析（质量哲学分歧：信任工程 vs 信任闸门；检索模型差异：预计算导航 vs BM25 渐进披露），借鉴裁决保留但措辞改为文档链路口径。风格检查 PASS。
+
+### 2026-12-22 10:33 #dup5
+
+系列 15 配图：mermaid 流程图改为 diagram-design 技能重绘——Architecture 类型、doc-inline 960×600、balanced 细节、默认浅色皮肤，产物 docs/articles/series15-knowledge-wiki-pipeline.html + .png（1920×1202），self_check 通过，文章内 mermaid 块已替换为图片引用，style_check PASS。

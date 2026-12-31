@@ -1,0 +1,200 @@
+{
+  "status": "completed",
+  "total": 8,
+  "succeeded": 8,
+  "failed": 0,
+  "results": [
+    {
+      "index": 0,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "ingested",
+        "name": "8k_merger_announcement",
+        "source_type": "txt",
+        "stored_at": "raw\\sources\\8k_merger_announcement.txt",
+        "description": "Squarespace 8-K: Permira merger agreement announcement, 2024-05-13, $44.00 per share",
+        "version": "",
+        "derived_text": null,
+        "convert_error": null,
+        "convert_hint": null,
+        "affected_pages": [],
+        "affected_pages_note": ""
+      }
+    },
+    {
+      "index": 1,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "version_sibling",
+        "name": "8k_amended_agreement",
+        "existing_name": "8k_merger_announcement",
+        "similarity_score": 0.4468,
+        "confidence": "low",
+        "shared_headings": [],
+        "existing": {
+          "path": "raw\\sources\\8k_merger_announcement.txt",
+          "original_path": "D:\\repos\\claude-quickstarts\\managed-agents\\knowledge-wiki\\data_room\\docs\\8k_merger_announcement.txt",
+          "imported_at": "2026-12-22T16:56:23.357707",
+          "description": "Squarespace 8-K: Permira merger agreement announcement, 2024-05-13, $44.00 per share"
+        },
+        "requires_user_confirmation": true,
+        "user_options": [
+          "supersede (recommended): after the user agrees, retract_source(name='8k_merger_announcement', mode='remove_refs') to retire the old edition, then re-import under a stable name without a version number",
+          "keep_both: only if the user confirms this is a genuinely separate document, re-run with allow_sibling=true",
+          "cancel: drop this import"
+        ],
+        "message": "Content resembles the already-registered source '8k_merger_announcement' (similarity 0.45, 0 shared headings). This may be a revised edition imported under a new name (raw\\sources\\8k_merger_announcement.txt, imported 2026-12-22T16:56:23.357707). Nothing was stored. ASK THE USER whether to supersede the old edition or keep both."
+      }
+    },
+    {
+      "index": 2,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "version_sibling",
+        "name": "8k_closing",
+        "existing_name": "8k_merger_announcement",
+        "similarity_score": 0.4167,
+        "confidence": "low",
+        "shared_headings": [],
+        "existing": {
+          "path": "raw\\sources\\8k_merger_announcement.txt",
+          "original_path": "D:\\repos\\claude-quickstarts\\managed-agents\\knowledge-wiki\\data_room\\docs\\8k_merger_announcement.txt",
+          "imported_at": "2026-12-22T16:56:23.357707",
+          "description": "Squarespace 8-K: Permira merger agreement announcement, 2024-05-13, $44.00 per share"
+        },
+        "requires_user_confirmation": true,
+        "user_options": [
+          "supersede (recommended): after the user agrees, retract_source(name='8k_merger_announcement', mode='remove_refs') to retire the old edition, then re-import under a stable name without a version number",
+          "keep_both: only if the user confirms this is a genuinely separate document, re-run with allow_sibling=true",
+          "cancel: drop this import"
+        ],
+        "message": "Content resembles the already-registered source '8k_merger_announcement' (similarity 0.42, 0 shared headings). This may be a revised edition imported under a new name (raw\\sources\\8k_merger_announcement.txt, imported 2026-12-22T16:56:23.357707). Nothing was stored. ASK THE USER whether to supersede the old edition or keep both."
+      }
+    },
+    {
+      "index": 3,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "ingested",
+        "name": "10k_fy2022",
+        "source_type": "txt",
+        "stored_at": "raw\\sources\\10k_fy2022.txt",
+        "description": "Squarespace 10-K annual report FY2022",
+        "version": "",
+        "derived_text": null,
+        "convert_error": null,
+        "convert_hint": null,
+        "affected_pages": [],
+        "affected_pages_note": ""
+      }
+    },
+    {
+      "index": 4,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "version_sibling",
+        "name": "10k_fy2023",
+        "existing_name": "8k_merger_announcement",
+        "similarity_score": 0.3333,
+        "confidence": "low",
+        "shared_headings": [],
+        "existing": {
+          "path": "raw\\sources\\8k_merger_announcement.txt",
+          "original_path": "D:\\repos\\claude-quickstarts\\managed-agents\\knowledge-wiki\\data_room\\docs\\8k_merger_announcement.txt",
+          "imported_at": "2026-12-22T16:56:23.357707",
+          "description": "Squarespace 8-K: Permira merger agreement announcement, 2024-05-13, $44.00 per share"
+        },
+        "requires_user_confirmation": true,
+        "user_options": [
+          "supersede (recommended): after the user agrees, retract_source(name='8k_merger_announcement', mode='remove_refs') to retire the old edition, then re-import under a stable name without a version number",
+          "keep_both: only if the user confirms this is a genuinely separate document, re-run with allow_sibling=true",
+          "cancel: drop this import"
+        ],
+        "message": "Content resembles the already-registered source '8k_merger_announcement' (similarity 0.33, 0 shared headings). This may be a revised edition imported under a new name (raw\\sources\\8k_merger_announcement.txt, imported 2026-12-22T16:56:23.357707). Nothing was stored. ASK THE USER whether to supersede the old edition or keep both."
+      }
+    },
+    {
+      "index": 5,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "version_sibling",
+        "name": "10q_q1_2024",
+        "existing_name": "10k_fy2022",
+        "similarity_score": 0.3559,
+        "confidence": "low",
+        "shared_headings": [],
+        "existing": {
+          "path": "raw\\sources\\10k_fy2022.txt",
+          "original_path": "D:\\repos\\claude-quickstarts\\managed-agents\\knowledge-wiki\\data_room\\docs\\10k_fy2022.txt",
+          "imported_at": "2026-12-22T16:56:36.748185",
+          "description": "Squarespace 10-K annual report FY2022"
+        },
+        "requires_user_confirmation": true,
+        "user_options": [
+          "supersede (recommended): after the user agrees, retract_source(name='10k_fy2022', mode='remove_refs') to retire the old edition, then re-import under a stable name without a version number",
+          "keep_both: only if the user confirms this is a genuinely separate document, re-run with allow_sibling=true",
+          "cancel: drop this import"
+        ],
+        "message": "Content resembles the already-registered source '10k_fy2022' (similarity 0.36, 0 shared headings). This may be a revised edition imported under a new name (raw\\sources\\10k_fy2022.txt, imported 2026-12-22T16:56:36.748185). Nothing was stored. ASK THE USER whether to supersede the old edition or keep both."
+      }
+    },
+    {
+      "index": 6,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "version_sibling",
+        "name": "def14a_2024",
+        "existing_name": "10k_fy2022",
+        "similarity_score": 0.3226,
+        "confidence": "low",
+        "shared_headings": [],
+        "existing": {
+          "path": "raw\\sources\\10k_fy2022.txt",
+          "original_path": "D:\\repos\\claude-quickstarts\\managed-agents\\knowledge-wiki\\data_room\\docs\\10k_fy2022.txt",
+          "imported_at": "2026-12-22T16:56:36.748185",
+          "description": "Squarespace 10-K annual report FY2022"
+        },
+        "requires_user_confirmation": true,
+        "user_options": [
+          "supersede (recommended): after the user agrees, retract_source(name='10k_fy2022', mode='remove_refs') to retire the old edition, then re-import under a stable name without a version number",
+          "keep_both: only if the user confirms this is a genuinely separate document, re-run with allow_sibling=true",
+          "cancel: drop this import"
+        ],
+        "message": "Content resembles the already-registered source '10k_fy2022' (similarity 0.32, 0 shared headings). This may be a revised edition imported under a new name (raw\\sources\\10k_fy2022.txt, imported 2026-12-22T16:56:36.748185). Nothing was stored. ASK THE USER whether to supersede the old edition or keep both."
+      }
+    },
+    {
+      "index": 7,
+      "kind": "source",
+      "status": "ok",
+      "detail": {
+        "status": "version_sibling",
+        "name": "defm14a_merger_proxy",
+        "existing_name": "8k_merger_announcement",
+        "similarity_score": 0.38,
+        "confidence": "low",
+        "shared_headings": [],
+        "existing": {
+          "path": "raw\\sources\\8k_merger_announcement.txt",
+          "original_path": "D:\\repos\\claude-quickstarts\\managed-agents\\knowledge-wiki\\data_room\\docs\\8k_merger_announcement.txt",
+          "imported_at": "2026-12-22T16:56:23.357707",
+          "description": "Squarespace 8-K: Permira merger agreement announcement, 2024-05-13, $44.00 per share"
+        },
+        "requires_user_confirmation": true,
+        "user_options": [
+          "supersede (recommended): after the user agrees, retract_source(name='8k_merger_announcement', mode='remove_refs') to retire the old edition, then re-import under a stable name without a version number",
+          "keep_both: only if the user confirms this is a genuinely separate document, re-run with allow_sibling=true",
+          "cancel: drop this import"
+        ],
+        "message": "Content resembles the already-registered source '8k_merger_announcement' (similarity 0.38, 0 shared headings). This may be a revised edition imported under a new name (raw\\sources\\8k_merger_announcement.txt, imported 2026-12-22T16:56:23.357707). Nothing was stored. ASK THE USER whether to supersede the old edition or keep both."
+      }
+    }
+  ]
+}

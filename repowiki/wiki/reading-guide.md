@@ -1,7 +1,7 @@
 ---
 type: Concept
 title: "阅读指南"
-generated: { by: codewiki/reading_guide.py, at: 2026-12-21T00:53:37Z }
+generated: { by: codewiki/reading_guide.py, at: 2026-12-22T11:23:01Z }
 stale_after: 2099-12-31
 description: "> 基于 PageRank 依赖分析自动生成。排名越靠前的组件被越多模块依赖，建议优先阅读。"
 ---

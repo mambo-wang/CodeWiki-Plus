@@ -743,6 +743,366 @@
       "repo": "CodeWiki-Plus",
       "producer": "codewiki/5.17.3",
       "written_at": "2026-12-02T06:26:56Z"
+    },
+    "wiki/sources/前线共创，双向赋能：FDE 模式行业观察与实践.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:37:12Z"
+    },
+    "wiki/concepts/FDE.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:37:37Z"
+    },
+    "wiki/entities/Palantir.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:38:06Z"
+    },
+    "wiki/concepts/Echo与Delta.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:38:39Z"
+    },
+    "wiki/concepts/双向蒸馏.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:38:52Z"
+    },
+    "wiki/concepts/本体层.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:39:37Z"
+    },
+    "wiki/concepts/Skill与连接器.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:39:59Z"
+    },
+    "wiki/concepts/80-95-99规律.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:40:14Z"
+    },
+    "wiki/concepts/FDPM.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:40:25Z"
+    },
+    "wiki/entities/腾讯云ADP.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:40:59Z"
+    },
+    "wiki/entities/CodeBuddy-WorkBuddy.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:41:19Z"
+    },
+    "wiki/entities/LearnBuddy.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:41:30Z"
+    },
+    "wiki/concepts/Land-and-Expand.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:41:56Z"
+    },
+    "wiki/concepts/Bootcamp模式.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:42:06Z"
+    },
+    "wiki/concepts/FDE成熟度模型.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:42:16Z"
+    },
+    "wiki/concepts/MaaS.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:42:26Z"
+    },
+    "wiki/entities/Bob-McGrew.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:42:57Z"
+    },
+    "wiki/entities/OpenAI-Deployment-Company.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:43:07Z"
+    },
+    "wiki/concepts/本体层缺失恶性循环.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T04:43:20Z"
+    },
+    "wiki/sources/squarespace-permira-merger-8k-series.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:02:13Z"
+    },
+    "wiki/entities/Squarespace.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:02:41Z"
+    },
+    "wiki/entities/Permira.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:03:07Z"
+    },
+    "wiki/entities/Anthony-Casalena.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:03:42Z"
+    },
+    "wiki/entities/特别委员会.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:04:07Z"
+    },
+    "wiki/concepts/要约收购.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:04:30Z"
+    },
+    "wiki/concepts/分手费.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:04:52Z"
+    },
+    "wiki/concepts/Rollover.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T09:05:14Z"
+    },
+    "wiki/sources/design-order-v2.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:18:11Z"
+    },
+    "wiki/sources/prd-order-v2.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:18:31Z"
+    },
+    "wiki/sources/meeting-arch-2026-04-10.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:18:58Z"
+    },
+    "wiki/entities/order-service.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:19:42Z"
+    },
+    "wiki/entities/trade-team.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:19:57Z"
+    },
+    "wiki/entities/张伟.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:20:14Z"
+    },
+    "wiki/entities/payment-service.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:20:30Z"
+    },
+    "wiki/entities/inventory-service.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:20:48Z"
+    },
+    "wiki/concepts/幂等键（idempotency_key）.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:21:08Z"
+    },
+    "wiki/concepts/订单超时关单.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:21:29Z"
+    },
+    "wiki/concepts/支付回调重试.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:21:50Z"
+    },
+    "wiki/concepts/订单热点缓存.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:22:09Z"
+    },
+    "wiki/concepts/预占库存.md": {
+      "git_head": "cd96545c728e4f019d4a9ddc13bf884cac4ad871",
+      "components": [],
+      "files": [],
+      "source_fingerprint": null,
+      "repo": "CodeWiki-Plus",
+      "producer": "codewiki/5.17.5",
+      "written_at": "2026-12-22T11:22:25Z"
     }
   }
 }

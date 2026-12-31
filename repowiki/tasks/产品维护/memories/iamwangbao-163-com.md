@@ -6,59 +6,33 @@
 
 **Windows 闪窗修复：** 根因是 IDE 无控制台拉起 MCP server，git 子进程新分配控制台闪现。git_sync.py windows_creationflags()（CREATE_NO_WINDOW|CREATE_NEW_PROCESS_GROUP）覆盖 run_git_bounded 及 4 处调用；需重启 MCP server 生效。
 
-**ingest_source 格式机制（ADR-0018）：** 官方口径 PDF/MD/DOCX/HTML/XLSX；_CONVERTIBLE_SUFFIXES={.pdf,.docx,.xlsx}（pptx/epub 未验证不承诺）。markitdown sidecar：原始文件无条件保留；一次性转换、版本去重门前纯内存完成，存 raw/sources/<name>.converted.md；[convert] 未装 fail-open；convert_error 三分类；sidecar 随 auto_push 入库；跨格式 version_sibling 门基于转换文本指纹；retract 把 sidecar 一并移 .trash。
+**SessionEnd capture 长路径修复（2026-10-28）：** CodeBuddy transcript 路径含 3 段 UUID，messages/<id>.json 达 261+ 字符超 Windows MAX_PATH，stat 全失败 → capture 报「no usable turns」→ raw/ 始终为空。修复：_ide_hook.py 新增 _win_long_path()（Windows 加 \\?\ 前缀），在 _load_transcript 入口单点应用。验证：聚焦测试 40 passed + 真机 14 轮对话展开成功；LongPathsEnabled=1 留作可选缓解。
+
+**v5.16.5 发版（2026-10-28）：** MAX_PATH 修复 + bump + CI retrigger 空 commit，PR #45 合并；uv publish 一次成功，PyPI 双产物已核对。新踩坑：① CI changed-files 用 PR base.sha，force-push 后 diff range 失效致 Lint job 假失败——绕法补空 commit 重触发；② 本地 ruff format --check 干净 ≠ CI 干净（CI 只对 changed files 跑）；③ soft reset 重拆 commit 时 git add 不移除已暂存项，须显式 git restore --staged。待办：CI diff-range 对 force-push 脆弱，可考虑用 merge-base 修。
+
+**ingest_source 格式机制（ADR-0018）：** 官方口径 PDF/MD/DOCX/HTML/XLSX；_CONVERTIBLE_SUFFIXES={.pdf,.docx,.xlsx}。markitdown sidecar：原始文件无条件保留；一次性转换纯内存完成，存 raw/sources/<name>.converted.md；[convert] 未装 fail-open；sidecar 随 auto_push 入库；跨格式 version_sibling 门基于转换文本指纹；retract 把 sidecar 一并移 .trash。
 
 **任务管理接线修复（2026-09-29）：** init-wiki/init-workspace 答「否」失效根因是命令薄壳不注入开关参数。定案维持 opt-out，双通道修复：薄壳 _SWITCH_HINTS/_switch_block 映射指引 + 渲染正文用户意愿闸门句；sync-commands 升为必做。
 
-**Qoder CN 适配（2026-09-30/10-05）：** ① SessionStart 弹框按宿主分支——.qoder 走 AskUserQuestion（最近 3 个 active 任务 + 跳过，其余写正文由「其他」承接），其他宿主保持 ask_followup_question 一框列全；② .index.json 损坏/为空回退扫 tasks/*/task.md frontmatter；③ Qoder CN 读项目级 .qoder/，install-hooks --ide qoder 装一次全版本受益。
+**Qoder CN 适配（2026-09-30/10-05）：** ① SessionStart 弹框按宿主分支——.qoder 走 AskUserQuestion（最近 3 个 active 任务 + 跳过），其他宿主保持 ask_followup_question 一框列全；② .index.json 损坏/为空回退扫 tasks/*/task.md frontmatter；③ Qoder CN 读项目级 .qoder/，install-hooks --ide qoder 装一次全版本受益。
 
-**hook 解释器口径（2026-10-08）：** 三个 hook 命令固定 python3 X || python X 双解释器回退；安全前提是 hook 脚本 fail-open 恒返回 0。踩坑：常量从 f-string 改普通字符串误留 {{ide}}}}，.format() 还原为字面花括号 → 正则失配 13 条测试失败。
+**hook 解释器口径（2026-10-08）：** 三个 hook 命令固定 python3 X || python X 双解释器回退；安全前提是 hook 脚本 fail-open 恒返回 0。踩坑：常量误留 {{ide}}}} 字面花括号 → 正则失配 13 条测试失败。
 
-**get_prompt 工作流名修复（2026-10-03）：** _WORKFLOW_PROMPTS 提为 prompts.py 模块级唯一真源；handle_get_prompt 接 name 别名 + kebab/camel 写法，prompt_type enum 自动生成；工作流分支平铺参数全量转发（修掉静默丢弃 Medium 缺陷）。已提交 develop 并推送（81c5004）。
+**get_prompt 工作流名修复（2026-10-03）：** _WORKFLOW_PROMPTS 提为 prompts.py 唯一真源；handle_get_prompt 接 name 别名 + kebab/camel 写法；工作流分支平铺参数全量转发（修掉静默丢弃缺陷）。已推送（81c5004）。
 
-**user_id 漂移修复（2026-10-10）：** 身份链 CODEWIKI_USER > 仓库本地钉 repowiki/.meta/user_id（gitignored）> git user.email > user.name > 机器缓存 > os.getlogin() > local；只有 git 当场验证过的身份允许写钉/写缓存；读钉净化防路径分隔符；6 处调用点全传 output_dir。Administrator 分片 7 条经 locked_rmw 并入正主后删文件（备份 .scratch/）；%USERPROFILE%/.codewiki_user_id 备份后删。同机双身份机理：_USER_ID_CACHE_PATH 在 import 期由 APPDATA or expanduser(~) 定死（config.py:220）。四格均 iamwangbao-163-com。
+**user_id 漂移修复（2026-10-10）：** 身份链 CODEWIKI_USER > 仓库本地钉 repowiki/.meta/user_id > git user.email > user.name > 机器缓存 > os.getlogin() > local；只有 git 当场验证过的身份允许写钉/写缓存。Administrator 分片 7 条经 locked_rmw 并入正主后删文件。同机双身份机理：_USER_ID_CACHE_PATH 在 import 期定死（config.py:220）。
 
-**记忆压缩机制（2026-09-09/10-10）：** red 档不内联待压正文，携 compaction_action 轻指令，异步子代理 prepare→写摘要→submit，直写无需确认（archive 可回溯）。两缺陷已修：submit 前置标题与 existing_summary 自带标题重复→submit 分支净化；摘要正文含三级子标题被当条目切走→配方补「摘要正文不得含二/三级标题行」。死重遗留（待批准）：entry_sort_key（store.py:327）把无时间戳条目排最后，_split_compaction 只从最旧端取，无日期条目永落 keep 窗口；分片卡 27391B > 24576B，每追加一条即触发只能吞 1 条的压缩抖动。待批准：（一）无日期条目优先 compress；（二）一次性归档死重块。
+**记忆压缩机制与派发修复（2026-09-09~10-12）：** red 档不内联待压正文，携 compaction_action 轻指令，异步子代理 prepare→写摘要→submit，直写无需确认（archive 可回溯）。已修缺陷：submit 前置标题与 existing_summary 标题重复→净化；摘要正文含子标题被当条目切走→配方禁二/三级标题行；_compaction_action 配方缺 repo_path→回显 + {repo_path} 插值 + 4 条测试断言。三提交 f285ec2/2a06db6/65a7a66 已推送；全量 pytest 1244 passed。死重遗留（待批准）：entry_sort_key（store.py:327）把无时间戳条目排最后，无日期条目永落 keep 窗口；分片卡 27391B > 24576B，每追加一条即触发只能吞 1 条的压缩抖动。待批准：无日期条目优先 compress + 一次性归档死重块。两条 Low 未修：config.py:226-233 docstring 与行为矛盾；ide_config.py python3 Store 别名噪声。
 
-**压缩派发 Medium 缺陷与三提交（2026-10-10/12）：** _compaction_action 配方与 prompts.py 示例缺 repo_path，异步子代理按字面执行必失败。已修：回显 repo_path + prompts {repo_path} 插值 + 4 条测试断言。三提交：f285ec2 feat: 压缩免确认异步派发 + 身份解析接仓库本地钉；2a06db6 docs: 设计文档同步口径；65a7a66 chore(repowiki): 知识沉淀。实证：ruff 干净；相关测试 71 passed；全量 pytest 1244 passed / 2 skipped。两条 Low 未修：config.py:226-233 docstring 与行为矛盾；ide_config.py python3 Store 别名噪声。
+**遗留处置与推送（2026-10-12）：** dfb88b3 .gitignore 忽略 .scratch 顶层散文件；e3ec267 uv.lock 补齐 markitdown 可选 extra 43 个传递依赖。6 个提交已 push 到 origin/develop。docs/articles/终结篇.md、images/、vibe_images/ 移入 Windows 回收站（git 未跟踪，可还原），是否恢复待用户决定。
 
-**遗留处置与推送（2026-10-12）：** dfb88b3 .gitignore 忽略 .scratch 顶层散文件（`.scratch/*` + `!.scratch/*/`，工单区不受影响）；e3ec267 uv.lock 补齐 markitdown 可选 extra 43 个传递依赖。6 个提交（f285ec2..99e4ec0）已 push 到 origin/develop，Medium 修复上线；工作区已跟踪改动归 0。docs/articles/终结篇.md、images/、vibe_images/ 移入 Windows 回收站（git 从未跟踪，可整件还原），是否恢复待用户决定。子代理派发自包含 lesson 草稿仍为 draft 待 confirm/reject。
+**ADR-0020 P1-3 算子计划链路（2026-10-26）：** 已实现并通过聚焦测试；Wiki 增量更新完成（五页重写并重打整文件证据），lint_wiki 0 issue，close_session job=done。下一步：提交并推送该批代码+Wiki 变更；13 条 draft 笔记待确认后 batch_set_status 提升。
 
-**ADR-0020 P1-3 算子计划链路（2026-10-26）：** 已实现并通过聚焦测试；Wiki 增量更新完成（五页重写并重打整文件证据），lint_wiki 0 issue，close_session job=done。下一步：提交并推送该批代码+Wiki 变更；13 条 draft 笔记待用户确认后 batch_set_status 提升。
+**升级链路（2026-12-01）：** 两种使用方式——①codewiki-setup 技能（自动 pip install --upgrade + codewiki setup，技能快照随 setup 刷新，但 AGENTS.md 主段不刷新）；②手动 pip install + 手动配 .mcp.json（技能与 AGENTS.md 均无人刷新）。已确认：close_session 的 AGENTS.md 注入默认 update_agents_md=false 须显式传 true；multi 模式经 init_workspace 刷新两个标记块。待决：setup 是否加「module_tree.json 存在则刷新主段」；手动路径升级指引是否补文档。
 
-**升级链路（2026-12-01，#48ik 接续 #px2s）：** 两种使用方式——①codewiki-setup 技能（自动 pip install --upgrade + codewiki setup，技能快照随 setup 刷新，但 AGENTS.md「CodeWiki LLM Wiki」主段不刷新）；②手动 pip install + 手动配 .mcp.json（技能与 AGENTS.md 均无人刷新，用户需自己知道跑 codewiki sync-skills 和 install-hooks）。已确认：close_session 的 AGENTS.md 注入默认 update_agents_md=false 须显式传 true；setup 主流程不写主段；multi 模式经 init_workspace 刷新两个标记块。待决：setup 是否加「module_tree.json 存在则刷新主段」；手动路径升级指引是否补文档。
+**遗留待办：** ① MCP 工具面裁剪开关存档不实施；② distill-worker 加 model 字段待定；③ 全仓 15+ 条旧草稿与 telemetry 6 个历史身份分片未处置；④ source_ingest.py:321 空壳被 :333 遮蔽（零运行时影响）；⑤ GLOSSARY.md 软链接 Windows 无开发者模式退化为普通文件；⑥ 可选深扒 TencentDB Agent Memory；⑦ repowiki/conversations/ 3 个未蒸馏 raw；⑧ 无日期死重压缩抖动修复待批准；⑨ 终结篇.md + images/ 回收站处置待用户决定；⑩ ADR-0020 批次提交推送 + 13 条 draft 确认。代码改动需 /mcp reload 才对 MCP 通道生效。
 
-**遗留待办：** ① MCP 工具面裁剪开关存档不实施；② distill-worker 加 model 字段待定；③ 全仓 15+ 条旧草稿与 telemetry 6 个历史身份分片未处置；④ source_ingest.py:321 _convert_to_markdown 空壳被 :333 遮蔽（零运行时影响）；⑤ GLOSSARY.md 软链接 Windows 无开发者模式退化为普通文件；⑥ 可选深扒 TencentDB Agent Memory；⑦ repowiki/conversations/ 3 个未蒸馏 raw；⑧ 无日期死重压缩抖动修复待批准；⑨ 终结篇.md + images/ 回收站处置待用户决定；⑩ ADR-0020 批次提交推送 + 13 条 draft 确认。代码改动需 /mcp reload 才对 MCP 通道生效。
-
-> 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-12-01，共 5 条。
-
-### 2026-10-28 19:38 #ow41
-
-## SessionEnd capture 长路径修复（2026-10-28）
-
-- **根因**：CodeBuddy IDE transcript 存储路径含 3 段 UUID，messages/<id>.json 达 261+ 字符，超 Windows 260 MAX_PATH；index.json（225 字符）可读而消息文件 stat 全失败 → `_try_expand_codebuddy_index` 展开为空 → capture 报「no usable turns」→ raw/ 始终为空。hook_capture.log 10-23 至 10-28 共 5 条记录证实。
-- **修复**：`codewiki/mcp/_ide_hook.py` 新增 `_win_long_path()` helper（Windows 下给绝对路径加 `\\?\` 前缀，UNC 转 `\\?\UNC\`，非 Windows no-op），在 `_load_transcript` 入口单点应用，下游 messages/ 拼接自动继承前缀。本仓即包源码仓，源头修所有 Windows 用户受益，不依赖用户机管理员权限。
-- **验证**：聚焦测试 40 passed（含 2 个新回归测试：`test_win_long_path_unit`、`test_expand_codebuddy_index_long_path`）；ruff check/format 干净；mypy 干净；真机验证——用真实 CodeBuddy 会话（index 232 字符、消息文件 269 字符）修复前必返 None，修复后成功展开 14 轮对话。
-- **未做**：方案 A（系统 LongPathsEnabled=1）未执行，作为用户本机可选缓解；改动未提交。
-
-### 2026-10-28 22:04 #m0ix
-
-## v5.16.5 发版完成（2026-10-28）
-
-- **发布内容**：MAX_PATH 修复（fix 5ce63ae）+ 版本 bump（82c2a02）+ CI retrigger 空 commit（c45b4cb），PR #45 合并，merge commit 9e53173，tag v5.16.5 打在 merge commit 上。
-- **PyPI**：uv publish 一次成功（TLS 干扰本次未复现，未走 curl.exe 绕法），5.16.5 双产物已核对（whl 1056171 / sdist 18299768）。
-- **新踩坑**：① CI「Collect changed Python files」步骤用 `github.event.pull_request.base.sha`，force-push 后 diff range 失效导致 Lint job 失败（不是 lint 本身问题）——绕法是补空 commit 重新触发；② 本地 ruff format --check 干净 ≠ CI 干净，CI 是对 changed files 跑的，本地需同口径验证；③ soft reset 重拆 commit 时 `git add` 不会移除已暂存项，必须显式 `git restore --staged` 排除文件。
-- **待办**：CI diff-range 对 force-push 脆弱是 workflow 缺陷，可考虑后续修（用 merge-base 或 PR 事件重算）。
-
-### 2026-10-30 11:01 #buiv
-
-## 技能 name 语言感知改造（2026-10-30，已实施未提交）
-
-- **定案**：ADR-0019 决策 3 修订——原前提「skill name 必须 ASCII slug」被实测推翻（codebuddy/trae 均可识别中文 frontmatter name）。目录名恒为 `codewiki-<kebab>` 不变（prune 口径/git 历史/文档引用的稳定锚点）；frontmatter `name` 语言感知：zh 用 `codewiki-<中文标题>`（如 `codewiki-初始化单仓Wiki工作区`），en 保持 `codewiki-<kebab>`；`get_prompt(name=...)` 调用块恒英文 kebab（MCP 标识符不本地化）；触发提示 `/<skill_name>` 跟随本地化 name。
-- **改动**：sync_skills.py 新增 `_localized_skill_name()` + docstring 修订；静态资产 SKILL.zh.md name 改中文（`codewiki-一键安装或升级CodeWiki并接线当前项目`）；ADR-0019 决策 3 加修订记录；test_sync_skills.py 5 处断言改写 + 2 个新测试；本仓三宿主技能文件已重生成（24 stubs × 3 hosts）。
-- **验证**：test_sync_skills + test_setup + test_i18n 共 65 passed / 1 skipped；ruff check/format 干净。
-- **行为变更**：zh 用户技能触发词从 `/codewiki-<kebab>` 变为 `/codewiki-<中文标题>`（无 CHANGELOG 文件，说明并入 ADR 修订记录）。
-- **待办**：改动未提交；qoder 宿主未实测中文 name（渐进策略，未验证宿主出问题再回退）。
+> 原文归档于 memories-archive/iamwangbao-163-com.md，截至 2026-12-23，共 3 条。
 
 ### 2026-10-31 09:39 #x88n
 
@@ -120,6 +94,18 @@ upstream 合并后 OCR 评审完成并修复：#3 cache.py candidate_limit=None 
 
 「日常维护」任务已归档（complete_task，2026-12-01）：status=completed，不再出现在新会话任务选择框；task.md 与 memories/ 保留在 repowiki/tasks/日常维护/ 可回溯。后续日常维护类工作并入「产品维护」任务。
 
+### 2026-12-01 15:45 #4mrz
+
+reject/retire 语义拆分已实现并全量验证通过（2065 passed）：reject_note 改为软删除（移入 .trash/，status=deleted，副本保留 reject_reason 供审计）；新增 retire_note 工具承接退役语义（保留 deprecated 供溯源）。聚合 prompt/技能/locales/schema 模板的退役指引已全部切换到 retire_note。本会话早先拒绝的 4 条笔记已按新语义移入 .trash/。决策笔记已落草稿待确认：《reject_note 与 retire_note 语义拆分》。注意：MCP server 进程需重启才加载新代码。
+
+### 2026-12-01 15:54 #vfj5
+
+reject/retire 语义拆分已提交推送（4 commits on develop）：b5b46fae feat(mcp) 语义拆分代码+测试；51b75769 chore repowiki 自动产物（蒸馏/压缩/归档/被拒笔记删除）；a5624c27 docs(skills) windows-python-release v5.17.1 经验；ec0e66cb chore 清理临时产物（articles/work/.workbuddy）。工作区干净，develop 与 origin 同步。
+
+### 2026-12-23 08:02 #6isz
+
+PyPI 下载量核查（2026-12-23，pypistats.org）：codewiki-plus 总下载 with_mirrors 46,743 / without_mirrors 7,205（2026-07-31 首发，50 版本，最新 5.17.5）。近 30 天 without_mirrors 1,200（日均 ~40），发版日有脉冲（12-21 发版当日 95）。关键口径：recent 接口月值用 without_mirrors，镜像流量占大头不能当用户量。结论：有真实用户但基数小，属早期工具水平。
+
 ### 本轮追加压缩（截至 2026-10-05，原文归档于 memories-archive/iamwangbao-163-com.md）
 
 **auto_push 链路（核心事实，codewiki/src/git_sync.py）：**
@@ -151,10 +137,6 @@ upstream 合并后 OCR 评审完成并修复：#3 cache.py candidate_limit=None 
 - 6 条确认 stable 笔记：query_wiki 全量重建索引、type-filter 单值精确匹配、analyze-repo 并行时序竞态、load-project-checklist 静默回退、changed-components 行区间近似、read-versioned-lines untracked 空列表
 - 待办：aggregation_hint 提示 consolidate_notes（58 条确认、阈值 10）与 refresh_doctrine（阈值 25）到期，已询问用户，待用户决定是否执行
 
-### 2026-12-01 15:45 #4mrz
+### 2026-12-23 08:11 #vo8a
 
-reject/retire 语义拆分已实现并全量验证通过（2065 passed）：reject_note 改为软删除（移入 .trash/，status=deleted，副本保留 reject_reason 供审计）；新增 retire_note 工具承接退役语义（保留 deprecated 供溯源）。聚合 prompt/技能/locales/schema 模板的退役指引已全部切换到 retire_note。本会话早先拒绝的 4 条笔记已按新语义移入 .trash/。决策笔记已落草稿待确认：《reject_note 与 retire_note 语义拆分》。注意：MCP server 进程需重启才加载新代码。
-
-### 2026-12-01 15:54 #vfj5
-
-reject/retire 语义拆分已提交推送（4 commits on develop）：b5b46fae feat(mcp) 语义拆分代码+测试；51b75769 chore repowiki 自动产物（蒸馏/压缩/归档/被拒笔记删除）；a5624c27 docs(skills) windows-python-release v5.17.1 经验；ec0e66cb chore 清理临时产物（articles/work/.workbuddy）。工作区干净，develop 与 origin 同步。
+PyPI 下载量口径澄清（2026-12-23 续）：①累计下载含升级——每次 pip install --upgrade 都计一次，累计数≠用户数；②PyPI 无用户概念，公开接口无法拆分新装 vs 升级（JSON API 的 per-file 下载量已下线返回 -2，pypistats 无按版本接口）；③86% 下载（6165/7205）不报 OS/Python 版本（uv 安装或 CI/Docker，无法拆分）；④真人信号改用 GitHub traffic：14 天去重克隆 181 人、去重访客 94 人、stars 39/forks 8；发版日脉冲 95-200/次说明跟版活跃用户几十人量级；12-12 异常脉冲 475 下载+42 去重克隆疑似外部曝光事件；⑤精确数人头的两条路：BigQuery pypi.file_downloads 按 version+installer 拆（需 GCP），或工具内加 opt-in version ping。
